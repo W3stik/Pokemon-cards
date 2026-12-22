@@ -12,8 +12,9 @@ import { groupBySeries } from "../ui/eras";
 import { packRatio, packThumb, prefetchPackArt } from "../ui/pack";
 import { createPackLight, type PackLight } from "../ui/packLight";
 import { createPackModel, type PackModel } from "../ui/packModel";
+import { emptyState } from "../ui/parts";
 import { sfxCharge, sfxGodPack, sfxHit, sfxRip, sfxTear, unlockAudio } from "../ui/sfx";
-import { setTheme } from "../ui/theme";
+import { setStyle, setTheme } from "../ui/theme";
 import { cssPack } from "./openCssPack";
 import { gatherPile } from "./openFinale";
 import { showPile } from "./openPile";
@@ -32,12 +33,7 @@ async function renderInventory(root: HTMLElement) {
   root.append(h("section", { class: "view-head" }, h("h1", null, t.open.inventoryTitle)));
   if (owned.length === 0) {
     root.append(
-      h(
-        "div",
-        { class: "empty" },
-        h("p", null, t.open.noPacks),
-        h("a", { class: "btn btn--primary", href: "#/shop" }, t.common.toShop),
-      ),
+      emptyState("packs", t.open.noPacks, h("a", { class: "btn btn--primary", href: "#/shop" }, t.common.toShop)),
     );
     return;
   }
@@ -52,7 +48,7 @@ async function renderInventory(root: HTMLElement) {
         ...items.map((s) =>
           h(
             "a",
-            { class: "inventory__item", href: `#/open/${s.id}` },
+            { class: "inventory__item themed", style: setStyle(s.id), href: `#/open/${s.id}` },
             packThumb(s),
             h("strong", null, s.name),
             h("span", { class: "chip" }, `${packs[s.id]}×`),
@@ -164,10 +160,9 @@ class OpeningStage {
     this.light = undefined;
     if (this.left() === 0) {
       this.stage.append(
-        h(
-          "div",
-          { class: "empty" },
-          h("p", null, t.open.soldOut),
+        emptyState(
+          "packs",
+          t.open.soldOut,
           h("a", { class: "btn btn--primary", href: "#/shop" }, t.open.getMore),
           h("a", { class: "btn", href: `#/album/${this.set.id}` }, t.common.toAlbum),
         ),
@@ -295,10 +290,11 @@ class OpeningStage {
         stage: this.stage,
         controls: this.controls,
         setKeys: (fn) => (this.keys = fn),
-        done: () => {
+        done: async () => {
           // karty z balíku přejedou na svá místa v přehledu
           const land = gatherPile(this.stage, cards);
-          this.summary(cards, fresh);
+          // ceny bývají stažené už z odhalování; na pomalé síti se na ně nečeká
+          await Promise.race([this.summary(cards, fresh), sleep(0)]);
           land();
         },
         value: this.value,
@@ -334,7 +330,7 @@ class OpeningStage {
   private summary(cards: PulledCard[], fresh: Set<string>, packs = 1, godPacks = packs === 1 && isGodPack(cards) ? 1 : 0) {
     this.value.classList.add("hidden");
     this.updateRemaining();
-    showSummary(
+    return showSummary(
       {
         stage: this.stage,
         controls: this.controls,

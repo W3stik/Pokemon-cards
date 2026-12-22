@@ -337,22 +337,24 @@
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
 }
 
-/* Zlatou zář nese jedno halo za poslední kartou: stín animovaný na všech deseti kartách
-   (summary.css) se překresloval v každém snímku. */
-.stage .pile--god .pcard__inner {
-  animation: none;
-}
-
-/* Nad kartou, ne přes ni: na zlaté kartě nebyl čitelný. Bez rozmazání a prostrkávání
-   z summary.css, obojí se překreslovalo v každém snímku. */
-.pile .god-banner {
+/* Nápis nad kartou, ne přes ni: na zlaté kartě nebyl čitelný. Bez rozmazání, prostrkávání
+   a animovaného přechodu, to všechno se překreslovalo v každém snímku. */
+.god-banner {
+  position: absolute;
   top: -1%;
-  font-size: clamp(1.7rem, 8.6vw, 3rem);
-  letter-spacing: 0.12em;
+  left: 50%;
+  z-index: 30;
+  translate: -50% -50%;
   padding-left: 0.12em;
-  filter: none;
-  background-position: 40% 0;
-  animation: none;
+  background: linear-gradient(100deg, #ffe7a0, #ffd65a 30%, #ffb3ec 55%, #9fe3ff 75%, #ffe7a0) 40% 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: clamp(1.7rem, 8.6vw, 3rem);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .fx-halo--god {

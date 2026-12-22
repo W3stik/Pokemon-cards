@@ -1,6 +1,7 @@
 // Přechod z balíku karet do přehledu: poslední karta přejede z místa, kde ji hráč pustil,
 // na svou dlaždici a odhozené karty se k ní sletí ze stran, kam odletěly (u god packu
-// z vějíře). Přehled sám o tom neví, jen se jeho dlaždice rozjedou z jiných míst.
+// z vějíře). Přehled sám o tom neví, jen se jeho karty (`data-key`) rozjedou z jiných míst.
+// Nejlepší karta nemá dlaždici v mřížce, ale velké místo nahoře.
 import { collectionKey } from "../store";
 import type { PulledCard } from "../types";
 import { prefersReducedMotion } from "../ui/dom";
@@ -50,14 +51,13 @@ export function gatherPile(stage: HTMLElement, cards: PulledCard[]): () => void 
   const lastIndex = current ? [...pile.querySelectorAll(".pile__item")].indexOf(current) : -1;
 
   return () => {
-    const tiles = [...stage.querySelectorAll<HTMLElement>(".summary__item")];
-    const seen = new Map<string, number>();
+    const tiles = [...stage.querySelectorAll<HTMLElement>(".summary [data-key]")];
+    const tileOf = new Map(tiles.map((tile, j) => [tile.dataset.key, j]));
     // stejné karty mají v přehledu jednu dlaždici: přiletí na ni ta naposledy odhalená
     const source = new Map<number, number>();
     cards.forEach((c, i) => {
-      const key = collectionKey(c.card.id, c.variant);
-      if (!seen.has(key)) seen.set(key, seen.size);
-      const tile = seen.get(key)!;
+      const tile = tileOf.get(collectionKey(c.card.id, c.variant));
+      if (tile === undefined) return;
       if (i <= lastIndex || !source.has(tile)) source.set(tile, i);
     });
     const reuseImage = (tile: HTMLElement, i: number) => tile.querySelector(".pcard__img")?.replaceWith(images[i]);
@@ -101,7 +101,8 @@ export function gatherPile(stage: HTMLElement, cards: PulledCard[]): () => void 
           () => undefined,
         );
       // popisek je u velké karty nečitelně velký: objeví se až na místě
-      tile.querySelector(".summary__meta")?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], timing);
+      const labels = tile.matches(".summary__best-card") ? [tile.nextElementSibling] : tile.querySelectorAll(".tile-meta, .tile-flags, .count-badge");
+      for (const label of labels) label?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], timing);
     });
     stage.querySelector(".summary__head")?.animate(
       [
