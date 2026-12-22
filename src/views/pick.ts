@@ -10,6 +10,7 @@ import { icon } from "../ui/icons";
 import { PACK_RATIO, packRatio, packThumb, prefetchPackArt } from "../ui/pack";
 import { createPackModel, type PackModel } from "../ui/packModel";
 import { backLink } from "../ui/parts";
+import { sfxPick, unlockAudio } from "../ui/sfx";
 import { setFacts, showOdds } from "./shop";
 
 const SHELF_SIZE = 10;
@@ -80,6 +81,10 @@ export async function renderPick(root: HTMLElement, setId?: string) {
       el.classList.toggle("is-selected", j === selected);
       el.setAttribute("aria-pressed", String(j === selected));
     });
+    if (selected !== null) {
+      unlockAudio();
+      sfxPick();
+    }
     showModel(selected);
     renderActions();
   };

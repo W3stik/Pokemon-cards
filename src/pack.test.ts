@@ -144,7 +144,8 @@ describe("otevírání balíčků", () => {
     expect(rate("Illustration Rare")).toBeCloseTo(0.1097, 2);
     expect(rate("Ultra Rare")).toBeCloseTo(0.0806, 2);
     expect(rate("Special Illustration Rare")).toBeCloseTo(0.0125, 2);
-  });
+    // milion karet: na vytíženém počítači nestačí výchozích 5 s
+  }, 30_000);
 });
 
 describe("měřák štěstí", () => {

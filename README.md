@@ -139,3 +139,6 @@ s malým vzorkem (Black White Rare, Chaos Rising) jsou to odhady, poznámka u sa
 Neoficiální fanouškovský projekt pro soukromé použití, bez reklam a bez prodeje. Pokémon,
 názvy karet a ilustrace patří společnostem Nintendo, Creatures, GAME FREAK a The Pokémon Company.
 Aplikaci proto nepublikuj do obchodů s aplikacemi a nezpeněžuj ji.
+
+Zvuk trhání fólie vychází z volně licencovaných nahrávek (CC0) od Josepha Sardina z BigSoundBank.com,
+podrobnosti jsou v `public/sfx/CREDITS.md`.

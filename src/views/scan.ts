@@ -12,6 +12,7 @@ import { addReal, realCounts } from "../store";
 import type { Variant } from "../types";
 import { h, toast } from "../ui/dom";
 import { icon } from "../ui/icons";
+import { sfxAdded, unlockAudio } from "../ui/sfx";
 
 // Snímek pro rozpoznání: výřez z kamery kolem rámečku, rámeček uprostřed.
 const FRAME_W = 480;
@@ -69,6 +70,9 @@ export function renderScan(root: HTMLElement) {
     h("div", { class: "scan__bottom" }, status, chooser, tray),
   );
   root.append(screen);
+  // karta se přidá sama, bez klepnutí: zvuk se odemkne otevřením skeneru, jinak prvním dotykem
+  unlockAudio();
+  screen.addEventListener("pointerdown", unlockAudio);
 
   let stream: MediaStream | null = null;
   let stopped = false;
@@ -131,6 +135,7 @@ export function renderScan(root: HTMLElement) {
     addReal(card.id, entry.variant);
     last = entry;
     navigator.vibrate?.(30);
+    sfxAdded();
     guide.classList.add("is-added");
     setTimeout(() => guide.classList.remove("is-added"), 500);
     renderTray();
