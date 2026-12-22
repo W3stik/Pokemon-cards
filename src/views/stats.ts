@@ -8,6 +8,9 @@ import { addToHall, getState, type PullRecord } from "../store";
 import type { Card, SetInfo, Variant } from "../types";
 import { h } from "../ui/dom";
 import { cardEl } from "../ui/holo";
+import { icon } from "../ui/icons";
+import { backLink, emptyState } from "../ui/parts";
+import { setStyle } from "../ui/theme";
 import { openCardModal } from "./cardModal";
 
 const dateFmt = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
@@ -62,16 +65,24 @@ function luckRows(sets: SetInfo[], cards: Map<string, Card>, setFilter: string):
     .sort((a, b) => rarityInfo(b.rarity).rank - rarityInfo(a.rarity).rank || b.expected - a.expected);
 }
 
-function verdict(rows: LuckRow[]): { text: string; tone: string } {
+interface Verdict {
+  text: string;
+  tone: string;
+  /** Kolikrát víc (méně) vzácných karet, než odpovídá šancím. */
+  ratio?: string;
+}
+
+function verdict(rows: LuckRow[]): Verdict {
   // Souhrn jen ze vzácnějších (od Illustration Rare), Double Rare padá skoro v každém pátém balíčku.
   const rare = rows.filter((r) => rarityInfo(r.rarity).rank >= 6);
   const actual = rare.reduce((n, r) => n + r.actual, 0);
   const expected = rare.reduce((n, r) => n + r.expected, 0);
   if (expected < 3) return { text: t.stats.tooFew, tone: "neutral" };
   const ratio = actual / expected;
-  if (ratio >= 1.3) return { text: t.stats.lucky(actual, num.format(expected), num.format(ratio)), tone: "good" };
-  if (ratio <= 0.77) return { text: t.stats.unlucky(actual, num.format(expected), num.format(ratio)), tone: "bad" };
-  return { text: t.stats.normal(actual, num.format(expected)), tone: "neutral" };
+  const times = num.format(ratio);
+  if (ratio >= 1.3) return { text: t.stats.lucky(actual, num.format(expected)), tone: "good", ratio: times };
+  if (ratio <= 0.77) return { text: t.stats.unlucky(actual, num.format(expected)), tone: "bad", ratio: times };
+  return { text: t.stats.normal(actual, num.format(expected)), tone: "neutral", ratio: times };
 }
 
 function luckSection(sets: SetInfo[], cards: Map<string, Card>): HTMLElement {
@@ -86,14 +97,14 @@ function luckSection(sets: SetInfo[], cards: Map<string, Card>): HTMLElement {
   );
   const render = () => {
     const rows = luckRows(sets, cards, select.value);
-    const v = verdict(rows);
+    const v: Verdict = rows.length ? verdict(rows) : { text: t.stats.noneOpened, tone: "neutral" };
     body.replaceChildren(
-      h("p", { class: `luck__verdict luck__verdict--${v.tone}` }, v.text),
+      h("div", { class: `luck__verdict luck__verdict--${v.tone}` }, v.ratio ? h("strong", null, `${v.ratio}×`) : null, h("p", null, v.text)),
       rows.length
         ? h(
             "table",
             { class: "luck__table" },
-            h("thead", null, h("tr", null, h("th", null, t.stats.rarity), h("th", null, t.stats.have), h("th", null, t.stats.expected), h("th", null, ""))),
+            h("thead", null, h("tr", null, h("th", { colspan: "2" }, t.stats.rarity), h("th", null, t.stats.have), h("th", null, t.stats.expected))),
             h(
               "tbody",
               null,
@@ -103,36 +114,36 @@ function luckSection(sets: SetInfo[], cards: Map<string, Card>): HTMLElement {
                 return h(
                   "tr",
                   null,
-                  h("td", null, h("span", { class: "rarity-chip", style: `--rc: ${info.color}` }, info.short), ` ${r.rarity}`),
-                  h("td", null, String(r.actual)),
-                  h("td", null, expectedText(r.expected)),
-                  h("td", null, luckBar(ratio)),
+                  h("td", null, h("span", { class: "rarity", style: `--rc: ${info.color}` }, info.short)),
+                  h("td", null, r.rarity, luckBar(ratio, Math.abs(r.actual - r.expected) >= 1)),
+                  h("td", null, h("strong", null, String(r.actual))),
+                  h("td", { class: "muted" }, expectedText(r.expected)),
                 );
               }),
             ),
           )
-        : h("p", { class: "muted" }, t.stats.noneOpened),
-      h("p", { class: "muted small" }, t.stats.expectedNote),
+        : "",
+      rows.length ? h("p", { class: "muted small" }, t.stats.expectedNote) : "",
     );
   };
   select.addEventListener("change", render);
   render();
   return h(
     "section",
-    { class: "panel" },
-    h("div", { class: "row luck__head" }, h("h2", null, t.stats.luckTitle), h("label", { class: "field" }, select)),
+    { class: "stats-section" },
+    h("div", { class: "section-head" }, h("h2", null, t.stats.luckTitle), h("label", { class: "field" }, select)),
     body,
   );
 }
 
-/** Pruh poměru skutečnost / očekávání (střed = přesně podle šancí). */
-function luckBar(ratio: number): HTMLElement {
+/** Pruh poměru skutečnost / očekávání: od středu (přesně podle šancí) doprava štěstí, doleva smůla. Rozdíl menší než jedna karta (`notable`) se nebarví. */
+function luckBar(ratio: number, notable: boolean): HTMLElement {
   const clamped = Math.min(2, Math.max(0, Number.isFinite(ratio) ? ratio : 2));
-  const tone = ratio >= 1.3 ? "good" : ratio <= 0.77 ? "bad" : "neutral";
+  const tone = !notable ? "neutral" : ratio >= 1.3 ? "good" : ratio <= 0.77 ? "bad" : "neutral";
   return h(
     "div",
     { class: `luck__bar luck__bar--${tone}`, title: Number.isFinite(ratio) ? `${num.format(ratio)}×` : "∞" },
-    h("i", { style: `width: ${(clamped / 2) * 100}%` }),
+    h("i", { style: `left: ${Math.min(1, clamped) * 50}%; width: ${Math.abs(clamped - 1) * 50}%` }),
   );
 }
 
@@ -174,12 +185,12 @@ function hallSection(sets: SetInfo[], cards: Map<string, Card>): HTMLElement {
       values.set(r, value);
       const el = h(
         "article",
-        { class: "hall__pack hall__pack--god" },
+        { class: "hall__pack themed", style: setStyle(r.setId) },
         h(
           "div",
           { class: "hall__head" },
-          h("strong", null, set?.name ?? r.setId),
-          h("span", { class: "badge hall__god" }, "GOD PACK"),
+          h("span", { class: "hall__god" }, "GOD PACK"),
+          h("h3", null, set?.name ?? r.setId),
           h("span", { class: "muted small" }, dateFmt.format(r.at)),
           value,
         ),
@@ -191,11 +202,11 @@ function hallSection(sets: SetInfo[], cards: Map<string, Card>): HTMLElement {
               "button",
               { class: "hall__card", onclick: () => set && openCardModal(p.card, set), title: `${p.card.name} – ${p.card.rarity}` },
               cardEl(p.card, p.variant),
-              h("span", { class: "rarity-chip", style: `--rc: ${rarityInfo(p.card.rarity).color}` }, rarityInfo(p.card.rarity).short),
+              h("span", { class: "rarity", style: `--rc: ${rarityInfo(p.card.rarity).color}` }, rarityInfo(p.card.rarity).short),
             ),
           ),
         ),
-        h("a", { class: "btn btn--primary hall__replay", href: `#/replay/${r.at}` }, t.stats.replay),
+        h("a", { class: "btn btn--primary hall__replay", href: `#/replay/${r.at}` }, icon("play"), t.stats.replay),
       );
       return [r, el] as const;
     }),
@@ -205,7 +216,7 @@ function hallSection(sets: SetInfo[], cards: Map<string, Card>): HTMLElement {
     const entries = [...hall];
     if (sort.value === "value") entries.sort((a, b) => amount(valueOf(b)) - amount(valueOf(a)));
     list.replaceChildren(...entries.map((r) => packEls.get(r)!));
-    if (entries.length === 0) list.append(h("p", { class: "muted" }, t.stats.hallEmpty));
+    if (entries.length === 0) list.append(emptyState("trophy", t.stats.hallEmpty));
   };
   sort.addEventListener("change", render);
   render();
@@ -219,18 +230,14 @@ function hallSection(sets: SetInfo[], cards: Map<string, Card>): HTMLElement {
 
   return h(
     "section",
-    { class: "panel" },
+    { class: "stats-section" },
     h(
       "div",
-      { class: "row luck__head" },
-      h("h2", null, t.stats.hallTitle, h("span", { class: "muted" }, ` · ${hall.length}`)),
+      { class: "section-head" },
+      h("h2", null, t.stats.hallTitle, hall.length ? h("span", { class: "muted" }, ` · ${hall.length}`) : null),
       hall.length > 1 ? h("label", { class: "field" }, sort) : null,
     ),
-    h(
-      "p",
-      { class: "muted small" },
-      t.stats.hallIntro,
-    ),
+    hall.length ? h("p", { class: "muted small" }, t.stats.hallIntro) : null,
     list,
   );
 }
@@ -251,7 +258,7 @@ export async function renderStats(root: HTMLElement) {
     h(
       "section",
       { class: "view-head" },
-      h("a", { class: "back", href: "#/album" }, t.stats.back),
+      backLink("#/album", t.stats.back),
       h("h1", null, t.stats.title),
     ),
     luckSection(sets, cards),

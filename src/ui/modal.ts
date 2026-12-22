@@ -1,16 +1,18 @@
 import { t } from "../i18n";
 import { h } from "./dom";
 import { closeOnBack, trapFocus } from "./history";
+import { icon } from "./icons";
 
 /**
  * Otevře modální okno; zavírá se tlačítkem, klikem mimo obsah, klávesou Esc,
  * tlačítkem Zpět (zavře jen okno, ne obrazovku) a při přechodu na jinou obrazovku
  * (jinak by zůstalo viset přes ni). Tab přepíná jen mezi prvky okna.
+ * `style` = barvy sady (setStyle v theme.ts) spolu s třídou `themed`.
  */
-export function openModal(content: Node, extraClass = ""): () => void {
+export function openModal(content: Node, extraClass = "", style?: string): () => void {
   const previous = document.activeElement as HTMLElement | null;
-  const closeBtn = h("button", { class: "modal__close", "aria-label": t.common.close }, "×");
-  const box = h("div", { class: `modal__box ${extraClass}`, role: "dialog", "aria-modal": "true" }, closeBtn, content);
+  const closeBtn = h("button", { class: "btn btn--icon modal__close", "aria-label": t.common.close }, icon("close"));
+  const box = h("div", { class: `modal__box ${extraClass}`, role: "dialog", "aria-modal": "true", style }, closeBtn, content);
   const overlay = h("div", { class: "modal" }, box);
   const focusTrap = trapFocus(box);
 

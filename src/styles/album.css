@@ -1,161 +1,191 @@
 /* --- Album ---------------------------------------------------------------- */
 
-.stats {
+.album-total {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.stats > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  gap: 20px;
+  padding: 20px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 
-.stats span {
-  color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 600;
+.album-total .value strong {
+  font-size: var(--fs-3xl);
 }
 
-.stats strong {
-  font-size: 1.05rem;
-  font-variant-numeric: tabular-nums;
+@media (min-width: 641px) {
+  .album-total {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 20px 56px;
+    padding: 24px 28px;
+  }
+
+  .album-total .figures,
+  .album-head .figures {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 14px 44px;
+  }
 }
 
-.stats__wide {
-  grid-column: 1 / -1;
-}
-
-.progress {
-  height: 8px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  overflow: hidden;
-}
-
-.progress__bar {
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #7ee0b5, var(--accent));
-}
+/* --- Přehled sad: logo ve světle svých barev --- */
 
 .album-sets {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 14px;
 }
 
 .album-set {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px;
-  border: 1px solid var(--border);
+  display: grid;
+  gap: 2px;
+  padding: 0 14px 16px;
   border-radius: var(--radius);
-  background: var(--surface);
+  background:
+    radial-gradient(80% 110px at 50% 50px, color-mix(in srgb, var(--set-2) 32%, transparent), transparent),
+    linear-gradient(color-mix(in srgb, var(--set-1) 60%, var(--bg)), var(--surface) 130px);
   color: var(--text);
   text-decoration: none;
 }
 
-.album-set img {
-  height: 56px;
-  object-fit: contain;
-  align-self: flex-start;
+.album-set__logo {
+  display: grid;
+  place-items: center;
+  height: 104px;
 }
 
+.album-set__logo img {
+  max-width: 88%;
+  max-height: 64px;
+  object-fit: contain;
+}
+
+.album-set strong {
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.album-set__count {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* sada, ze které zatím nic není, ustoupí */
+.album-set--empty .album-set__logo {
+  opacity: 0.55;
+}
+
+/* --- Album jedné sady --- */
+
 .album-head {
-  margin-bottom: 14px;
+  margin-bottom: 18px;
 }
 
 .album-head__logo {
   display: block;
-  height: 80px;
-  margin: 8px 0 14px;
+  width: auto;
+  height: 92px;
+  max-width: 78%;
+  margin: -14px auto 14px;
   object-fit: contain;
 }
 
-.back {
-  font-weight: 600;
-  text-decoration: none;
+.album-head__progress {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.album-head__progress strong {
+  font-size: var(--fs-lg);
+}
+
+/* hodnota vlevo, počty vpravo ve sloupci: karty mají být na obrazovce co nejdřív */
+.album-head__numbers {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 16px;
+}
+
+@media (max-width: 640px) {
+  .album-head .figures {
+    display: grid;
+    grid-template-columns: auto;
+    gap: 2px;
+  }
+
+  .album-head .figures > div {
+    white-space: nowrap;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .album-head .figures dd {
+    font-size: var(--fs-md);
+  }
 }
 
 .toolbar {
   position: sticky;
-  /* Těsně pod horní lištu (49 px), jinak v mezeře prosvítají karty. */
-  top: calc(48px + env(safe-area-inset-top));
+  top: calc(var(--topbar-h) + env(safe-area-inset-top) + 8px);
   z-index: 10;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px;
-  padding: 10px 0;
-  margin-bottom: 8px;
-  background: var(--bg);
+  margin: 18px 0 0;
 }
 
-.album-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(30%, 140px), 1fr));
-  gap: 14px 10px;
+@media (min-width: 641px) {
+  /* přilepená lišta filtrů: vlastní plocha, aby pod ní neprosvítaly karty */
+  .toolbar {
+    margin-inline: -14px;
+    padding: 12px 14px;
+    border-radius: var(--radius);
+    background: var(--bg-2);
+    box-shadow: var(--shadow);
+  }
+
+  .toolbar .field:not(.field--grow) {
+    width: 160px;
+  }
+}
+
+.album-count {
+  margin: 14px 0 12px;
+}
+
+.toolbar + .album-grid {
+  margin-top: 22px;
 }
 
 .album-tile {
   animation: none;
 }
 
-.album-tile--missing .album-tile__meta {
-  opacity: 0.6;
+.album-tile--missing .tile-meta {
+  opacity: 0.65;
 }
 
-.count-badge {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  z-index: 2;
-  padding: 3px 7px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: 0.8rem;
-  font-weight: 900;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.5);
-}
-
-.rarity-chip {
-  padding: 1px 6px;
-  border-radius: 6px;
-  border: 1px solid var(--rc);
-  color: var(--rc);
-  font-weight: 800;
-  font-size: 0.7rem;
-}
-
-.variant-chip {
-  padding: 1px 5px;
-  border-radius: 6px;
-  background: var(--surface-2);
-  font-size: 0.68rem;
-  font-weight: 800;
-}
-
-.rarity-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  vertical-align: middle;
-}
+/* --- Detail karty (okno) --- */
 
 .card-detail {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: 22px;
+  gap: 28px;
   align-items: start;
 }
 
@@ -163,15 +193,92 @@
   max-width: 340px;
   width: 100%;
   margin: 0 auto;
-  padding-top: 14px;
+  padding: 14px 0 0;
+}
+
+.card-detail__tools {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 30px;
+}
+
+/* nástroj karty: ikona v kruhu s popiskem pod ní */
+.tool {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-width: 96px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.tool span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  transition: background var(--dur-fast);
+}
+
+.tool:active span {
+  background: var(--surface-3);
+}
+
+.card-detail__hint {
+  margin: 10px 0 0;
+  text-align: center;
+}
+
+.card-detail__info h2 {
+  margin: 2px 0 0;
+  font-size: var(--fs-2xl);
+  letter-spacing: -0.025em;
 }
 
 .card-detail__info p {
-  margin: 6px 0;
+  margin: 4px 0 0;
 }
 
-.owned-list {
-  padding-left: 18px;
-  margin: 6px 0;
-  line-height: 1.6;
+.card-detail__info h3 {
+  margin: 24px 0 2px;
+}
+
+.card-detail__facts {
+  padding-top: 14px;
+}
+
+.prices th,
+.prices td {
+  padding-inline: 0;
+}
+
+.prices thead th {
+  padding-block: 0 4px;
+  border: 0;
+  font-size: var(--fs-sm);
+  text-align: right;
+}
+
+.prices thead td {
+  padding: 0;
+  border: 0;
+}
+
+.prices tbody td {
+  padding-left: 16px;
+  font-weight: 650;
+}
+
+.prices tbody tr:last-child > * {
+  border-bottom: 0;
 }

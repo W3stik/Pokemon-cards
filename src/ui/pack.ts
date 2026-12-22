@@ -3,6 +3,7 @@ import { packProfile, packSize } from "../odds";
 import type { SetInfo } from "../types";
 import { h } from "./dom";
 import { enableTilt } from "./holo";
+import { setStyle } from "./theme";
 
 /**
  * Produkty „Booster Pack“ v katalogu TCGplayer (productId). Fotky obalů se
@@ -87,10 +88,9 @@ export function packThumb(set: SetInfo, opts: { hint?: number } = {}): HTMLEleme
   const art = packArtUrl(set.id);
   const ratio = packRatio(set.id);
   const fallback = () =>
-    h("div", { class: "packthumb__fallback", style: `--c1: ${packProfile(set.id).colors[0]}; --c2: ${packProfile(set.id).colors[1]}` },
-      h("img", { src: set.logo, alt: "", draggable: "false", loading: "lazy" }),
-    );
-  const el = h("div", { class: "packthumb", style: `--ratio: ${ratio}`, role: "img", "aria-label": t.common.pack(set.name) });
+    h("div", { class: "packthumb__fallback" }, h("img", { src: set.logo, alt: "", draggable: "false", loading: "lazy" }));
+  // barvy sady: záře pod balíčkem a náhradní potisk
+  const el = h("div", { class: "packthumb", style: `--ratio: ${ratio}; ${setStyle(set.id)}`, role: "img", "aria-label": t.common.pack(set.name) });
   if (art) {
     const img = h("img", { class: "packthumb__img", src: art, alt: "", draggable: "false", loading: "lazy", decoding: "async" });
     img.addEventListener("load", () => {
@@ -235,3 +235,5 @@ function twinkle(level: number): HTMLElement {
 // datum vydání: česky „14. listopadu 2025“, anglicky stejné pořadí „14 Nov 2025“
 const dateFmt = new Intl.DateTimeFormat(locale, { day: "numeric", month: lang === "cs" ? "long" : "short", year: "numeric" });
 export const formatDate = (iso: string) => dateFmt.format(new Date(`${iso}T12:00:00`));
+const monthFmt = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" });
+export const formatMonth = (iso: string) => monthFmt.format(new Date(`${iso}T12:00:00`));

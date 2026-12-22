@@ -3,6 +3,7 @@ import { isPersisted, lastBackup, markBackup } from "../storage";
 import { accountSection } from "./account";
 import { exportState, importState, parseBackup, resetState, stateSummary } from "../store";
 import { h, toast } from "../ui/dom";
+import { listRow } from "../ui/parts";
 import { CHARGE_MS, type Tier } from "../ui/reveal";
 import { fxPrefs, setFxPrefs, sfxCharge, sfxFlip, sfxGodPack, sfxHit, sfxSwipe, sfxTear, unlockAudio } from "../ui/sfx";
 
@@ -54,7 +55,7 @@ function previewRare(tier: Tier) {
 
 function soundPreview(): HTMLElement {
   const sample = (label: string, play: () => void) =>
-    h("button", { class: "btn", onclick: () => (unlockAudio(), play()) }, label);
+    h("button", { class: "btn btn--sample", onclick: () => (unlockAudio(), play()) }, label);
   return h(
     "div",
     null,
@@ -146,83 +147,74 @@ export function renderSettings(root: HTMLElement) {
 
   root.append(
     h("section", { class: "view-head" }, h("h1", null, t.settings.title)),
-    accountSection() ?? "",
     h(
-      "section",
-      { class: "panel" },
-      h("h2", null, t.settings.backupTitle),
-      h("p", { class: "muted" }, t.settings.backupIntro),
+      "div",
+      { class: "settings" },
+      accountSection(),
       h(
-        "div",
-        { class: "row" },
-        h(
-          "button",
-          {
-            class: "btn",
-            onclick: () => {
-              download(`booster-lab-${new Date().toISOString().slice(0, 10)}.json`, exportState());
-              markBackup();
-              refreshStatus();
-            },
-          },
-          t.settings.download,
-        ),
-        h("button", { class: "btn", onclick: () => fileInput.click() }, t.settings.upload),
+        "section",
+        { class: "panel" },
+        h("h2", null, t.settings.soundTitle),
+        fxToggle("sound", t.settings.sound, undefined, sound.sync),
+        sound.el,
+        fxToggle("vibrate", t.settings.vibrate, "vibrate" in navigator ? undefined : t.settings.noVibrate),
+      ),
+      h("section", { class: "panel panel--row" }, h("h2", null, t.settings.languageTitle), languageSelect()),
+      h(
+        "section",
+        { class: "panel" },
+        h("h2", null, t.settings.backupTitle),
+        h("p", { class: "muted" }, t.settings.backupIntro),
+        listRow("download", t.settings.download, () => {
+          download(`booster-lab-${new Date().toISOString().slice(0, 10)}.json`, exportState());
+          markBackup();
+          refreshStatus();
+        }),
+        listRow("upload", t.settings.upload, () => fileInput.click()),
         fileInput,
-        h(
-          "button",
-          {
-            class: "btn btn--danger",
-            onclick: () => {
-              if (confirm(t.settings.resetConfirm)) {
-                resetState();
-                toast(t.settings.resetDone);
-              }
-            },
-          },
+        listRow(
+          "trash",
           t.settings.reset,
+          () => {
+            if (confirm(t.settings.resetConfirm)) {
+              resetState();
+              toast(t.settings.resetDone);
+            }
+          },
+          true,
         ),
+        status,
       ),
-      status,
-    ),
-    h(
-      "section",
-      { class: "panel" },
-      h("h2", null, t.settings.soundTitle),
-      fxToggle("sound", t.settings.sound, undefined, sound.sync),
-      sound.el,
-      fxToggle("vibrate", t.settings.vibrate, "vibrate" in navigator ? undefined : t.settings.noVibrate),
-    ),
-    h("section", { class: "panel" }, h("h2", null, t.settings.languageTitle), languageSelect()),
-    h(
-      "section",
-      { class: "panel" },
-      h("h2", null, t.settings.dataTitle),
       h(
-        "ul",
-        { class: "plain" },
+        "section",
+        { class: "panel panel--quiet" },
+        h("h2", null, t.settings.dataTitle),
         h(
-          "li",
-          null,
-          t.settings.dataCards,
-          h("a", { href: "https://github.com/PokemonTCG/pokemon-tcg-data", target: "_blank", rel: "noopener" }, "PokemonTCG/pokemon-tcg-data"),
-          t.settings.dataCardsNote,
+          "ul",
+          { class: "plain" },
+          h(
+            "li",
+            null,
+            t.settings.dataCards,
+            h("a", { href: "https://github.com/PokemonTCG/pokemon-tcg-data", target: "_blank", rel: "noopener" }, "PokemonTCG/pokemon-tcg-data"),
+            t.settings.dataCardsNote,
+          ),
+          h(
+            "li",
+            null,
+            t.settings.dataPrices,
+            h("a", { href: "https://tcgdex.dev", target: "_blank", rel: "noopener" }, "TCGdex"),
+            t.settings.dataPricesNote,
+          ),
+          h("li", null, t.settings.dataOdds),
         ),
-        h(
-          "li",
-          null,
-          t.settings.dataPrices,
-          h("a", { href: "https://tcgdex.dev", target: "_blank", rel: "noopener" }, "TCGdex"),
-          t.settings.dataPricesNote,
-        ),
-        h("li", null, t.settings.dataOdds),
       ),
-    ),
-    h(
-      "section",
-      { class: "panel" },
-      h("h2", null, t.settings.disclaimerTitle),
-      h("p", { class: "muted" }, t.settings.disclaimer),
+      h(
+        "section",
+        { class: "panel panel--quiet" },
+        h("h2", null, t.settings.disclaimerTitle),
+        h("p", { class: "muted" }, t.settings.disclaimer),
+      ),
     ),
   );
 }

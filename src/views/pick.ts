@@ -6,8 +6,11 @@ import { fromSealed, hintLevel, openPack, toSealed } from "../pack";
 import { getState, pickFromShelf, type SealedPack, setShelf } from "../store";
 import type { Card, SetInfo } from "../types";
 import { clear, h, toast } from "../ui/dom";
+import { icon } from "../ui/icons";
 import { PACK_RATIO, packRatio, packThumb, prefetchPackArt } from "../ui/pack";
 import { createPackModel, type PackModel } from "../ui/packModel";
+import { backLink } from "../ui/parts";
+import { setFacts, showOdds } from "./shop";
 
 const SHELF_SIZE = 10;
 
@@ -34,11 +37,13 @@ export async function renderPick(root: HTMLElement, setId?: string) {
 
   const grid = h("div", { class: "shelf" });
   const actions = h("div", { class: "shelf__actions" });
-  const owned = h("span");
+  const owned = h("a", { class: "chip", href: `#/open/${set.id}` });
   let selected: number | null = null;
 
   const refreshOwned = () => {
-    owned.textContent = t.common.unopened(getState().packs[set.id] ?? 0);
+    const n = getState().packs[set.id] ?? 0;
+    owned.textContent = t.common.unopened(n);
+    owned.classList.toggle("hidden", n === 0);
   };
 
   // Sloty se vytvoří jednou; výběr jen přepíná třídu, aby se animace nerestartovaly.
@@ -98,11 +103,17 @@ export async function renderPick(root: HTMLElement, setId?: string) {
     select(null);
   };
 
+  // Tlačítka až s vybraným balíčkem, do té doby lišta radí, co udělat.
   const renderActions = () => {
     clear(actions);
+    actions.classList.toggle("is-idle", selected === null);
+    if (selected === null) {
+      actions.append(h("p", null, t.pick.intro));
+      return;
+    }
     actions.append(
-      h("button", { class: "btn btn--primary", disabled: selected === null, onclick: () => take(true) }, t.pick.takeAndOpen),
-      h("button", { class: "btn", disabled: selected === null, onclick: () => take(false) }, t.pick.justTake),
+      h("button", { class: "btn btn--primary", onclick: () => take(true) }, t.pick.takeAndOpen),
+      h("button", { class: "btn", onclick: () => take(false) }, t.pick.justTake),
     );
   };
 
@@ -112,9 +123,14 @@ export async function renderPick(root: HTMLElement, setId?: string) {
     h(
       "section",
       { class: "view-head" },
-      h("a", { class: "back", href: "#/shop" }, t.pick.back),
-      h("div", { class: "view-head--row" }, h("h1", null, set.name), h("a", { class: "chip", href: `#/open/${set.id}` }, owned)),
-      h("p", { class: "muted" }, t.pick.intro),
+      h(
+        "div",
+        { class: "view-head--row" },
+        backLink("#/shop", t.pick.back),
+        h("button", { class: "btn btn--ghost shelf__odds", onclick: () => showOdds(set) }, icon("info"), t.shop.odds),
+      ),
+      h("div", { class: "view-head--row" }, h("h1", null, set.name), owned),
+      h("p", { class: "muted" }, setFacts(set)),
     ),
     grid,
     actions,

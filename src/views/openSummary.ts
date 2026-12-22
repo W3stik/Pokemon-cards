@@ -1,12 +1,13 @@
 // Přehled otevřeného balíčku (nebo více balíčků naráz): karty, nové do sbírky, hodnota.
 import { t } from "../i18n";
 import { rarityInfo, VARIANT_LABEL } from "../odds";
-import { addPrice, type CardPrice, formatEur, formatTotal, formatUsd, loadSetPrices, type PriceTotal, variantPrice } from "../prices";
+import { addPrice, type CardPrice, formatEur, formatUsd, loadSetPrices, type PriceTotal, sortValue, variantPrice } from "../prices";
 import { setIdOfCard } from "../data";
 import { collectionKey } from "../store";
 import type { PulledCard, SetInfo } from "../types";
 import { clear, h } from "../ui/dom";
 import { cardEl } from "../ui/holo";
+import { valueBlock } from "../ui/parts";
 import { unlockAudio } from "../ui/sfx";
 import { openCardModal } from "./cardModal";
 
@@ -23,6 +24,12 @@ export interface SummaryContext {
   setKeys(handler: (e: KeyboardEvent) => boolean): void;
 }
 
+/** Stejné karty ve stejném provedení pohromadě. */
+interface Entry {
+  pulled: PulledCard;
+  count: number;
+}
+
 const priceSetIds = (cards: PulledCard[]) => [...new Set(cards.map((c) => setIdOfCard(c.card.id)))];
 
 export function showSummary(ctx: SummaryContext, cards: PulledCard[], fresh: Set<string>, packs: number, godPacks: number) {
@@ -31,7 +38,7 @@ export function showSummary(ctx: SummaryContext, cards: PulledCard[], fresh: Set
 
   // Stejné karty ve stejném provedení se seskupí (×N). U jednoho balíčku
   // zůstává pořadí, v jakém karty padly, u více balíčků řadíme od nejvzácnější.
-  const groups = new Map<string, { pulled: PulledCard; count: number }>();
+  const groups = new Map<string, Entry>();
   for (const pulled of cards) {
     const key = collectionKey(pulled.card.id, pulled.variant);
     const g = groups.get(key);
@@ -48,50 +55,85 @@ export function showSummary(ctx: SummaryContext, cards: PulledCard[], fresh: Set
   }
   const hits = entries.filter((e) => rarityInfo(e.pulled.card.rarity).hit);
 
-  const total = h("strong", null, t.summary.loadingPrices);
+  const value = valueBlock(t.open.packValue);
+  const best = h("div", { class: "summary__best" });
   const grid = h("div", { class: "summary__grid" });
-  let prices: Record<string, CardPrice> | null = null;
-  let priceEls: { el: HTMLElement; pulled: PulledCard }[] = [];
+  let prices: Record<string, CardPrice> = {};
 
-  const priceText = (pulled: PulledCard) => {
-    if (!prices) return "";
-    const p = variantPrice(prices[pulled.card.id], pulled.variant);
+  const price = ({ pulled }: Entry) => variantPrice(prices[pulled.card.id], pulled.variant);
+  const priceText = (e: Entry) => {
+    const p = price(e);
     return p.eur !== undefined ? formatEur(p.eur) : p.usd !== undefined ? formatUsd(p.usd) : "";
   };
+  const rank = (e: Entry) => rarityInfo(e.pulled.card.rarity).rank;
+  /** Nejlepší karta: nejvzácnější, při shodě nejdražší. */
+  const top = () => entries.reduce((a, b) => (rank(b) - rank(a) || sortValue(price(b)) - sortValue(price(a))) > 0 ? b : a);
+  const isNew = ({ pulled }: Entry) => fresh.has(collectionKey(pulled.card.id, pulled.variant));
 
-  const tile = ({ pulled, count }: { pulled: PulledCard; count: number }) => {
-    const price = h("span", { class: "summary__price" }, priceText(pulled));
-    priceEls.push({ el: price, pulled });
+  const tile = (e: Entry) => {
+    const { pulled, count } = e;
+    const info = rarityInfo(pulled.card.rarity);
     return h(
       "button",
       { class: "summary__item", onclick: () => openCardModal(pulled.card, ctx.set) },
       cardEl(pulled.card, pulled.variant),
       count > 1 ? h("span", { class: "count-badge" }, `×${count}`) : null,
+      isNew(e) || pulled.variant !== "normal"
+        ? h(
+            "div",
+            { class: "tile-flags" },
+            isNew(e) ? h("span", { class: "badge badge--new" }, t.common.newCard) : null,
+            pulled.variant !== "normal" ? h("span", { class: "badge" }, VARIANT_LABEL[pulled.variant]) : null,
+          )
+        : null,
       h(
         "div",
-        { class: "summary__meta" },
-        h("span", { class: "rarity-chip", style: `--rc: ${rarityInfo(pulled.card.rarity).color}` }, rarityInfo(pulled.card.rarity).short),
-        fresh.has(collectionKey(pulled.card.id, pulled.variant)) ? h("span", { class: "badge badge--new" }, t.common.newCard) : null,
-        pulled.variant !== "normal" ? h("span", { class: "badge" }, VARIANT_LABEL[pulled.variant]) : null,
-        price,
+        { class: "tile-meta" },
+        h("span", { class: "rarity", style: `--rc: ${info.color}` }, info.short),
+        h("span", { class: "tile-meta__price" }, priceText(e)),
       ),
     );
   };
 
+  /** Nejlepší karta velká vedle svého jména, v záři své rarity. */
+  const bestCard = (e: Entry) => {
+    const { pulled, count } = e;
+    const info = rarityInfo(pulled.card.rarity);
+    const open = () => openCardModal(pulled.card, ctx.set);
+    return [
+      h("button", { class: "summary__best-card", "aria-label": pulled.card.name, onclick: open }, cardEl(pulled.card, pulled.variant)),
+      h(
+        "div",
+        { class: "summary__best-info" },
+        h("span", { class: "rarity", style: `--rc: ${info.color}` }, pulled.card.rarity),
+        h("h3", null, pulled.card.name),
+        h("strong", { class: "summary__best-price" }, priceText(e)),
+        h(
+          "div",
+          { class: "row" },
+          isNew(e) ? h("span", { class: "badge badge--new" }, t.common.newCard) : null,
+          pulled.variant !== "normal" ? h("span", { class: "badge" }, VARIANT_LABEL[pulled.variant]) : null,
+          count > 1 ? h("span", { class: "badge" }, `×${count}`) : null,
+        ),
+      ),
+    ];
+  };
+
   let showAll = packs === 1;
-  const toggle = h("button", { class: "btn btn--ghost" });
-  const renderGrid = () => {
-    const list = showAll ? entries : hits;
-    priceEls = [];
-    grid.replaceChildren(...list.map(tile));
-    if (list.length === 0) grid.append(h("p", { class: "muted" }, t.summary.noHits));
+  const toggle = h("button", { class: "btn btn--tonal" });
+  const render = () => {
+    const first = top();
+    best.style.setProperty("--rc", rarityInfo(first.pulled.card.rarity).color);
+    best.replaceChildren(...bestCard(first));
+    grid.replaceChildren(...(showAll ? entries : hits).filter((e) => e !== first).map(tile));
+    if (!showAll && hits.length === 0) grid.append(h("p", { class: "muted" }, t.summary.noHits));
     toggle.textContent = showAll ? t.summary.onlyHits : t.summary.showAll(entries.length);
   };
   toggle.addEventListener("click", () => {
     showAll = !showAll;
-    renderGrid();
+    render();
   });
-  renderGrid();
+  render();
 
   ctx.stage.append(
     h(
@@ -102,14 +144,19 @@ export function showSummary(ctx: SummaryContext, cards: PulledCard[], fresh: Set
         { class: "summary__head" },
         h("h2", null, packs > 1 ? t.summary.openedPacks(packs) : godPacks ? "GOD PACK!" : t.summary.yourPack),
         packs > 1 && godPacks ? h("p", { class: "summary__god" }, t.summary.godInPacks(godPacks)) : null,
-        ctx.replay
-          ? h("p", { class: "muted" }, t.summary.replayNote, total)
-          : h("p", null, t.summary.result(cards.length, fresh.size), total),
-        packs > 1 ? h("div", { class: "row" }, h("span", { class: "muted" }, t.summary.hits(hits.reduce((n, e) => n + e.count, 0))), toggle) : null,
+        h("p", { class: `muted${ctx.replay ? " summary__note" : ""}` }, ctx.replay ? t.summary.replayNote : t.summary.result(cards.length, fresh.size)),
+        value.el,
       ),
+      best,
+      packs > 1
+        ? h("div", { class: "summary__filter" }, h("span", { class: "muted" }, t.summary.hits(hits.reduce((n, e) => n + e.count, 0))), toggle)
+        : null,
       grid,
     ),
   );
+
+  // tlačítka otevírání jsou pod balíčkem: po klepnutí na ně by přehled začínal pod horní lištou
+  window.scrollTo({ top: 0 });
 
   ctx.setKeys((e) => {
     if (e.key !== "Enter" || ctx.left() === 0) return false;
@@ -133,7 +180,8 @@ export function showSummary(ctx: SummaryContext, cards: PulledCard[], fresh: Set
     prices = loaded;
     const sum: PriceTotal = {};
     for (const pulled of cards) addPrice(sum, variantPrice(loaded[pulled.card.id], pulled.variant));
-    total.textContent = formatTotal(sum, true);
-    for (const { el, pulled } of priceEls) el.textContent = priceText(pulled);
+    value.show(sum);
+    // ceny bývají stažené už z odhalování, takže se to stane dřív, než se přehled poprvé vykreslí
+    render();
   });
 }

@@ -1,0 +1,109 @@
+/* --- Nastavení ---------------------------------------------------------------- */
+
+.panel > h2 {
+  font-size: var(--fs-lg);
+  letter-spacing: -0.01em;
+}
+
+.panel--row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.panel--row h2 {
+  margin: 0;
+}
+
+/* vysvětlivky na konci: bez plochy, ať nepřebíjejí nastavení */
+.panel--quiet {
+  padding-block: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.panel--quiet h2 {
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+}
+
+.list-row .icon {
+  color: var(--muted);
+}
+
+.list-row--danger,
+.list-row--danger .icon {
+  color: var(--danger);
+}
+
+.list-row[disabled] {
+  opacity: 0.45;
+}
+
+.list-row ~ p {
+  margin: 10px 0 0;
+}
+
+.account__who {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.account__who strong,
+.account__who span {
+  display: block;
+}
+
+.account .account__avatar {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--tint-ink);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+}
+
+.account__fields {
+  padding-bottom: 8px;
+}
+
+.btn--sample {
+  padding-inline: 14px;
+  font-size: var(--fs-sm);
+}
+
+/* na počítači dva sloupce panelů */
+@media (min-width: 900px) {
+  .settings {
+    columns: 2;
+    column-gap: 20px;
+  }
+
+  .settings > * {
+    break-inside: avoid;
+  }
+}

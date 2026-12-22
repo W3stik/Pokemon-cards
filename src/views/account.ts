@@ -4,6 +4,7 @@ import { changePassword, CloudError, cloudEnabled, currentSession, deleteAccount
 import { locale, t } from "../i18n";
 import { flushSync, onSyncChange, syncNow, syncStatus } from "../sync";
 import { h, toast } from "../ui/dom";
+import { listRow } from "../ui/parts";
 
 const timeFmt = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" });
 
@@ -36,7 +37,7 @@ export const field = (label: string, input: HTMLInputElement) => h("label", { cl
 
 function signedInView(error: HTMLElement): HTMLElement {
   const session = currentSession()!;
-  const status = h("p", { class: "muted small" });
+  const status = h("span", { class: "muted small" });
   const renderStatus = () => {
     const { status: s, lastSync } = syncStatus();
     status.textContent =
@@ -88,50 +89,41 @@ function signedInView(error: HTMLElement): HTMLElement {
   return h(
     "div",
     { class: "account" },
-    h("p", null, h("strong", null, t.account.signedInAs(session.username))),
-    status,
     h(
       "div",
-      { class: "row" },
-      h("button", { class: "btn", onclick: () => syncNow() }, t.account.syncNow),
-      h("button", { class: "btn", onclick: () => form.classList.toggle("hidden") }, t.account.changePassword),
-      h(
-        "button",
-        {
-          class: "btn",
-          onclick: async (e: Event) => {
-            const button = e.currentTarget as HTMLButtonElement;
-            button.disabled = true;
-            // neodeslané změny nejdřív do cloudu; bez připojení zůstanou jen tady
-            if (!(await flushSync()) && !confirm(t.account.unsyncedSignOut)) {
-              button.disabled = false;
-              return;
-            }
-            await signOut();
-            toast(t.account.signedOut);
-          },
-        },
-        t.account.signOut,
-      ),
+      { class: "account__who" },
+      h("span", { class: "account__avatar", "aria-hidden": "true" }, session.username.slice(0, 1).toUpperCase()),
+      h("div", null, h("strong", null, t.account.signedInAs(session.username)), status),
     ),
+    listRow("sync", t.account.syncNow, () => syncNow()),
+    listRow("key", t.account.changePassword, () => form.classList.toggle("hidden")),
     form,
-    error,
-    h(
-      "button",
-      {
-        class: "btn btn--danger account__delete",
-        onclick: async () => {
-          if (!confirm(t.account.deleteConfirm)) return;
-          try {
-            await deleteAccount();
-            toast(t.account.deleted);
-          } catch (err) {
-            error.textContent = accountError(err);
-          }
-        },
-      },
+    listRow("logout", t.account.signOut, async (e) => {
+      const button = e.currentTarget as HTMLButtonElement;
+      button.disabled = true;
+      // neodeslané změny nejdřív do cloudu; bez připojení zůstanou jen tady
+      if (!(await flushSync()) && !confirm(t.account.unsyncedSignOut)) {
+        button.disabled = false;
+        return;
+      }
+      await signOut();
+      toast(t.account.signedOut);
+    }),
+    listRow(
+      "trash",
       t.account.deleteAccount,
+      async () => {
+        if (!confirm(t.account.deleteConfirm)) return;
+        try {
+          await deleteAccount();
+          toast(t.account.deleted);
+        } catch (err) {
+          error.textContent = accountError(err);
+        }
+      },
+      true,
     ),
+    error,
   );
 }
 
@@ -139,5 +131,5 @@ function signedInView(error: HTMLElement): HTMLElement {
 export function accountSection(): HTMLElement | null {
   if (!cloudEnabled() || !currentSession()) return null;
   const error = h("p", { class: "account__error", role: "alert" });
-  return h("section", { class: "panel" }, h("h2", null, t.account.title), signedInView(error));
+  return h("section", { class: "panel", "aria-label": t.account.title }, signedInView(error));
 }

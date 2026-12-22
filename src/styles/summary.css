@@ -78,8 +78,9 @@
 }
 
 .summary--god .summary__head h2 {
-  font-size: 1.9rem;
-  font-weight: 900;
+  font-size: clamp(1.35rem, 6.2vw, var(--fs-2xl));
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 .summary__god {
@@ -98,15 +99,94 @@
   width: 100%;
 }
 
-.summary__head p {
-  margin: 4px 0;
+.summary__head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 2px 16px;
 }
 
-.summary__grid {
+.summary__head > * {
+  grid-column: 1;
+  margin: 0;
+}
+
+.summary__head > .value {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+  text-align: right;
+}
+
+.summary__head .summary__note {
+  grid-row: 3;
+  grid-column: 1 / -1;
+  margin-top: 6px;
+}
+
+/* hodnota s popiskem jen na širším displeji, na telefonu mluví sama */
+.summary__head .value__label {
+  display: none;
+}
+
+/* Nejlepší karta balíčku: velká vedle svého jména, v záři své rarity */
+.summary__best {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(30%, 150px), 1fr));
+  grid-template-columns: minmax(0, 168px) minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  margin: 18px 0 20px;
+  padding: 18px;
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(70% 90% at 24% 50%, color-mix(in srgb, var(--rc) 40%, transparent), transparent),
+    var(--surface);
+}
+
+.summary__best-card {
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+
+.summary__best-info {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.summary__best-info h3 {
+  margin: 0;
+  font-size: clamp(1.25rem, 5.6vw, 1.75rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.summary__best-price {
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary__best-info .row {
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.summary__filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  margin-top: 12px;
+  margin-bottom: 14px;
+  white-space: nowrap;
+}
+
+.summary__grid,
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(30%, 140px), 1fr));
+  gap: 16px 10px;
 }
 
 .summary__item,
@@ -114,12 +194,12 @@
   position: relative;
   /* Karty mimo obrazovku se nevykreslují (velké sady mají stovky karet). */
   content-visibility: auto;
-  contain-intrinsic-size: auto 240px;
+  contain-intrinsic-size: auto 200px;
   /* content-visibility ořezává obsah na dlaždici; stín a naklonění karty smí přesahovat */
   overflow-clip-margin: 24px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
   padding: 0;
   border: 0;
   background: none;
@@ -127,18 +207,18 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  animation: deal 0.35s ease-out backwards;
+  animation: deal var(--dur-slow) var(--ease-out) backwards;
 }
 
-.summary__item:nth-child(2) { animation-delay: 0.04s; }
-.summary__item:nth-child(3) { animation-delay: 0.08s; }
-.summary__item:nth-child(4) { animation-delay: 0.12s; }
-.summary__item:nth-child(5) { animation-delay: 0.16s; }
-.summary__item:nth-child(6) { animation-delay: 0.2s; }
-.summary__item:nth-child(7) { animation-delay: 0.24s; }
-.summary__item:nth-child(8) { animation-delay: 0.28s; }
-.summary__item:nth-child(9) { animation-delay: 0.32s; }
-.summary__item:nth-child(10) { animation-delay: 0.36s; }
+.summary__item:nth-child(2) { animation-delay: 0.03s; }
+.summary__item:nth-child(3) { animation-delay: 0.06s; }
+.summary__item:nth-child(4) { animation-delay: 0.09s; }
+.summary__item:nth-child(5) { animation-delay: 0.12s; }
+.summary__item:nth-child(6) { animation-delay: 0.15s; }
+.summary__item:nth-child(7) { animation-delay: 0.18s; }
+.summary__item:nth-child(8) { animation-delay: 0.21s; }
+.summary__item:nth-child(9) { animation-delay: 0.24s; }
+.summary__item:nth-child(10) { animation-delay: 0.27s; }
 
 @keyframes deal {
   from {
@@ -147,34 +227,78 @@
   }
 }
 
-.summary__meta,
-.album-tile__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.78rem;
+/* Další balíček jde otevřít hned, bez posouvání pod karty. */
+.stage:has(.summary) + .stage__controls {
+  position: sticky;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 10px);
+  z-index: 5;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 8px;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
-.summary__price,
-.album-tile__price {
-  margin-left: auto;
+/* --- Popisky karet (přehled, album, Moje karty) ---------------------------------- */
+
+/* rarita jako text ve své barvě */
+.rarity {
+  color: var(--rc);
+  font-size: var(--fs-sm);
   font-weight: 700;
+}
+
+.tile-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 5px;
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
 }
 
-.inventory {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 18px;
+.tile-meta .rarity {
+  font-size: inherit;
 }
 
-.inventory__item {
+.tile-meta__price {
+  margin-left: auto;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+
+/* štítky na kartě (nová, provedení) */
+.tile-flags {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.tile-flags .badge {
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.5);
+}
+
+.count-badge {
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  z-index: 2;
+  min-width: 26px;
+  padding: 0 7px;
+  border-radius: 12px;
+  background: var(--surface-3);
   color: var(--text);
-  text-decoration: none;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 24px;
   text-align: center;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.5);
 }

@@ -2,8 +2,10 @@ import "./styles/index.css";
 import { cloudEnabled, currentSession, onSessionChange } from "./cloud";
 import { lang, t } from "./i18n";
 import { persistStorage, shouldRemindBackup } from "./storage";
-import { stateSummary, storageFailed, subscribe, unopenedTotal } from "./store";
+import { getState, stateSummary, storageFailed, subscribe, unopenedTotal } from "./store";
 import { clear, h, toast } from "./ui/dom";
+import { icon, type IconName } from "./ui/icons";
+import { emptyState } from "./ui/parts";
 import { setTheme } from "./ui/theme";
 import { renderAlbum } from "./views/album";
 import { renderCards } from "./views/cards";
@@ -74,7 +76,10 @@ const locked = () => cloudEnabled() && !currentSession();
 async function route() {
   const id = ++renderId;
   document.body.classList.toggle("locked", locked());
-  if (locked()) return renderLogin(freshRoot());
+  if (locked()) {
+    setTheme();
+    return renderLogin(freshRoot());
+  }
   const [first, arg] = location.hash.replace(/^#\/?/, "").split("/");
   // bez adresy (nebo s neznámou) se otevře domovská obrazovka režimu
   const name = routes[first] ? first : HOME[mode];
@@ -84,11 +89,15 @@ async function route() {
   document.body.classList.toggle("scanning", name === "scan");
 
   document.querySelectorAll<HTMLAnchorElement>(".tabbar a").forEach((a) => {
-    a.classList.toggle("active", a.dataset.route === (TAB_OF[name] ?? name));
+    const active = a.dataset.route === (TAB_OF[name] ?? name);
+    a.classList.toggle("active", active);
+    if (active) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
   });
 
-  // regál a otevírání mají barvy sady z adresy; ostatní obrazovky si je případně nastaví samy
-  setTheme(name === "pick" || name === "open" ? arg : undefined);
+  // regál, otevírání a přehrávání mají barvy sady hned; obchod a album sady si je nastaví samy
+  const replayed = name === "replay" ? getState().hallOfFame.find((r) => String(r.at) === arg)?.setId : undefined;
+  setTheme(name === "pick" || name === "open" ? arg : replayed);
 
   const root = freshRoot();
   try {
@@ -96,12 +105,11 @@ async function route() {
   } catch (err) {
     if (id !== renderId) return;
     root.replaceChildren(
-      h(
-        "div",
-        { class: "empty" },
-        h("p", null, t.app.loadError),
-        h("p", { class: "muted small" }, err instanceof Error ? err.message : String(err)),
-        h("button", { class: "btn", onclick: () => route() }, t.app.retry),
+      emptyState(
+        "sync",
+        t.app.loadError,
+        h("p", { class: "small" }, err instanceof Error ? err.message : String(err)),
+        h("button", { class: "btn btn--primary", onclick: () => route() }, t.app.retry),
       ),
     );
   }
@@ -149,14 +157,14 @@ function checkStorage() {
     h(
       "button",
       {
-        class: "btn btn--ghost",
+        class: "btn btn--ghost btn--icon",
         "aria-label": t.common.close,
         onclick: () => {
           storageWarningClosed = true;
           banner.remove();
         },
       },
-      "×",
+      icon("close"),
     ),
   );
   document.body.append(banner);
@@ -170,7 +178,7 @@ function showUpdateBanner() {
     { class: "update-banner", role: "status" },
     h("span", null, t.app.newVersion),
     h("button", { class: "btn btn--primary", onclick: () => location.reload() }, t.app.reload),
-    h("button", { class: "btn btn--ghost", "aria-label": t.common.close, onclick: () => banner.remove() }, "×"),
+    h("button", { class: "btn btn--ghost btn--icon", "aria-label": t.common.close, onclick: () => banner.remove() }, icon("close")),
   );
   document.body.append(banner);
 }
@@ -191,6 +199,7 @@ window.addEventListener(
 document.documentElement.lang = lang;
 document.querySelector('meta[name="description"]')?.setAttribute("content", t.app.description);
 document.querySelector(".tabbar")?.setAttribute("aria-label", t.app.nav);
+const TAB_ICON: Record<string, IconName> = { scan: "scan", cards: "cards", shop: "shop", open: "packs", album: "album", more: "more" };
 const TAB_LABEL: Record<string, string> = {
   scan: t.app.tabs.scan,
   cards: t.app.tabs.cards,
@@ -200,8 +209,10 @@ const TAB_LABEL: Record<string, string> = {
   more: t.app.tabs.more,
 };
 document.querySelectorAll<HTMLAnchorElement>(".tabbar a").forEach((a) => {
+  const name = a.dataset.route ?? "";
   const label = a.querySelector(".tabbar__label");
-  if (label && TAB_LABEL[a.dataset.route ?? ""]) label.textContent = TAB_LABEL[a.dataset.route ?? ""];
+  if (label && TAB_LABEL[name]) label.textContent = TAB_LABEL[name];
+  if (TAB_ICON[name]) a.querySelector(".tabbar__icon")?.prepend(icon(TAB_ICON[name]));
 });
 
 setMode(mode);

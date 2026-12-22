@@ -5,6 +5,7 @@
 @import "./base.css";
 @import "./layout.css";
 @import "./controls.css";
+@import "./parts.css";
 @import "./modal.css";
 @import "./stats.css";
 @import "./shop.css";
@@ -17,4 +18,5 @@
 @import "./summary.css";
 @import "./album.css";
 @import "./scan.css";
+@import "./settings.css";
 @import "./responsive.css";

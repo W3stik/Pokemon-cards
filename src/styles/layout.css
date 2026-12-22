@@ -1,35 +1,58 @@
 /* --- Rozvržení ------------------------------------------------------------ */
 
+/* Bez rozmazání pozadí (na telefonu zdržuje posouvání): lišta má stejné světlo sady jako
+   stránka pod ní, takže je vidět až ve chvíli, kdy pod ni něco zajede. */
 .topbar {
   position: sticky;
   top: 0;
   z-index: 20;
   display: flex;
   align-items: center;
-  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--border);
+  height: calc(var(--topbar-h) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) max(16px, calc((100vw - 1120px) / 2 + 16px)) 0;
+  background-color: var(--bg);
+  background-image: var(--ambient);
+  background-size: 100% 460px;
+  background-repeat: no-repeat;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
+  min-height: 44px;
   color: var(--text);
   text-decoration: none;
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.brand img {
+  border-radius: 8px;
 }
 
 #view {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 16px;
+  padding: 12px 16px 16px;
+}
+
+/* obsah obrazovky se rozsvítí (jen průhlednost: uvnitř jsou pevné a přilepené prvky) */
+.view-root > * {
+  animation: fade-in var(--dur) var(--ease-out);
 }
 
 .view-head {
-  margin: 8px 0 16px;
+  margin: 0 0 20px;
+}
+
+.view-head h1 {
+  margin: 0;
+}
+
+.view-head > p {
+  max-width: 60ch;
+  margin: 6px 0 0;
 }
 
 .view-head--row {
@@ -38,6 +61,24 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
+  min-height: 44px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin: -8px 0 0 -6px;
+  padding-right: 10px;
+  color: var(--muted);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--text);
 }
 
 .tabbar {
@@ -47,14 +88,16 @@
   bottom: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 132px);
+  justify-content: center;
   height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   /* Neprůhledné pozadí bez backdrop-filter a vlastní vrstva: rozmazání průhledné lišty
      Chrome na Androidu při scrollování nestíhá překreslovat (lišta bliká, mění vzhled
      nebo na okamžik zmizí), hlavně nad mřížkou 3D karet v albu. */
   background: var(--bg-2);
-  border-top: 1px solid var(--border);
+  box-shadow: 0 -1px 0 rgb(255 255 255 / 0.05);
   transform: translateZ(0);
   will-change: transform;
   backface-visibility: hidden;
@@ -65,33 +108,52 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   color: var(--muted);
   text-decoration: none;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
 }
 
+.tabbar a:focus-visible {
+  outline-offset: -4px;
+  border-radius: 16px;
+}
+
 .tabbar a.active {
-  color: var(--accent);
+  color: var(--text);
 }
 
 .tabbar__icon {
   position: relative;
-  font-size: 1.35rem;
-  line-height: 1;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 30px;
+  border-radius: 15px;
+  font-size: 1.05rem;
+  transition: background var(--dur) var(--ease-out);
+}
+
+.tabbar a.active .tabbar__icon {
+  background: var(--tint-soft);
+  color: var(--tint);
 }
 
 .tabbar__badge {
   position: absolute;
-  top: -6px;
-  right: -14px;
-  min-width: 20px;
-  padding: 2px 5px;
-  border-radius: 10px;
-  background: var(--danger);
-  color: #fff;
+  top: -3px;
+  left: 35px;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--tint);
+  color: var(--tint-ink);
   font-size: 0.68rem;
-  font-weight: 800;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
   text-align: center;
+  /* odděluje odznak od ikony */
+  box-shadow: 0 0 0 2px var(--bg-2);
 }

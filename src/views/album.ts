@@ -1,12 +1,15 @@
 import { cardNumber, loadCards, loadSets, setIdOfCard, setOfCard } from "../data";
 import { locale, t } from "../i18n";
 import { RARITIES, rarityInfo } from "../odds";
-import { addPrice, type CardPrice, formatEur, formatTotal, formatUsd, loadSetPrices, type PriceTotal, sortValue, variantPrice } from "../prices";
+import { addPrice, type CardPrice, formatEur, formatUsd, loadSetPrices, type PriceTotal, sortValue, variantPrice } from "../prices";
 import { countsFor, getState } from "../store";
 import type { Card, SetInfo, Variant } from "../types";
 import { h } from "../ui/dom";
 import { eraSection, groupBySeries } from "../ui/eras";
 import { cardEl } from "../ui/holo";
+import { icon } from "../ui/icons";
+import { backLink, emptyState, figures, progress, valueBlock } from "../ui/parts";
+import { setStyle, setTheme } from "../ui/theme";
 import { openCardModal } from "./cardModal";
 
 type Filter = "all" | "owned" | "missing" | "dupes";
@@ -72,10 +75,9 @@ const priceIds = (cards: Card[]) => [...new Set(cards.map((c) => setIdOfCard(c.i
 
 function stats(owned: Owned[]) {
   const unique = owned.filter((o) => o.total > 0).length;
-  const dupeCards = owned.filter((o) => o.total > 1).length;
   const extra = owned.reduce((n, o) => n + Math.max(0, o.total - 1), 0);
   const copies = owned.reduce((n, o) => n + o.total, 0);
-  return { unique, dupeCards, extra, copies, total: owned.length };
+  return { unique, extra, copies, total: owned.length };
 }
 
 // --- Statistiky přehledu jen ze sbírky ------------------------------------------
@@ -85,7 +87,6 @@ function stats(owned: Owned[]) {
 interface SetSummary {
   set: SetInfo;
   unique: number;
-  dupeCards: number;
   extra: number;
   copies: number;
   total: number;
@@ -101,7 +102,7 @@ function summarize(sets: SetInfo[]) {
     copiesById.set(id, (copiesById.get(id) ?? 0) + n);
   }
   const perSet = new Map<string, SetSummary>(
-    sets.map((set) => [set.id, { set, unique: 0, dupeCards: 0, extra: 0, copies: 0, total: set.total }]),
+    sets.map((set) => [set.id, { set, unique: 0, extra: 0, copies: 0, total: set.total }]),
   );
   for (const [id, copies] of copiesById) {
     const owner = setOfCard(id, sets);
@@ -109,10 +110,7 @@ function summarize(sets: SetInfo[]) {
     if (!sum) continue;
     sum.unique++;
     sum.copies += copies;
-    if (copies > 1) {
-      sum.dupeCards++;
-      sum.extra += copies - 1;
-    }
+    sum.extra += copies - 1;
   }
   return { perSet: [...perSet.values()], entries };
 }
@@ -121,17 +119,12 @@ const sumStats = (list: SetSummary[]) =>
   list.reduce(
     (a, s) => ({
       unique: a.unique + s.unique,
-      dupeCards: a.dupeCards + s.dupeCards,
       extra: a.extra + s.extra,
       copies: a.copies + s.copies,
       total: a.total + s.total,
     }),
-    { unique: 0, dupeCards: 0, extra: 0, copies: 0, total: 0 },
+    { unique: 0, extra: 0, copies: 0, total: 0 },
   );
-
-function progress(value: number) {
-  return h("div", { class: "progress" }, h("div", { class: "progress__bar", style: `width: ${value * 100}%` }));
-}
 
 // --- Přehled všech sad -----------------------------------------------------
 
@@ -139,7 +132,7 @@ async function renderOverview(root: HTMLElement) {
   const sets = await loadSets();
   const { perSet, entries } = summarize(sets);
   const st = sumStats(perSet);
-  const valueEl = h("strong", null, "…");
+  const value = valueBlock(t.album.collectionValue);
   const opened = Object.values(getState().opened).reduce((a, b) => a + b, 0);
   const godPacks = Object.values(getState().godPacks).reduce((a, b) => a + b, 0);
 
@@ -148,18 +141,22 @@ async function renderOverview(root: HTMLElement) {
       "section",
       { class: "view-head view-head--row" },
       h("h1", null, t.album.title),
-      h("a", { class: "btn", href: "#/stats" }, t.album.statsLink),
+      h("a", { class: "btn btn--tonal", href: "#/stats" }, icon("chart"), t.album.statsLink),
     ),
-    h(
-      "div",
-      { class: "stats" },
-      h("div", null, h("span", null, t.album.unique), h("strong", null, `${st.unique} / ${st.total}`)),
-      h("div", null, h("span", null, t.album.copies), h("strong", null, String(st.copies))),
-      h("div", null, h("span", null, t.album.dupes), h("strong", null, `${st.extra}`)),
-      h("div", null, h("span", null, t.album.opened), h("strong", null, String(opened))),
-      godPacks ? h("div", null, h("span", null, t.album.godPacks), h("strong", null, String(godPacks))) : null,
-      h("div", { class: "stats__wide" }, h("span", null, t.album.collectionValue), valueEl),
-    ),
+    entries.length === 0
+      ? emptyState("album", t.album.empty, h("a", { class: "btn btn--primary", href: "#/shop" }, t.common.toShop))
+      : h(
+          "section",
+          { class: "album-total" },
+          value.el,
+          figures(
+            [t.album.unique, `${st.unique} / ${st.total}`],
+            [t.album.copies, String(st.copies)],
+            [t.album.dupes, String(st.extra)],
+            [t.album.opened, String(opened)],
+            godPacks ? [t.album.godPacks, String(godPacks)] : null,
+          ),
+        ),
     // Sady podle éry; otevřené jsou éry, ze kterých už něco máš (a nejnovější).
     ...groupBySeries(perSet, (p) => p.set.series).map(({ series, items }, i) => {
       const era = sumStats(items);
@@ -172,30 +169,26 @@ async function renderOverview(root: HTMLElement) {
           h(
             "div",
             { class: "album-sets" },
-            ...items.map((s) => {
-              const { set } = s;
-              return h(
+            ...items.map(({ set, unique, total }) =>
+              h(
                 "a",
-                { class: "album-set", href: `#/album/${set.id}` },
-                h("img", { src: set.logo, alt: set.name, loading: "lazy" }),
-                h("div", null, h("strong", null, set.name), h("span", { class: "muted" }, ` ${s.unique}/${s.total} · ${pct.format(s.unique / s.total)}`)),
-                progress(s.unique / s.total),
-                s.extra ? h("span", { class: "muted small" }, t.album.dupeCount(s.extra)) : null,
-              );
-            }),
+                { class: `album-set themed${unique ? "" : " album-set--empty"}`, href: `#/album/${set.id}`, style: setStyle(set.id) },
+                h("span", { class: "album-set__logo" }, h("img", { src: set.logo, alt: "", loading: "lazy" })),
+                h("strong", null, set.name),
+                h("span", { class: "album-set__count" }, `${unique} / ${total}`, h("span", null, pct.format(unique / total))),
+                progress(unique / total),
+              ),
+            ),
           ),
       });
     }),
   );
 
-  if (entries.length === 0) {
-    valueEl.textContent = formatEur(0);
-    return;
-  }
+  if (entries.length === 0) return;
   const prices = await loadSetPrices([...new Set(entries.map((e) => setIdOfCard(e.id)))]);
-  const value: PriceTotal = {};
-  for (const e of entries) addPrice(value, variantPrice(prices[e.id], e.variant), e.n);
-  valueEl.textContent = formatTotal(value);
+  const sum: PriceTotal = {};
+  for (const e of entries) addPrice(sum, variantPrice(prices[e.id], e.variant), e.n);
+  value.show(sum);
 }
 
 // --- Album jedné sady ------------------------------------------------------
@@ -226,19 +219,19 @@ function tile(o: Owned, set: SetInfo, prices: Record<string, CardPrice>, priceSl
   const info = rarityInfo(o.card.rarity);
   const variants = (Object.keys(o.counts) as Variant[]).filter((v) => v !== "normal");
   const shown = shownVariant(o);
-  const price = h("span", { class: "album-tile__price" }, priceText(o, prices));
+  const price = h("span", { class: "tile-meta__price" }, priceText(o, prices));
   priceSlots.set(o, price);
   return h(
     "button",
     { class: `album-tile${o.total ? "" : " album-tile--missing"}`, onclick: () => openCardModal(o.card, set) },
     cardEl(o.card, shown, { missing: o.total === 0, tilt: true, gyro: false }),
     o.total > 1 ? h("span", { class: "count-badge", title: t.album.dupeCount(o.total - 1) }, `×${o.total}`) : null,
+    variants.length ? h("div", { class: "tile-flags" }, ...variants.map((v) => h("span", { class: "badge" }, VARIANT_SHORT[v]))) : null,
     h(
       "div",
-      { class: "album-tile__meta" },
-      h("span", { class: "rarity-chip", style: `--rc: ${info.color}` }, info.short),
-      h("span", null, `#${cardNumber(o.card)}`),
-      ...variants.map((v) => h("span", { class: "variant-chip" }, VARIANT_SHORT[v])),
+      { class: "tile-meta" },
+      h("span", { class: "rarity", style: `--rc: ${info.color}` }, info.short),
+      h("span", { class: "muted" }, cardNumber(o.card)),
       price,
     ),
   );
@@ -260,6 +253,7 @@ async function renderSetAlbum(root: HTMLElement, setId: string) {
     root.append(h("p", { class: "empty" }, t.common.unknownSet));
     return;
   }
+  setTheme(set.id);
   const cards = await loadCards(set.id);
   const owned = ownedOf(cards);
   const st = stats(owned);
@@ -268,9 +262,9 @@ async function renderSetAlbum(root: HTMLElement, setId: string) {
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let prices: Record<string, CardPrice> = {};
 
-  const valueEl = h("strong", null, "…");
+  const value = valueBlock(t.album.value);
   const grid = h("div", { class: "album-grid" });
-  const countEl = h("span", { class: "muted" });
+  const countEl = h("p", { class: "album-count muted small", role: "status" });
 
   const rarities = [...new Set(cards.map((c) => c.rarity))].sort(
     (a, b) => (RARITIES[a]?.rank ?? 0) - (RARITIES[b]?.rank ?? 0),
@@ -293,27 +287,33 @@ async function renderSetAlbum(root: HTMLElement, setId: string) {
     countEl.textContent = t.album.count(list.length);
     priceSlots.clear();
     grid.replaceChildren(...sortOwned(list, prefs.sort, prices).map((o) => tile(o, set, prices, priceSlots)));
-    if (list.length === 0) grid.append(h("p", { class: "empty" }, t.album.noMatch));
+    if (list.length === 0) grid.append(emptyState("search", t.album.noMatch));
   };
 
   root.append(
     h(
       "section",
       { class: "album-head" },
-      h("a", { class: "back", href: "#/album" }, t.album.allSets),
+      backLink("#/album", t.album.allSets),
       h("img", { class: "album-head__logo", src: set.logo, alt: set.name }),
       h(
         "div",
-        { class: "stats" },
-        h("div", null, h("span", null, t.album.collected), h("strong", null, `${st.unique} / ${st.total} (${pct.format(st.unique / st.total)})`)),
-        h("div", null, h("span", null, t.album.dupes), h("strong", null, t.album.dupeDetail(st.dupeCards, st.extra))),
-        h("div", null, h("span", null, t.album.opened), h("strong", null, String(getState().opened[set.id] ?? 0))),
-        getState().godPacks[set.id]
-          ? h("div", null, h("span", null, t.album.godPacks), h("strong", null, String(getState().godPacks[set.id])))
-          : null,
-        h("div", null, h("span", null, t.album.value), valueEl),
+        { class: "album-head__progress" },
+        h("strong", null, `${st.unique} / ${st.total}`),
+        h("span", { class: "muted" }, pct.format(st.unique / st.total)),
       ),
       progress(st.unique / st.total),
+      h(
+        "div",
+        { class: "album-head__numbers" },
+        value.el,
+        figures(
+          [t.album.copies, String(st.copies)],
+          [t.album.dupes, String(st.extra)],
+          [t.album.opened, String(getState().opened[set.id] ?? 0)],
+          getState().godPacks[set.id] ? [t.album.godPacks, String(getState().godPacks[set.id])] : null,
+        ),
+      ),
     ),
     h(
       "div",
@@ -366,14 +366,14 @@ async function renderSetAlbum(root: HTMLElement, setId: string) {
           render();
         },
       ),
-      countEl,
     ),
+    countEl,
     grid,
   );
   render();
 
   prices = await loadSetPrices(priceIds(cards));
-  valueEl.textContent = st.unique ? formatTotal(collectionValue(owned, prices)) : formatEur(0);
+  value.show(st.unique ? collectionValue(owned, prices) : { eur: 0 });
   // Ceny se doplní do hotových dlaždic; mřížka se přestaví jen při řazení podle ceny.
   // (Přestavění stovek dlaždic problikávalo a klepnutí v tu chvíli mohlo minout kartu.)
   if (!grid.isConnected) return;

@@ -244,16 +244,16 @@ try {
   check((await page.locator(".album-tile").count()) > 0, "album ukazuje získané karty");
   await page.locator(".album-tile").first().click();
   await page.waitForSelector(".modal .card3d");
-  await page.getByRole("button", { name: "↻ Otočit" }).click();
+  await page.getByRole("button", { name: "Otočit" }).click();
   await page.waitForTimeout(1200);
   await page.screenshot({ path: join(SHOTS, "5-card3d.png") });
-  await page.getByRole("button", { name: "⛶ Celá obrazovka" }).click();
+  await page.getByRole("button", { name: "Celá obrazovka" }).click();
   check((await page.locator(".viewer .card3d").count()) === 1, "3D prohlížeč jde otevřít přes celou obrazovku");
   await page.keyboard.press("Escape");
   check((await page.locator(".viewer").count()) === 0 && (await page.locator(".modal").count()) === 1, "Esc zavře jen celou obrazovku");
   // Zpět (Android) zavře jen okno, obrazovka zůstane
   const albumHash = await page.evaluate(() => location.hash);
-  await page.getByRole("button", { name: "⛶ Celá obrazovka" }).click();
+  await page.getByRole("button", { name: "Celá obrazovka" }).click();
   await page.evaluate(() => history.back());
   await page.waitForTimeout(400);
   check((await page.locator(".viewer").count()) === 0 && (await page.locator(".modal").count()) === 1, "Zpět zavře celou obrazovku, detail karty zůstane");
@@ -321,10 +321,10 @@ try {
     await page.waitForTimeout(700);
   }
   check((await page.locator(".summary").count()) === 1, "přehrávání jde projít klávesnicí až do přehledu");
-  check((await page.getByRole("button", { name: "▶ Přehrát znovu" }).count()) === 1, "přehled přehrávání nabízí Přehrát znovu");
+  check((await page.getByRole("button", { name: "Přehrát znovu" }).count()) === 1, "přehled přehrávání nabízí Přehrát znovu");
   check((await progress()) === before, "přehrávání nepřidalo karty ani neubralo balíčky");
   await page.screenshot({ path: join(SHOTS, "7-replay.png"), fullPage: true });
-  await page.getByRole("button", { name: "▶ Přehrát znovu" }).click();
+  await page.getByRole("button", { name: "Přehrát znovu" }).click();
   await page.waitForSelector(".packgl canvas");
   check((await page.locator('.packgl canvas[data-e2e="first"]').count()) === 1, "další balíček použije stejný 3D model");
 

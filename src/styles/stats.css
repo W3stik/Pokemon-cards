@@ -1,133 +1,210 @@
 /* --- Statistiky: měřák štěstí a Síň slávy ------------------------------------ */
 
-.luck__head {
-  align-items: center;
-  justify-content: space-between;
+.stats-section {
+  margin-top: 28px;
 }
 
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  margin-bottom: 12px;
+}
+
+.section-head h2 {
+  margin: 0;
+}
+
+.section-head .field {
+  max-width: 190px;
+}
+
+/* Verdikt: násobek očekávání jako hlavní číslo, vedle vysvětlení */
 .luck__verdict {
-  padding: 10px 14px;
-  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 20px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.luck__verdict strong {
+  font-size: 2.75rem;
   font-weight: 700;
-  background: var(--surface-2);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.luck__verdict p {
+  margin: 0;
+  font-size: var(--fs-md);
+  text-wrap: pretty;
 }
 
 .luck__verdict--good {
-  background: rgb(60 200 120 / 0.18);
-  color: #8ef0b4;
+  background: color-mix(in srgb, var(--good) 14%, var(--bg));
+}
+
+.luck__verdict--good strong {
+  color: var(--good);
 }
 
 .luck__verdict--bad {
-  background: rgb(255 93 93 / 0.15);
-  color: #ffa3a3;
+  background: color-mix(in srgb, var(--danger) 13%, var(--bg));
+}
+
+.luck__verdict--bad strong {
+  color: var(--danger);
 }
 
 .luck__table {
   width: 100%;
+  margin-top: 14px;
   border-collapse: collapse;
-  font-size: 0.92rem;
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
 }
 
-.luck__table th,
-.luck__table td {
-  padding: 6px 4px;
+.luck__table th {
+  padding: 6px 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 500;
   text-align: left;
-  border-bottom: 1px solid var(--border);
 }
 
-.luck__table td:nth-child(2),
-.luck__table td:nth-child(3) {
+.luck__table td {
+  padding: 10px 0;
+}
+
+.luck__table td:first-child {
+  width: 48px;
+}
+
+.luck__table :is(td:nth-child(n + 3), th:nth-child(n + 2)) {
+  width: 1%;
+  padding-left: 18px;
   text-align: right;
   white-space: nowrap;
 }
 
-.luck__table td:last-child {
-  width: 30%;
-}
-
-/* pruh: střed (50 %) = přesně podle šancí */
+/* pruh: střed = přesně podle šancí */
 .luck__bar {
   position: relative;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  overflow: hidden;
+  height: 6px;
+  margin-top: 7px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.08);
 }
 
 .luck__bar::after {
   content: "";
   position: absolute;
-  left: 50%;
-  top: 0;
-  bottom: 0;
+  left: calc(50% - 1px);
+  top: -3px;
+  bottom: -3px;
   width: 2px;
+  border-radius: 1px;
   background: var(--muted);
 }
 
 .luck__bar i {
-  display: block;
-  height: 100%;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
   background: var(--muted);
 }
 
 .luck__bar--good i {
-  background: #5fd38f;
+  background: var(--good);
 }
 
 .luck__bar--bad i {
-  background: #ff7b7b;
+  background: var(--danger);
 }
+
+/* --- Síň slávy --- */
 
 .hall {
   display: grid;
-  gap: 12px;
+  gap: 16px;
 }
 
 .hall__pack {
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.hall__pack--god {
-  border-color: #ffd65a;
-  box-shadow: 0 0 18px rgb(255 214 90 / 0.25);
+  padding: 20px 16px 16px;
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(80% 220px at 50% 0, color-mix(in srgb, var(--set-2) 24%, transparent), transparent),
+    linear-gradient(color-mix(in srgb, var(--set-1) 60%, var(--bg)), var(--surface) 320px);
 }
 
 .hall__head {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: baseline;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 2px 12px;
+  margin-bottom: 16px;
+}
+
+.hall__head h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--fs-xl);
+  letter-spacing: -0.015em;
 }
 
 .hall__god {
+  grid-column: 1 / -1;
+  justify-self: start;
   background: linear-gradient(90deg, #ffd65a, #ff8ce6);
-  color: #1a1206;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: var(--fs-sm);
+  font-weight: 750;
 }
 
 .hall__value {
-  margin-left: auto;
+  grid-area: 3 / 2;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .hall__cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px 8px;
 }
 
 .hall__card {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+  align-items: center;
+  gap: 5px;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+.hall__replay {
+  width: 100%;
+  margin-top: 16px;
+}
+
+@media (min-width: 641px) {
+  .hall__cards {
+    grid-template-columns: repeat(10, 1fr);
+  }
+
+  .hall__replay {
+    width: auto;
+  }
 }

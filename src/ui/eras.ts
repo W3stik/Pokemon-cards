@@ -1,6 +1,7 @@
 // Třídění sad podle éry (Mega Evolution, Scarlet & Violet, Sword & Shield …):
 // rozbalovací sekce v obchodě, inventáři a albu.
 import { h } from "./dom";
+import { icon } from "./icons";
 
 /** Seskupí položky podle éry; pořadí ér i položek zůstává (sady jsou od nejnovější). */
 export function groupBySeries<T>(items: T[], seriesOf: (item: T) => string): { series: string; items: T[] }[] {
@@ -51,7 +52,7 @@ export function eraSection(opts: {
   const section = h(
     "details",
     { class: "era", open },
-    h("summary", { class: "era__summary" }, h("span", { class: "era__title" }, opts.series), h("span", { class: "era__meta muted" }, opts.meta)),
+    h("summary", { class: "era__summary" }, h("span", { class: "era__title" }, opts.series), h("span", { class: "era__meta muted" }, opts.meta), icon("down")),
     body,
   );
   let built = false;

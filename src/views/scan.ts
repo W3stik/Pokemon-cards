@@ -11,6 +11,7 @@ import type { Placement } from "../scan/verify";
 import { addReal, realCounts } from "../store";
 import type { Variant } from "../types";
 import { h, toast } from "../ui/dom";
+import { icon } from "../ui/icons";
 
 // Snímek pro rozpoznání: výřez z kamery kolem rámečku, rámeček uprostřed.
 const FRAME_W = 480;
@@ -46,15 +47,13 @@ export function renderScan(root: HTMLElement) {
   const tray = h("div", { class: "scan__tray" });
   const chooser = h("div", { class: "scan__chooser hidden" });
   let variant: ScanVariant = "normal";
-  const variantBtn = h("button", { class: "scan__btn scan__btn--wide" });
+  const variantBtns = (["normal", "reverse"] as const).map((v) => h("button", { dataset: { variant: v }, onclick: () => setVariant(v) }, t.scan[v]));
   const setVariant = (next: ScanVariant) => {
     variant = next;
-    variantBtn.textContent = next === "normal" ? t.scan.normal : t.scan.reverse;
-    variantBtn.classList.toggle("is-on", next === "reverse");
+    variantBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.variant === next)));
   };
-  variantBtn.addEventListener("click", () => setVariant(variant === "normal" ? "reverse" : "normal"));
   setVariant("normal");
-  const torchBtn = h("button", { class: "scan__btn hidden", "aria-label": t.scan.torch }, "🔦");
+  const torchBtn = h("button", { class: "btn btn--icon scan__btn hidden", "aria-label": t.scan.torch }, icon("torch"));
   const screen = h(
     "div",
     { class: "scan" },
@@ -63,8 +62,8 @@ export function renderScan(root: HTMLElement) {
     h(
       "div",
       { class: "scan__top" },
-      h("a", { class: "scan__btn", href: "#/cards", "aria-label": t.common.close }, "✕"),
-      variantBtn,
+      h("a", { class: "btn btn--icon scan__btn", href: "#/cards", "aria-label": t.common.close }, icon("close")),
+      h("div", { class: "segment scan__variant", role: "group" }, ...variantBtns),
       torchBtn,
     ),
     h("div", { class: "scan__bottom" }, status, chooser, tray),

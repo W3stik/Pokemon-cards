@@ -1,13 +1,15 @@
 // Moje karty (#/cards): album naskenovaných skutečných karet s cenami. Karty jsou ze všech
 // anglických sad (seznam ze skeneru, src/scan/db.ts), ceny živě z TCGdex (src/scan/cardInfo.ts).
 import { t } from "../i18n";
-import { addPrice, formatEur, formatTotal, formatUsd, type PriceTotal, variantPrice } from "../prices";
+import { addPrice, formatEur, formatUsd, type PriceTotal, variantPrice } from "../prices";
 import { cachedInfo, cardInfo } from "../scan/cardInfo";
 import { loadScanIndex, type ScanCard } from "../scan/db";
 import { addReal, getState, realCounts, subscribe } from "../store";
 import type { Variant } from "../types";
 import { h } from "../ui/dom";
+import { icon } from "../ui/icons";
 import { openModal } from "../ui/modal";
+import { emptyState, figures, valueBlock } from "../ui/parts";
 import { priceLabel } from "./scan";
 
 type Sort = "set" | "name" | "price" | "count";
@@ -46,7 +48,7 @@ function ownedValue(o: Owned): PriceTotal {
 
 function openDetail(o: Owned) {
   const name = o.card?.name ?? o.id;
-  const rows = h("div", { class: "owned-list" });
+  const rows = h("div");
   const render = () => {
     const counts = realCounts(o.id);
     const price = cachedInfo(o.id)?.price;
@@ -57,11 +59,11 @@ function openDetail(o: Owned) {
         return h(
           "div",
           { class: "real-row" },
-          h("span", null, variant === "normal" ? t.cards.normal : t.cards.reverse),
-          h("span", { class: "muted small" }, [p.eur !== undefined ? formatEur(p.eur) : null, p.usd !== undefined ? formatUsd(p.usd) : null].filter(Boolean).join(" · ") || "–"),
-          h("button", { class: "btn", disabled: count === 0, "aria-label": t.cards.less, onclick: () => addReal(o.id, variant, -1) }, "−"),
-          h("strong", null, String(count)),
-          h("button", { class: "btn", "aria-label": t.cards.more, onclick: () => addReal(o.id, variant) }, "+"),
+          h("strong", null, variant === "normal" ? t.cards.normal : t.cards.reverse),
+          h("span", { class: "real-row__price muted small" }, [p.eur !== undefined ? formatEur(p.eur) : null, p.usd !== undefined ? formatUsd(p.usd) : null].filter(Boolean).join(" · ") || "–"),
+          h("button", { class: "btn btn--icon", disabled: count === 0, "aria-label": t.cards.less, onclick: () => addReal(o.id, variant, -1) }, icon("minus")),
+          h("span", { class: "real-row__count" }, String(count)),
+          h("button", { class: "btn btn--icon", "aria-label": t.cards.more, onclick: () => addReal(o.id, variant) }, icon("plus")),
         );
       }),
     );
@@ -86,9 +88,9 @@ function openDetail(o: Owned) {
 }
 
 export async function renderCards(root: HTMLElement) {
-  const valueEl = h("strong", null, "…");
-  const uniqueEl = h("strong");
-  const piecesEl = h("strong");
+  const value = valueBlock(t.album.collectionValue);
+  const uniqueEl = h("span");
+  const piecesEl = h("span");
   const grid = h("div", { class: "album-grid" });
   let query = "";
   let sort: Sort = "set";
@@ -107,21 +109,21 @@ export async function renderCards(root: HTMLElement) {
     ).map(([value, label]) => h("option", { value }, label)),
   );
 
+  const scanLink = () => h("a", { class: "btn btn--primary", href: "#/scan" }, icon("scan"), t.cards.scan);
+  const headLink = scanLink();
+  // bez karet jen výzva ke skenování: souhrn nul a prázdné filtry by nic neřekly
+  const total = h("section", { class: "album-total hidden" }, value.el, figures([t.album.unique, uniqueEl], [t.album.copies, piecesEl]));
+  const toolbar = h(
+    "div",
+    { class: "toolbar toolbar--short hidden" },
+    h("label", { class: "field field--grow" }, h("span", null, t.album.search), search),
+    h("label", { class: "field" }, h("span", null, t.album.sort), sortSelect),
+  );
+
   root.append(
-    h("div", { class: "view-head view-head--row" }, h("h1", null, t.cards.title), h("a", { class: "btn btn--primary", href: "#/scan" }, t.cards.scan)),
-    h(
-      "div",
-      { class: "stats" },
-      h("div", null, h("span", null, t.album.unique), uniqueEl),
-      h("div", null, h("span", null, t.album.copies), piecesEl),
-      h("div", { class: "stats__wide" }, h("span", null, t.album.collectionValue), valueEl),
-    ),
-    h(
-      "div",
-      { class: "toolbar" },
-      h("label", { class: "field field--grow" }, h("span", null, t.album.search), search),
-      h("label", { class: "field" }, h("span", null, t.album.sort), sortSelect),
-    ),
+    h("div", { class: "view-head view-head--row" }, h("h1", null, t.cards.title), headLink),
+    total,
+    toolbar,
     grid,
   );
 
@@ -136,12 +138,13 @@ export async function renderCards(root: HTMLElement) {
     const owned = ownedCards(index.cards, index.byId);
     uniqueEl.textContent = String(owned.length);
     piecesEl.textContent = String(owned.reduce((a, o) => a + o.total, 0));
-    const total: PriceTotal = {};
+    const sum: PriceTotal = {};
     for (const o of owned) {
       const v = ownedValue(o);
-      addPrice(total, { eur: v.eur, usd: v.usd });
+      addPrice(sum, { eur: v.eur, usd: v.usd });
     }
-    valueEl.textContent = owned.length ? formatTotal(total, true) : "–";
+    value.show(sum);
+    for (const el of [headLink, total, toolbar]) el.classList.toggle("hidden", owned.length === 0);
 
     const q = query.trim().toLowerCase();
     const list = owned.filter((o) => !q || `${o.card?.name ?? o.id} ${o.card?.setName ?? ""} ${o.card?.number ?? ""}`.toLowerCase().includes(q));
@@ -165,19 +168,20 @@ export async function renderCards(root: HTMLElement) {
             ? h("img", { class: "real-tile__img", src: `${o.card.image}/low.webp`, alt: o.card.name, loading: "lazy", decoding: "async" })
             : h("div", { class: "real-tile__img real-tile__img--missing" }, "?"),
           o.total > 1 ? h("span", { class: "count-badge" }, `×${o.total}`) : null,
+          o.counts.reverse ? h("div", { class: "tile-flags" }, h("span", { class: "badge" }, "RH")) : null,
           h("span", { class: "real-tile__name" }, o.card?.name ?? o.id),
+          h("span", { class: "real-tile__set muted" }, o.card?.setName ?? ""),
           h(
             "div",
-            { class: "album-tile__meta" },
-            h("span", null, o.card ? `${o.card.setName} #${o.card.number}` : ""),
-            o.counts.reverse ? h("span", { class: "variant-chip" }, "RH") : null,
-            h("span", { class: "album-tile__price" }, priceLabel(variantPrice(cachedInfo(o.id)?.price, variant))),
+            { class: "tile-meta" },
+            h("span", { class: "muted" }, o.card ? `#${o.card.number}` : ""),
+            h("span", { class: "tile-meta__price" }, priceLabel(variantPrice(cachedInfo(o.id)?.price, variant))),
           ),
         );
       }),
     );
-    if (owned.length === 0) grid.append(h("p", { class: "empty" }, t.cards.empty));
-    else if (list.length === 0) grid.append(h("p", { class: "empty" }, t.album.noMatch));
+    if (owned.length === 0) grid.append(emptyState("cards", t.cards.empty, scanLink()));
+    else if (list.length === 0) grid.append(emptyState("search", t.album.noMatch));
   };
 
   let timer: ReturnType<typeof setTimeout> | undefined;
