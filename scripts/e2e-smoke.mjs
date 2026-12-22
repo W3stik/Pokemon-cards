@@ -184,12 +184,17 @@ try {
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(SHOTS, "3a2-tearing.png") });
   check((await page.locator(".pile").count()) === 0, "napůl roztržený balíček se ještě neotevře");
+  // Karty vyjedou z obalu a obal hned odjede (asi 1 s): čeká se na to už během tahu, na pomalém
+  // počítači by zbytek tahu trval déle než celé vyjetí a kontrola by přišla pozdě.
+  const rising = page
+    .waitForFunction(() => document.querySelectorAll(".pile__pack .packgl canvas").length === 1, null, { timeout: 8000 })
+    .then(() => true, () => false);
   for (let i = 7; i <= 14; i++) await page.mouse.move(box.x + box.width * (0.2 + i * 0.06), tearY);
   await page.mouse.up();
   await page.waitForSelector(".pile");
   check(true, "dotažený tah přes horní pruh balíček otevře");
-  check((await page.locator(".pile__pack .packgl canvas").count()) === 1, "karty vyjíždějí z 3D obalu");
-  await page.waitForTimeout(600);
+  check(await rising, "karty vyjíždějí z 3D obalu");
+  await page.waitForTimeout(150);
   await page.screenshot({ path: join(SHOTS, "3b-rising.png") });
   // obal sjede dolů a zmizí
   await page.locator(".pile__pack").waitFor({ state: "detached", timeout: 5000 }).catch(() => undefined);
