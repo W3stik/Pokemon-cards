@@ -4,6 +4,7 @@ import { lang, t } from "./i18n";
 import { persistStorage, shouldRemindBackup } from "./storage";
 import { stateSummary, storageFailed, subscribe, unopenedTotal } from "./store";
 import { clear, h, toast } from "./ui/dom";
+import { setTheme } from "./ui/theme";
 import { renderAlbum } from "./views/album";
 import { renderCards } from "./views/cards";
 import { renderLogin } from "./views/login";
@@ -85,6 +86,9 @@ async function route() {
   document.querySelectorAll<HTMLAnchorElement>(".tabbar a").forEach((a) => {
     a.classList.toggle("active", a.dataset.route === (TAB_OF[name] ?? name));
   });
+
+  // regál a otevírání mají barvy sady z adresy; ostatní obrazovky si je případně nastaví samy
+  setTheme(name === "pick" || name === "open" ? arg : undefined);
 
   const root = freshRoot();
   try {
