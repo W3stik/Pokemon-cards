@@ -1,24 +1,15 @@
 // Zvuky a vibrace při otevírání balíčků: nastavení, odemčení a události, které volají obrazovky.
-// Zvuky skládá Web Audio za běhu, krátké nahrávky fólie je jen doplňují (bez nich nebo offline
-// zní čistá syntéza). Prohlížeč zvuk pustí až po interakci uživatele, proto se „odemyká“
-// v obsluze klepnutí (unlockAudio).
+// Všechny zvuky jsou hotové nahrávky (skutečné karty, fólie a nástroje), nic se nesyntetizuje.
+// Prohlížeč zvuk pustí až po interakci uživatele, proto se „odemyká“ v obsluze klepnutí (unlockAudio).
 //
-//   sfx/textures.ts  předem vykreslené praskání fólie, tření papíru a odezva místnosti
-//   sfx/engine.ts    řetězec (dozvuk, kompresor, strop −4 dB) a správa znějících zvuků
-//   sfx/voices.ts    kolik zvuků smí znít najednou
-//   sfx/synth.ts     nástroje: papír, fólie, palička, plocha, buben
-//   sfx/music.ts     tónina, motiv podle rarity a úhozy nabití (jen noty)
-//   sfx/sounds.ts    SOUNDS – zvuky jednotlivých událostí
-//   sfx/samples.ts   nahrávky z public/sfx a návod, jak přidat další
+//   sfx/events.ts  který zvuk patří ke které události
+//   sfx/player.ts  stažení, dekódování a přehrávání výřezů
+//   sfx/voices.ts  kolik zvuků smí znít najednou
+//   sfx/sprite.ts  kde v souborech public/sfx zvuky leží (generuje scripts/build-sfx.mjs)
 
 import { tierOf } from "./reveal";
-import { buildEngine, type Engine, liveLater, stopVoice } from "./sfx/engine";
-import { createSampleBank, type SampleBank, SAMPLES } from "./sfx/samples";
-import { SOUNDS } from "./sfx/sounds";
-import { prepareTextures } from "./sfx/textures";
-
-export { SOUNDS };
-export type { Engine };
+import { EVENTS } from "./sfx/events";
+import { createLibrary, createPlayer, type Player } from "./sfx/player";
 
 export interface FxPrefs {
   sound: boolean;
@@ -55,10 +46,10 @@ export const fxPrefs = (): FxPrefs => ({ ...prefs });
 
 export function setFxPrefs(change: Partial<FxPrefs>) {
   prefs = sanitizeFxPrefs({ ...prefs, ...change });
-  if (engine) {
-    // vypnutí ztiší i to, co právě dohrává, včetně dozvuku; krátký přechod necvakne
-    engine.master.gain.setTargetAtTime(prefs.sound ? prefs.volume : 0, engine.ctx.currentTime, 0.015);
-    if (!prefs.sound) for (const v of engine.voices) stopVoice(v, engine.ctx.currentTime);
+  if (player) {
+    // krátký přechod hlasitosti necvakne
+    player.master.gain.setTargetAtTime(prefs.sound ? prefs.volume : 0, player.ctx.currentTime, 0.015);
+    if (!prefs.sound) player.stopAll();
   }
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
@@ -67,21 +58,10 @@ export function setFxPrefs(change: Partial<FxPrefs>) {
   }
 }
 
-// --- Zvukový řetězec ------------------------------------------------------------
-
-const samples = createSampleBank(SAMPLES);
-
-/**
- * Sestaví zvukový řetězec (viz sfx/engine.ts). Bez `bank` hraje jen syntéza; hodí se nad
- * OfflineAudioContext při ladění zvuků.
- */
-export function createEngine(ctx: BaseAudioContext, volume = prefs.volume, bank: SampleBank | null = null): Engine {
-  return buildEngine(ctx, volume, bank);
-}
-
 // --- Přehrávání ------------------------------------------------------------------
 
-let engine: Engine | null = null;
+const library = createLibrary();
+let player: Player | null = null;
 let sleepTimer: ReturnType<typeof setTimeout> | undefined;
 
 /**
@@ -89,27 +69,35 @@ let sleepTimer: ReturnType<typeof setTimeout> | undefined;
  * ho iPhone přepne po hovoru nebo přepnutí aplikace – jinak by zvuk do restartu nehrál.
  */
 function wake() {
-  const ctx = engine?.ctx as AudioContext | undefined;
+  const ctx = player?.ctx as AudioContext | undefined;
   if (ctx && ctx.state !== "running" && ctx.state !== "closed") ctx.resume().catch(() => undefined);
 }
+
+/** Musí být delší než nejdelší zvuk (god pack, 8,8 s), jinak by ho uťalo. */
+const SLEEP_MS = 12_000;
 
 /** Po chvíli ticha zvuk uspí: běžící AudioContext na telefonu zbytečně bere baterii. */
 function sleepLater() {
   clearTimeout(sleepTimer);
   sleepTimer = setTimeout(() => {
-    const ctx = engine?.ctx as AudioContext | undefined;
+    const ctx = player?.ctx as AudioContext | undefined;
     if (ctx?.state === "running") ctx.suspend().catch(() => undefined);
-  }, 8000);
+  }, SLEEP_MS);
 }
 
 if (typeof document !== "undefined") {
-  // textury se spočítají předem ve volných chvílích, první klepnutí tak nic nezdrží
-  if (prefs.sound) prepareTextures();
+  // stáhnout a dekódovat předem ve volné chvíli, aby zazněl i první dotyk; offline kontext
+  // na rozdíl od živého klepnutí nepotřebuje
+  if (prefs.sound && typeof OfflineAudioContext !== "undefined") {
+    const prepare = () => void library.load(new OfflineAudioContext(2, 1, 44100));
+    if ("requestIdleCallback" in window) requestIdleCallback(prepare, { timeout: 3000 });
+    else setTimeout(prepare, 1500);
+  }
   // aplikace v pozadí: uspat hned (probudí ji další klepnutí nebo zvuk)
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       clearTimeout(sleepTimer);
-      (engine?.ctx as AudioContext | undefined)?.suspend().catch(() => undefined);
+      (player?.ctx as AudioContext | undefined)?.suspend().catch(() => undefined);
     }
   });
 }
@@ -117,24 +105,27 @@ if (typeof document !== "undefined") {
 /** Zavolat v obsluze klepnutí (pointerdown, click): připraví a odemkne zvuk. */
 export function unlockAudio() {
   if (!prefs.sound || typeof AudioContext === "undefined") return;
-  if (!engine) {
-    engine = createEngine(new AudioContext(), prefs.volume, samples);
-    engine.later = liveLater(engine.ctx);
-  }
+  player ??= createPlayer(new AudioContext(), prefs.volume, library);
   wake();
-  void samples.load(engine.ctx);
+  void library.load(player.ctx);
   sleepLater();
 }
 
 /**
  * Pustí zvuk, když je zapnutý a odemčený. Uspaný kontext má zastavený čas, takže zvuk
- * naplánovaný „teď“ zazní hned po probuzení.
+ * naplánovaný „teď“ zazní hned po probuzení. Po prvním klepnutí se zvuky ještě dekódují,
+ * krátké zpoždění nevadí; pozdější zvuk by už k obrazu nepatřil.
  */
-function play(sound: (e: Engine, t: number) => void) {
-  if (!prefs.sound || !engine) return;
+const PATIENCE_MS = 400;
+function play(sound: (p: Player) => void) {
+  if (!prefs.sound || !player) return;
   wake();
-  sound(engine, engine.ctx.currentTime + 0.01);
   sleepLater();
+  const p = player;
+  const asked = performance.now();
+  void library.load(p.ctx).then(() => {
+    if (prefs.sound && performance.now() - asked < PATIENCE_MS) sound(p);
+  });
 }
 
 // --- Vibrace -------------------------------------------------------------------
@@ -153,14 +144,14 @@ function vibrate(pattern: number | number[]) {
 // --- Události ------------------------------------------------------------------
 
 export function sfxTear() {
-  play(SOUNDS.tear);
+  play(EVENTS.tear);
   vibrate(25);
 }
 
 let ripTravel = 0;
 /** Trhání prstem pokročilo o `delta` (0–1): praskání fólie a jemné cvaknutí vibrace po kouscích. */
 export function sfxRip(delta: number) {
-  play((e, t) => SOUNDS.rip(e, t, delta));
+  play((p) => EVENTS.rip(p, delta));
   ripTravel += delta;
   if (ripTravel > 0.12) {
     ripTravel = 0;
@@ -169,45 +160,46 @@ export function sfxRip(delta: number) {
   }
 }
 
-export function sfxDeal(count: number) {
-  play((e, t) => SOUNDS.deal(e, t, count));
+/** Karty vyjíždějí z obalu. */
+export function sfxDeal() {
+  play(EVENTS.deal);
 }
 
 /** `dir`: −1 karta letí doleva, 1 doprava. */
 export function sfxSwipe(dir = -1) {
-  play((e, t) => SOUNDS.swipe(e, t, dir));
+  play((p) => EVENTS.swipe(p, dir));
 }
 
 export function sfxCharge(tier: number, ms: number) {
-  play((e, t) => SOUNDS.charge(e, t, tier, ms));
+  play((p) => EVENTS.charge(p, tier, ms));
   // vibrace sílí: krátké pulzy se zkracujícími se mezerami
   const pulses = Math.round(2 + tier * 1.5);
   vibrate(Array.from({ length: pulses * 2 - 1 }, (_, i) => (i % 2 ? Math.max(20, 70 - i * 6) : 12 + tier * 4)));
 }
 
-/** `ms`: za jak dlouho karta dosedne lícem nahoru. */
-export function sfxFlip(ms = 280) {
-  play((e, t) => SOUNDS.flip(e, t, ms));
+/** Otočení karty, dosedne za 280 ms. */
+export function sfxFlip() {
+  play(EVENTS.flip);
 }
 
 /** Odhalení vzácné karty: čím vzácnější (rank z RARITIES), tím bohatší zvuk a delší vibrace. */
 export function sfxHit(rank: number) {
   const tier = tierOf(rank);
-  play((e, t) => SOUNDS.hit(e, t, tier));
+  play((p) => EVENTS.hit(p, tier));
   vibrate(tier >= 4 ? [80, 50, 80, 50, 200] : tier === 3 ? [60, 40, 60, 40, 120] : tier === 2 ? [40, 40, 60] : 30);
 }
 
 export function sfxGodPack() {
-  play(SOUNDS.god);
+  play(EVENTS.god);
   vibrate([60, 40, 60, 40, 60, 120, 250]);
 }
 
 /** Balíček vybraný z regálu. */
 export function sfxPick() {
-  play(SOUNDS.pick);
+  play(EVENTS.pick);
 }
 
 /** Naskenovaná karta přidaná do Mých karet. */
 export function sfxAdded() {
-  play(SOUNDS.added);
+  play(EVENTS.added);
 }

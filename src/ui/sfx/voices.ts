@@ -16,7 +16,6 @@ export const CHARGE_FADE = 0.04;
 export interface Span {
   group: VoiceGroup;
   start: number;
-  /** Konec suchého zvuku; dozvuk místnosti se nepočítá. */
   end: number;
   /** Už se ztlumuje: místo nezabírá a podruhé se tlumit nesmí (hlasitost by poskočila zpět). */
   stopped?: boolean;

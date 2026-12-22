@@ -505,7 +505,7 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
       });
       await sleep(RISE_DELAY);
       if (!pile.isConnected) return;
-      sfxDeal(n);
+      sfxDeal();
       await sleep(DROP_AT - RISE_DELAY + hold);
       if (!pile.isConnected) return;
       const dropped = ctx.pack.drop();
@@ -525,9 +525,9 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
     } else if (reduced) {
       light?.el.remove();
       stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
-      sfxDeal(n);
+      sfxDeal();
     } else {
-      sfxDeal(n);
+      sfxDeal();
       await sleep(520);
     }
     if (!pile.isConnected || ended) return;
