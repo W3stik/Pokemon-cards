@@ -1,0 +1,44 @@
+// Drobné prvky společné více obrazovkám (odkaz zpět, ukazatel postupu, řádek čísel, prázdný stav).
+import { t } from "../i18n";
+import { formatEur, formatUsd, type PriceTotal } from "../prices";
+import { h } from "./dom";
+import { icon, type IconName } from "./icons";
+
+export const backLink = (href: string, label: string) => h("a", { class: "back", href }, icon("back"), label);
+
+/** Ukazatel postupu 0–1 (jen obrázek, číslo je vždy vedle něj v textu). */
+export const progress = (value: number) =>
+  h("div", { class: "progress", "aria-hidden": "true" }, h("div", { class: "progress__bar", style: `width: ${Math.min(1, value) * 100}%` }));
+
+/** Řada čísel s popisky; `null` položky se vynechají. */
+export const figures = (...items: ([label: string, value: string | Node] | null)[]) =>
+  h(
+    "dl",
+    { class: "figures" },
+    ...items.map((item) => item && h("div", null, h("dt", null, item[0]), h("dd", null, item[1]))),
+  );
+
+export function emptyState(name: IconName, text: string, ...actions: (Node | null)[]) {
+  return h("div", { class: "empty" }, h("span", { class: "empty__icon" }, icon(name)), h("p", null, text), ...actions);
+}
+
+/**
+ * Hodnota karet jako hlavní číslo obrazovky: velké eura (Cardmarket), menší dolary (TCGplayer).
+ * Měna, ve které žádná karta cenu nemá, se vynechá.
+ */
+export function valueBlock(label: string) {
+  const main = h("strong", null, "…");
+  const other = h("span", { class: "value__other" });
+  const el = h("div", { class: "value" }, h("span", { class: "value__label" }, label), main, other);
+  const show = (total: PriceTotal) => {
+    const eur = total.eur !== undefined && formatEur(total.eur);
+    const usd = total.usd !== undefined && formatUsd(total.usd);
+    main.textContent = eur || usd || "–";
+    other.textContent = eur && usd ? `Cardmarket · TCGplayer ${usd}` : eur ? "Cardmarket" : usd ? "TCGplayer" : t.prices.unavailable;
+  };
+  return { el, show };
+}
+
+/** Řádek seznamu akcí (nastavení, účet): ikona a popis, celý řádek je tlačítko. */
+export const listRow = (name: IconName, label: string, onclick: (e: Event) => void, danger = false) =>
+  h("button", { class: `list-row${danger ? " list-row--danger" : ""}`, onclick }, icon(name), label);
