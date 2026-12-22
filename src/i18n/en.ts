@@ -173,7 +173,7 @@ export const en: Messages = {
   settings: {
     title: "More",
     backupTitle: "Collection backup",
-    backupIntro: "Your collection is stored only in this browser. A backup lets you move it to another device (e.g. from a computer to a phone).",
+    backupIntro: "Your collection is stored in this browser and in your account. A backup is an extra file you can restore it from at any time.",
     download: "Download backup",
     upload: "Restore backup",
     reset: "Delete collection",

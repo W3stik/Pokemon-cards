@@ -178,7 +178,7 @@ export const cs = {
   settings: {
     title: "Více",
     backupTitle: "Záloha sbírky",
-    backupIntro: "Sbírka se ukládá jen v tomto prohlížeči. Zálohou ji přeneseš do jiného zařízení (např. z počítače do telefonu).",
+    backupIntro: "Sbírka se ukládá v tomto prohlížeči a k tvému účtu. Záloha je soubor navíc, ze kterého ji můžeš kdykoli obnovit.",
     download: "Stáhnout zálohu",
     upload: "Nahrát zálohu",
     reset: "Smazat sbírku",
