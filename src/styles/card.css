@@ -12,7 +12,6 @@
   width: 100%;
   aspect-ratio: var(--card-ratio);
   border-radius: 4.6% / 3.3%;
-  transition: transform 0.25s ease-out;
 }
 
 /* 3D natočení (a vlastní vrstva) jen při naklánění: trvalá 3D vrstva u každé karty
@@ -53,18 +52,23 @@
   pointer-events: none;
 }
 
+/* Měkký odlesk pod prstem; náklon i sílu vyhlazuje holo.ts, přechody by je jen zpožďovaly. */
 .pcard__glare {
-  background: radial-gradient(circle at var(--mx) var(--my), rgb(255 255 255 / 0.55), transparent 55%);
+  background: radial-gradient(
+    circle at var(--mx) var(--my),
+    rgb(255 255 255 / 0.5),
+    rgb(255 255 255 / 0.26) 24%,
+    rgb(255 255 255 / 0.08) 48%,
+    transparent 70%
+  );
   mix-blend-mode: overlay;
-  opacity: calc(var(--o) * 0.9);
-  transition: opacity 0.3s;
+  opacity: var(--o);
 }
 
 .pcard__shine {
   mix-blend-mode: color-dodge;
   background-size: 260% 260%;
   background-position: var(--pos);
-  transition: opacity 0.3s;
 }
 
 .shine-none .pcard__shine {

@@ -44,6 +44,13 @@
   transition: none;
 }
 
+/* Malý obrázek přes velký, dokud se velký nestáhne a nedekóduje. */
+.card3d__preview {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
 .card3d .pcard__inner {
   box-shadow: none;
 }
@@ -132,8 +139,20 @@
   justify-content: center;
   gap: 8px;
   padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
-  background: radial-gradient(900px 600px at 50% 40%, #252c48, #07080c 75%);
-  animation: fade-in 0.2s ease-out;
+}
+
+/* Pozadí se rozsvěcí zvlášť, ne s celým oknem: karta zvětšená z balíku je hned neprůhledná. */
+.viewer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(900px 600px at 50% 40%, color-mix(in srgb, var(--set-1, #252c48) 55%, #1b2034), #07080c 75%);
+}
+
+.viewer::before,
+.viewer > * {
+  animation: fade-in 0.26s ease-out;
 }
 
 .viewer .card3d {
