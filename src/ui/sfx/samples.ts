@@ -23,9 +23,9 @@ export interface Sample {
 export type SampleConfig = Record<SampleKind, readonly Sample[]>;
 
 export const SAMPLES: SampleConfig = {
-  tear: [],
-  foil: [],
-  rip: [],
+  tear: [{ file: "tear-1.wav" }],
+  foil: [{ file: "foil-1.wav" }, { file: "foil-2.wav" }, { file: "foil-3.wav" }],
+  rip: Array.from({ length: 8 }, (_, i) => ({ file: `rip-${i + 1}.wav` })),
   swipe: [],
   deal: [],
   flip: [],
