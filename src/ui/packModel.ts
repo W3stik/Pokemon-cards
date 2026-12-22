@@ -14,13 +14,15 @@ import { t } from "../i18n";
 import { packProfile, packSize } from "../odds";
 import type { SetInfo } from "../types";
 import { h, prefersReducedMotion } from "./dom";
+import { follow } from "./motion";
 import { packArtUrl } from "./pack";
 
 export interface PackModel {
   el: HTMLElement;
   /**
    * Přehraje roztržení: trhlina se dotrhne a pruh odletí; obal zůstane natočený
-   * zepředu, aby z něj mohly vyjet karty. Splní se, jakmile pruh zmizí.
+   * zepředu, aby z něj mohly vyjet karty. Splní se, jakmile se pruh oddělí – jeho let
+   * doběhne, zatímco už karty vyjíždějí.
    */
   tear(): Promise<void>;
   /** Roztržený obal sjede dolů a zmizí (karty už jsou venku); splní se po animaci. */
@@ -29,7 +31,7 @@ export interface PackModel {
    * Připraví model na další balíček téže sady (celý, neroztržený). Při „Otevřít další“
    * se tak nevytváří nový kontext WebGL ani se znovu nenahrávají textury.
    */
-  reset(next: { hint?: number; onTear: () => void }): void;
+  reset(next: { hint?: number; onTear: () => void; arrive?: boolean }): void;
   /** Model jde ještě použít (kontext WebGL nebyl uvolněn ani ztracen). */
   usable(): boolean;
 }
@@ -43,6 +45,10 @@ interface Options {
   onPointerDown?: () => void;
   /** Trhání prstem pokročilo o `delta` (0–1 šířky obalu) – zvuk a vibrace. */
   onCut?: (delta: number) => void;
+  /** Kam až je roztrženo (0–1) a odkud (1 = zleva), po snímcích – světlo z trhliny. */
+  onProgress?: (cut: number, dir: number) => void;
+  /** Balíček na scénu přiletí a občas po řezu přeběhne světlo (otevírání, ne regál). */
+  arrive?: boolean;
   /**
    * Obrazovka, na které model žije, pořád existuje. Když je plátno mimo stránku (karty,
    * přehled), smyčka se jen pozastaví; uvolní se až po odchodu z obrazovky.
@@ -57,6 +63,10 @@ const CRIMP_BOTTOM = 0.955;
 const BULGE = 0.05; // vyboulení uprostřed (polovina tloušťky)
 /** Rezerva na zuby trhliny: horní pruh i zbytek obalu přesahují řez, přebytek zahodí shader. */
 const JAG = 0.016;
+/** Podíl výšky obdélníku balíčku (el), který obal zabírá. */
+const PACK_SHARE = 0.84;
+/** Kousek před krajem se zbytek dotrhne sám (prst nemusí dojet za obal). */
+const TEAR_DONE = 0.9;
 // jemná síť napříč: odlupující se pruh se ohýbá plynule
 const SEG_U = 72;
 const SEG_V_TOP = 10;
@@ -237,6 +247,7 @@ uniform float uDir;
 uniform float uPiece;     // 0 = horní pruh, 1 = zbytek obalu
 uniform vec3 uSpark;
 uniform vec3 uSparkColor;
+uniform float uGuide;     // světlo běžící po řezu (napoví, kde trhat); mimo 0–1 není vidět
 varying vec3 vNormal;
 varying vec3 vPos;
 varying vec2 vUv;
@@ -277,9 +288,12 @@ void main() {
   float torn = step(s, uCut) * step(0.001, uCut);
   float fiber = (1.0 - smoothstep(0.0015, 0.0045, abs(below))) * torn;
   color = mix(color, vec3(0.96, 0.96, 0.93), fiber * 0.9);
-  // světlo na čele trhliny při tažení
-  float front = exp(-pow((s - uCut) * 55.0, 2.0)) * (1.0 - smoothstep(0.0, 0.012, abs(below))) * step(0.001, uCut) * step(uCut, 0.999);
-  color += vec3(1.0, 0.92, 0.75) * front * 0.7;
+  // světlo zevnitř: rozlité po okraji roztržené části, nejsilnější na čele trhliny
+  float inner = torn * exp(-max(below, 0.0) * 42.0) * uPiece;
+  float front = exp(-pow((s - uCut) * 24.0, 2.0)) * exp(-abs(below) * 95.0) * step(0.001, uCut) * step(uCut, 0.999);
+  color += vec3(1.0, 0.95, 0.84) * (inner * 0.34 + front * 0.65);
+  float guide = exp(-pow((vParam.x - uGuide) * 9.0, 2.0)) * exp(-abs(below) * 110.0);
+  if (vSide < 0.5) color += vec3(1.0, 0.97, 0.9) * guide * 0.75;
   // tajný náznak: jiskřička na přední straně
   if (vSide < 0.5 && gl_FrontFacing && uSpark.z > 0.0) {
     vec2 d = (vUv - uSpark.xy) * vec2(uRatio, 1.0);
@@ -514,12 +528,8 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
   }
   gl.useProgram(program);
 
-  const el = h(
-    "div",
-    { class: "packgl", role: "img", "aria-label": t.common.pack(set.name) },
-    canvas,
-    h("div", { class: "packgl__shadow" }),
-  );
+  const shadow = h("div", { class: "packgl__shadow" });
+  const el = h("div", { class: "packgl", role: "img", "aria-label": t.common.pack(set.name) }, canvas, shadow);
 
   const attr = (name: string) => gl.getAttribLocation(program, name);
   const uni = (name: string) => gl.getUniformLocation(program, name);
@@ -552,6 +562,7 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
     bendRatio: uni("uBendRatio"),
     spark: uni("uSpark"),
     sparkColor: uni("uSparkColor"),
+    guide: uni("uGuide"),
   };
 
   // Geometrie (při změně poměru stran fotky se přestaví).
@@ -644,10 +655,16 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
   let vyaw = 0;
   let vpitch = 0;
   let touched = false;
-  let dragging: { x: number; y: number; t: number; startX: number; mode: "tear" | "spin"; moved: boolean; cutBase: number } | null = null;
+  /** Kdy naposledy hráč na balíček sáhl; po chvíli klidu se vrátí k pohupování. */
+  let lastTouch = 0;
+  /** Síla pohupování 0–1 (rozjíždí se a zastavuje plynule). */
+  let idle = 0;
+  let dragging: { x: number; y: number; t: number; startX: number; mode: "tear" | "spin"; moved: boolean; offset: number | null } | null = null;
   // Trhání prstem: kam až je roztrženo (0–1), odkud (směr volí první pohyb prstu)
   // a jak moc je odtržená část zvednutá. Roztržené místo se samo „nezacelí“.
   let cut = 0;
+  /** Vykreslená trhlina: dojíždí k `cut`, takže mezi událostmi prstu neposkakuje. */
+  let shownCut = 0;
   let dir = 1;
   let dirChosen = false;
   let lift = 0;
@@ -667,11 +684,20 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
   let tearStart = 0;
   let tearDone: (() => void) | null = null;
   let cutAtTear = 0;
-  const TEAR_MS = 1150;
+  /** Dotržení zbytku: po klepnutí je celé vidět, po dotažení prstem zbývá kousek. */
+  const zipMs = () => 90 + 230 * (1 - cutAtTear);
+  const STRIP_MS = 640;
+  // Přílet na scénu
+  const ARRIVE_MS = 760;
+  /** Na fotku obalu z mezipaměti se chvilku počká, ať nepřiletí náhradní potisk. */
+  const ARRIVE_WAIT = 350;
+  let arriveStart = 0;
+  let arrives = Boolean(opts.arrive);
+  const GUIDE_PERIOD = 4.6;
   // Odjetí obalu po vytažení karet
   let dropStart = 0;
   let dropDone: (() => void) | null = null;
-  const DROP_MS = 650;
+  const DROP_MS = 480;
 
   // Jiskřička
   let hint = opts.hint ?? 0;
@@ -694,7 +720,7 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
       startX: e.clientX,
       mode: relY < 0.08 + 0.84 * 0.3 ? "tear" : "spin",
       moved: false,
-      cutBase: cut,
+      offset: null,
     };
     touched = true;
     vyaw = vpitch = 0;
@@ -706,7 +732,7 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
     const now = performance.now();
     const dx = e.clientX - dragging.x;
     const dy = e.clientY - dragging.y;
-    if (Math.abs(e.clientX - dragging.startX) > 8) dragging.moved = true;
+    lastTouch = now;
     if (dragging.mode === "tear") {
       const moved = e.clientX - dragging.startX;
       // směr trhliny určí první tah: doprava = od levého okraje
@@ -715,7 +741,14 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
         dirChosen = true;
       }
       if (dirChosen) {
-        const next = clamp(dragging.cutBase + Math.max(0, moved * dir) / (el.getBoundingClientRect().width * 0.6), 0, 1);
+        // Čelo trhliny drží pod prstem. Tah začatý uprostřed obalu ho nejdřív dožene od
+        // okraje, navázání na starší trhlinu jede dál od místa, kde skončila.
+        const box = el.getBoundingClientRect();
+        const packW = PACK_SHARE * box.height * ratio;
+        const along = (x: number) => 0.5 + ((x - box.left - box.width / 2) * dir) / packW;
+        dragging.offset ??= clamp(along(dragging.startX), 0, 1) - cut;
+        const chase = dragging.offset > 0 ? 1 - clamp((moved * dir) / (0.3 * box.width), 0, 1) : 1;
+        const next = clamp((along(e.clientX) - dragging.offset * chase) / TEAR_DONE, 0, 1);
         if (next > cut) {
           opts.onCut?.(next - cut);
           cut = next;
@@ -729,10 +762,11 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
       yaw += dx * 0.6;
       pitch = clamp(pitch - dy * 0.3, -35, 35);
       const dt = Math.max(1, now - dragging.t) / 16;
-      vyaw = (dx * 0.6) / dt;
-      vpitch = (-dy * 0.3) / dt;
+      vyaw += ((dx * 0.6) / dt - vyaw) * 0.6;
+      vpitch += ((-dy * 0.3) / dt - vpitch) * 0.6;
     }
     if (dragging) {
+      if (Math.abs(e.clientX - dragging.startX) > 8) dragging.moved = true;
       dragging.x = e.clientX;
       dragging.y = e.clientY;
       dragging.t = now;
@@ -793,6 +827,9 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
   };
 
   let started = performance.now();
+  let lastFrame = started;
+  let lean = 0;
+  let shownShade = 1;
   let frame = 0;
   let destroyed = false;
   let paused = false;
@@ -835,38 +872,51 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
     const t = (now - started) / 1000;
     const reduced = prefersReducedMotion();
 
-    // natočení: tažení, setrvačnost, nebo (než na balíček sáhneš) houpání
-    if (!dragging) {
-      if (Math.abs(vyaw) > 0.01 || Math.abs(vpitch) > 0.01) {
-        yaw += vyaw;
-        pitch = clamp(pitch + vpitch, -35, 35);
-        vyaw *= 0.94;
-        vpitch *= 0.94;
-      } else if (!touched && !reduced) {
-        yaw = Math.sin(t * 0.8) * 16;
-        pitch = Math.sin(t * 0.6) * 4;
-      }
-    }
-    // po roztržení se obal natočí zepředu (karty z něj vyjíždějí rovně nahoru)
-    if (tearStart) {
-      const home = Math.round(yaw / 360) * 360;
-      yaw += (home - yaw) * 0.14;
-      pitch += (0 - pitch) * 0.14;
+    const dt = Math.min(50, Math.max(1, now - lastFrame));
+    lastFrame = now;
+    const tearing = dragging?.mode === "tear";
+
+    // přílet: z hloubky a pootočený, na místě plynule přejde do pohupování
+    if (arrives && !arriveStart && (photo || now - started > ARRIVE_WAIT)) arriveStart = now;
+    const arrived = !arrives || reduced ? 1 : arriveStart ? clamp((now - arriveStart) / ARRIVE_MS, 0, 1) : 0;
+    const away = Math.pow(1 - arrived, 3.5);
+
+    // natočení: tažení, setrvačnost, nebo pohupování (rozjede se i chvíli po puštění)
+    const spinning = Math.abs(vyaw) > 0.01 || Math.abs(vpitch) > 0.01;
+    const rests = !dragging && !spinning && !tearStart && !reduced && (!touched || now - lastTouch > 1500);
+    idle += ((rests ? 1 : 0) - idle) * follow(dt, rests ? 500 : 90);
+    const front = Math.round(yaw / 360) * 360;
+    if (tearing || tearStart) {
+      // při trhání se obal srovná čelem k prstu (karty z něj pak vyjíždějí rovně nahoru)
+      yaw += (front - yaw) * follow(dt, tearStart ? 90 : 120);
+      pitch += (0 - pitch) * follow(dt, tearStart ? 90 : 120);
       vyaw = vpitch = 0;
+    } else if (!dragging && spinning) {
+      yaw += (vyaw * dt) / 16;
+      pitch = clamp(pitch + (vpitch * dt) / 16, -35, 35);
+      vyaw *= Math.exp(-dt / 270);
+      vpitch *= Math.exp(-dt / 270);
+    } else if (rests) {
+      // napůl roztržený balíček se kýve jen málo, aby šel snadno dotrhnout
+      const calm = cut > 0 ? 0.35 : 1;
+      yaw += (front + Math.sin(t * 0.9) * 15 * calm - yaw) * follow(dt, 420) * idle;
+      pitch += (Math.sin(t * 0.65) * 4 * calm - pitch) * follow(dt, 420) * idle;
     }
     // odtržená část: při tažení přeložená k prstu, po puštění se trochu narovná (zůstane odtržená)
-    const liftTarget = tearStart || dragging?.mode === "tear" ? 1 : cut > 0 ? 0.7 : 0;
-    lift += (liftTarget - lift) * 0.18;
-    gyaw += ((tearStart ? 0 : gyawTarget) - gyaw) * 0.08;
-    gpitch += ((tearStart ? 0 : gpitchTarget) - gpitch) * 0.08;
-    const bob = touched || reduced || tearStart ? 0 : Math.sin(t * 1.1) * 0.015;
+    const liftTarget = tearStart || tearing ? 1 : cut > 0 ? 0.7 : 0;
+    lift += (liftTarget - lift) * follow(dt, 80);
+    // obal se pod tahem prstu lehce nakloní za trhlinou
+    lean += ((tearing ? cut * -3.2 * dir : 0) - lean) * follow(dt, 110);
+    gyaw += ((tearStart ? 0 : gyawTarget) - gyaw) * follow(dt, 190);
+    gpitch += ((tearStart ? 0 : gpitchTarget) - gpitch) * follow(dt, 190);
+    const bob = reduced ? 0 : Math.sin(t * 1.15) * 0.015 * idle;
 
     const aspect = canvas.width / canvas.height;
     const fov = 30 * DEG;
     // vzdálenost kamery: obal zabírá 84 % obdélníku balíčku (el); plátno je větší
     // (přesah pro odlétající pruh), proto se zorné pole zvětší stejným poměrem
     const over = canvas.clientHeight / Math.max(1, el.clientHeight);
-    const fit = over * Math.max(0.5 / 0.84, (ratio * 0.5) / (0.84 * aspect));
+    const fit = over * Math.max(0.5 / PACK_SHARE, (ratio * 0.5) / (PACK_SHARE * aspect));
     const dist = fit / Math.tan(fov / 2) + BULGE;
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
@@ -883,9 +933,14 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
     gl.uniform1i(u.front, 0);
     gl.uniform1i(u.back, 1);
     // při roztržení se zbytek trhliny rychle „dotrhne“
-    const tp = tearStart ? clamp((now - tearStart) / TEAR_MS, 0, 1) : 0;
-    const zip = clamp(tp / 0.2, 0, 1);
-    const shownCut = tearStart ? cutAtTear + (1 - cutAtTear) * (1 - (1 - zip) * (1 - zip)) : cut;
+    const zip = tearStart ? clamp((now - tearStart) / zipMs(), 0, 1) : 0;
+    const shownBefore = shownCut;
+    if (tearStart) shownCut = cutAtTear + (1 - cutAtTear) * zip * (2 - zip);
+    else shownCut += (cut - shownCut) * follow(dt, 22);
+    if (shownCut !== shownBefore && !tearStart) opts.onProgress?.(shownCut, dir);
+    // světlo po řezu: až balíček chvíli čeká a nikdo na něj nesáhl
+    const guide = ((t - 1.6) % GUIDE_PERIOD) / 0.9;
+    gl.uniform1f(u.guide, arrives && !reduced && !touched && t > 1.6 && guide <= 1 ? -0.3 + 1.6 * guide : -9);
     gl.uniform1f(u.cutV, CUT_V);
     gl.uniform1f(u.cut, shownCut);
     gl.uniform1f(u.dir, dir);
@@ -919,34 +974,40 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
       gl.uniform3f(u.spark, 0, 0, 0);
     }
 
+    // po roztržení sebou obal lehce trhne dolů a vrátí se
+    const since = tearStart ? now - tearStart - zipMs() * 0.7 : -1;
+    const recoil = since > 0 && since < 420 ? Math.sin((Math.PI * since) / 420) * (1 - since / 420) * 0.035 : 0;
     const base = mul(
-      translate(0, bob, 0),
-      mul(rotY((yaw + gyaw) * DEG), rotX((pitch + gpitch) * DEG)),
+      translate(0, bob - recoil - 0.22 * away, -1.1 * away),
+      mul(rotZ(lean * DEG), mul(rotY((yaw + gyaw - 75 * away) * DEG), rotX((pitch + gpitch + 14 * away) * DEG))),
     );
+    const alpha = arrives && !reduced ? smoothstep(0, 0.35, arrived) : 1;
+    const shade = tearStart && dropStart ? 0 : alpha;
+    if (shade !== shownShade) shadow.style.opacity = String((shownShade = shade));
 
     if (!tearStart) {
-      drawPiece(main!, base, 1, 1);
-      drawPiece(top!, base, 1, 0);
+      drawPiece(main!, base, alpha, 1);
+      drawPiece(top!, base, alpha, 0);
       return;
     }
 
-    // animace roztržení: trhlina se dotrhne a pruh odletí nahoru ve směru tahu
-    const p = tp;
+    // Pruh se oddělí ještě před koncem trhliny, vyletí ve směru tahu a tíhou se stáčí dolů.
     const pivotY = 0.5 - CUT_V / 2;
-    const ps = smoothstep(0.15, 0.6, p);
+    const ps = clamp(since / STRIP_MS, 0, 1);
+    const fly = 1 - (1 - ps) * (1 - ps);
     const strip = mul(
       base,
       mul(
-        translate(0.4 * dir * ps, pivotY + 0.35 * ps, 0.15 * ps),
-        mul(rotZ(-35 * dir * ps * DEG), mul(rotX(-25 * ps * DEG), translate(0, -pivotY, 0))),
+        translate(0.62 * dir * fly, pivotY + 0.5 * fly - 0.3 * ps * ps, 0.22 * fly),
+        mul(rotZ(-62 * dir * fly * DEG), mul(rotX(-55 * fly * DEG), translate(0, -pivotY, 0))),
       ),
     );
-    drawPiece(top!, strip, 1 - smoothstep(0.4, 0.7, p), 0);
+    if (!reduced) drawPiece(top!, strip, 1 - smoothstep(0.45, 0.95, ps), 0);
     // obal zůstane na místě (vyjíždějí z něj karty), dokud nezavolá drop()
     const pm = dropStart ? clamp((now - dropStart) / DROP_MS, 0, 1) : 0;
-    const body = mul(base, mul(translate(0, -1.5 * pm * pm, -0.2 * pm), rotX(10 * pm * DEG)));
-    drawPiece(main!, body, 1 - smoothstep(0.5, 1, pm), 1);
-    if (p >= 0.7 && tearDone) {
+    const body = mul(base, mul(translate(0, -1.5 * pm * pm, -0.2 * pm), rotX(14 * pm * DEG)));
+    drawPiece(main!, body, 1 - smoothstep(0.55, 1, pm), 1);
+    if (since > 110 && tearDone) {
       const done = tearDone;
       tearDone = null;
       done();
@@ -972,7 +1033,7 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
         dragging = null;
         el.classList.remove("is-dragging");
         tearStart = performance.now();
-        cutAtTear = cut;
+        cutAtTear = shownCut;
         tearDone = resolve;
         if (destroyed) resolve();
       }),
@@ -987,14 +1048,16 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
       onTear = next.onTear;
       tearStart = dropStart = 0;
       tearDone = dropDone = null;
-      cut = lift = cutAtTear = 0;
+      cut = shownCut = lift = lean = idle = cutAtTear = 0;
+      arrives = next.arrive ?? false;
+      arriveStart = 0;
       dir = 1;
       dirChosen = false;
       dragging = null;
       touched = false;
       yaw = pitch = vyaw = vpitch = 0;
       sparkPeriod = -1;
-      started = performance.now();
+      started = lastFrame = performance.now();
       el.classList.remove("is-dragging");
       if (paused && !destroyed) {
         paused = false;
