@@ -2,53 +2,134 @@
 // nebo náklonu telefonu (gyroskop).
 import { rarityInfo } from "../odds";
 import type { Card, Variant } from "../types";
-import { h } from "./dom";
+import { h, prefersReducedMotion } from "./dom";
+import { follow } from "./motion";
 
+/** Naklonění prvku: poloha odlesku 0–1 (střed 0,5) a síla 0–1; `t*` je cíl, ke kterému dojíždí. */
+interface TiltState {
+  x: number;
+  y: number;
+  o: number;
+  tx: number;
+  ty: number;
+  to: number;
+  /** Prst nebo kurzor je na prvku: gyroskop počká. */
+  held: boolean;
+  gyro: boolean;
+  /** Karta se sama předvede: natočí se ze strany na stranu, aby se fólie rozehrála. */
+  show: { start: number; ms: number; amp: number } | null;
+}
+
+export interface TiltControl {
+  /** Nakloní prvek k bodu (0–1); null ho vrátí do klidu. */
+  aim(at: { x: number; y: number } | null): void;
+  /** Předvede kartu: jedno plynulé natočení ze strany na stranu a zpět do klidu. */
+  show(ms: number, amp: number): void;
+  /** Vypne naklánění a prvek plynule srovná. */
+  off(): void;
+}
+
+const states = new WeakMap<HTMLElement, TiltState>();
 // Slabé odkazy: karta odstraněná ze stránky se uvolní z paměti, i když
 // gyroskop nikdy nepošle událost (na počítači), která by seznam pročistila.
 const tilted = new Set<WeakRef<HTMLElement>>();
 let gyroListening = false;
 
-function setTilt(el: HTMLElement, x: number, y: number, active: boolean) {
-  // x, y v rozsahu 0–1 (střed = 0,5)
-  el.style.setProperty("--mx", `${x * 100}%`);
-  el.style.setProperty("--my", `${y * 100}%`);
-  el.style.setProperty("--rx", `${(0.5 - y) * 22}deg`);
-  el.style.setProperty("--ry", `${(x - 0.5) * 26}deg`);
-  el.style.setProperty("--pos", `${x * 100}% ${y * 100}%`);
-  el.style.setProperty("--o", active ? "1" : "0");
-  el.style.setProperty("--hyp", `${Math.min(1, Math.hypot(x - 0.5, y - 0.5) * 2)}`);
-  el.classList.toggle("is-tilting", active);
+function apply(el: HTMLElement, { x, y, o }: TiltState) {
+  el.style.setProperty("--mx", `${(x * 100).toFixed(1)}%`);
+  el.style.setProperty("--my", `${(y * 100).toFixed(1)}%`);
+  el.style.setProperty("--rx", `${((0.5 - y) * 22).toFixed(2)}deg`);
+  el.style.setProperty("--ry", `${((x - 0.5) * 26).toFixed(2)}deg`);
+  el.style.setProperty("--pos", `${(x * 100).toFixed(1)}% ${(y * 100).toFixed(1)}%`);
+  el.style.setProperty("--o", o.toFixed(2));
+  el.style.setProperty("--hyp", Math.min(1, Math.hypot(x - 0.5, y - 0.5) * 2).toFixed(2));
 }
 
-// Vyhlazený náklon: gyroskop posílá desítky drobně rozkmitaných hodnot za sekundu
-// a karty i balíčky se pak chvěly. Každá událost posune polohu jen o kus k nové hodnotě.
+// Náklon dojíždí k cíli plynule v jedné společné smyčce, která běží, jen dokud se něco
+// hýbe. Najetí kurzorem ani první hodnota gyroskopu tak kartou necuknou.
+const moving = new Set<HTMLElement>();
+let lastTick = 0;
+
+function tick(now: number) {
+  const dt = Math.min(50, now - lastTick);
+  lastTick = now;
+  const k = follow(dt, 80);
+  for (const el of moving) {
+    const s = states.get(el);
+    if (!s || !el.isConnected) {
+      moving.delete(el);
+      continue;
+    }
+    if (s.show) {
+      const p = (now - s.show.start) / s.show.ms;
+      if (p >= 1) {
+        s.show = null;
+        s.tx = s.ty = 0.5;
+        s.to = 0;
+      } else {
+        // doleva, doprava a zpět; na začátku i na konci v klidu
+        const swing = Math.sin(p * Math.PI * 2) * Math.sin(p * Math.PI);
+        s.tx = 0.5 - s.show.amp * swing;
+        s.ty = 0.5 - s.show.amp * 0.35 * Math.sin(p * Math.PI);
+        s.to = 0.7 * Math.min(1, 3 * Math.sin(p * Math.PI));
+      }
+    }
+    s.x += (s.tx - s.x) * k;
+    s.y += (s.ty - s.y) * k;
+    s.o += (s.to - s.o) * k;
+    const settled = !s.show && Math.abs(s.tx - s.x) < 0.002 && Math.abs(s.ty - s.y) < 0.002 && Math.abs(s.to - s.o) < 0.01;
+    if (settled) {
+      s.x = s.tx;
+      s.y = s.ty;
+      s.o = s.to;
+      moving.delete(el);
+    }
+    apply(el, s);
+    // v klidu nesmí být karta 3D vrstva (viz .pcard.is-tilting v card.css)
+    el.classList.toggle("is-tilting", !settled || s.o > 0);
+  }
+  if (moving.size) requestAnimationFrame(tick);
+}
+
+function wake(el: HTMLElement) {
+  if (moving.size === 0) {
+    lastTick = performance.now();
+    requestAnimationFrame(tick);
+  }
+  moving.add(el);
+}
+
+function aim(el: HTMLElement, x: number, y: number, o: number) {
+  const s = states.get(el);
+  if (!s || (s.tx === x && s.ty === y && s.to === o)) return;
+  s.tx = x;
+  s.ty = y;
+  s.to = o;
+  wake(el);
+}
+
+// Gyroskop posílá desítky drobně rozkmitaných hodnot za sekundu: nepatrné změny se
+// přeskočí (jinak by se karty chvěly a pořád překreslovaly), větší vyhladí smyčka výš.
 let gx = 0.5;
 let gy = 0.5;
-const SMOOTHING = 0.15;
 
 function onOrientation(e: DeviceOrientationEvent) {
-  if (e.beta === null || e.gamma === null) return;
+  if (e.beta === null || e.gamma === null || prefersReducedMotion()) return;
   // Telefon držený v ruce mívá beta kolem 40°, proto střed posuneme.
-  const tx = Math.min(1, Math.max(0, 0.5 + e.gamma / 50));
-  const ty = Math.min(1, Math.max(0, 0.5 + (e.beta - 40) / 50));
-  const nx = gx + (tx - gx) * SMOOTHING;
-  const ny = gy + (ty - gy) * SMOOTHING;
-  // Nepatrné změny nepřekreslujeme.
-  if (Math.abs(nx - gx) < 0.001 && Math.abs(ny - gy) < 0.001) return;
-  gx = nx;
-  gy = ny;
-  const x = gx;
-  const y = gy;
+  const x = Math.min(1, Math.max(0, 0.5 + e.gamma / 50));
+  const y = Math.min(1, Math.max(0, 0.5 + (e.beta - 40) / 50));
+  if (Math.abs(x - gx) < 0.006 && Math.abs(y - gy) < 0.006) return;
+  gx = x;
+  gy = y;
   for (const ref of tilted) {
     const el = ref.deref();
     if (!el) {
       tilted.delete(ref);
       continue;
     }
-    if (!el.isConnected) continue;
-    if (el.dataset.pointer === "1") continue;
-    setTilt(el, x, y, true);
+    const s = states.get(el);
+    if (!el.isConnected || !s?.gyro || s.held || s.show) continue;
+    aim(el, gx, gy, 1);
   }
 }
 
@@ -60,25 +141,55 @@ function listenGyro() {
 
 /**
  * Zapne naklápění a pohyb lesku pro danou kartu. Bez gyroskopu jen podle
- * kurzoru (vhodné pro mřížky se stovkami karet).
+ * kurzoru (vhodné pro mřížky se stovkami karet). `enabled` může náklon dočasně zakázat.
  */
-export function enableTilt(el: HTMLElement, { gyro = true }: { gyro?: boolean } = {}) {
-  setTilt(el, 0.5, 0.5, false);
+export function enableTilt(
+  el: HTMLElement,
+  { gyro = true, enabled = () => true }: { gyro?: boolean; enabled?: () => boolean } = {},
+): TiltControl {
+  const s: TiltState = { x: 0.5, y: 0.5, o: 0, tx: 0.5, ty: 0.5, to: 0, held: false, gyro, show: null };
+  states.set(el, s);
+  apply(el, s);
   if (gyro) {
     for (const ref of tilted) if (!ref.deref()) tilted.delete(ref);
     tilted.add(new WeakRef(el));
     listenGyro();
   }
-
-  el.addEventListener("pointermove", (e) => {
-    const r = el.getBoundingClientRect();
-    el.dataset.pointer = "1";
-    setTilt(el, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, true);
-  });
-  el.addEventListener("pointerleave", () => {
-    el.dataset.pointer = "0";
-    setTilt(el, 0.5, 0.5, false);
-  });
+  const listeners = new AbortController();
+  const rest = () => {
+    s.held = false;
+    aim(el, 0.5, 0.5, 0);
+  };
+  el.addEventListener(
+    "pointermove",
+    (e) => {
+      if (s.show) return;
+      if (!enabled()) return rest();
+      const r = el.getBoundingClientRect();
+      s.held = true;
+      aim(el, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, 1);
+    },
+    { signal: listeners.signal },
+  );
+  el.addEventListener("pointerleave", () => !s.show && rest(), { signal: listeners.signal });
+  return {
+    aim(at) {
+      s.show = null;
+      if (!at) return rest();
+      s.held = true;
+      aim(el, at.x, at.y, 1);
+    },
+    show(ms, amp) {
+      s.show = { start: performance.now(), ms, amp };
+      wake(el);
+    },
+    off() {
+      listeners.abort();
+      s.gyro = false;
+      s.show = null;
+      rest();
+    },
+  };
 }
 
 export interface CardElOptions {
@@ -142,7 +253,9 @@ export function preload(urls: string[]): Promise<void> {
       (src) =>
         new Promise<void>((resolve) => {
           const img = new Image();
-          img.onload = img.onerror = () => resolve();
+          // i dekódované: karta se pak objeví celá, ne po částech
+          img.onload = () => void img.decode().then(resolve, resolve);
+          img.onerror = () => resolve();
           img.src = src;
         }),
     ),

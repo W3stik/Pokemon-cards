@@ -2,13 +2,60 @@
 
 .stage {
   position: relative;
-  /* paprsky a konfety nesmí rozšířit stránku (vodorovný posuvník) */
-  overflow-x: clip;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 14px;
   min-height: 60vh;
+}
+
+/* Světla a odlétající karty nesmí rozšířit stránku (vodorovný posuvník), oříznou se ale až
+   u okraje obrazovky: na kraji scény byly vidět rovné hrany světla i karet. */
+#view:has(.stage) {
+  overflow-x: clip;
+}
+
+@supports not selector(:has(*)) {
+  .stage {
+    overflow-x: clip;
+  }
+}
+
+/* Jméno sady je při otevírání vždy na vlastním řádku: hodnota balíčku roste a řádek by se
+   uprostřed odhalování zalomil a posunul celou scénu. */
+.view-head--open h1 {
+  flex-basis: 100%;
+}
+
+/* Rozptýlené světlo v barvě sady za balíčkem i kartami: scéna není nikdy úplně tmavá. */
+.stage__ambient {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: max(130%, 520px);
+  height: 620px;
+  translate: -50% -60px;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--tint) 22%, transparent),
+    color-mix(in srgb, var(--tint) 14%, transparent) 34%,
+    color-mix(in srgb, var(--tint) 6%, transparent) 62%,
+    color-mix(in srgb, var(--tint) 2%, transparent) 82%,
+    transparent
+  );
+  animation: ambient 7s ease-in-out infinite alternate;
+}
+
+@keyframes ambient {
+  from {
+    opacity: 0.7;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.05);
+  }
 }
 
 .stage__hint {
@@ -48,18 +95,8 @@
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
-  transform: translateY(var(--rise, 0%)) rotateX(calc(var(--rx, 0deg) * 0.7)) rotateY(calc(var(--ry, 0deg) * 0.7));
-  transition: transform 0.3s ease-out;
-}
-
-/* Karty vyjíždějí z obalu: 3D model obalu leží nad balíkem karet a zakrývá ho, karty se
-   zpod něj vysunou nahoru (is-rising), pak obal sjede dolů a karty dosednou. */
-.pile--intro .pile__stack {
-  transition: transform 0.75s cubic-bezier(0.2, 0.8, 0.3, 1);
-}
-
-.pile--intro.is-rising .pile__stack {
-  --rise: -45%;
+  /* náklon vyhlazuje holo.ts; vyjetí z obalu animuje JS vlastností translate */
+  transform: rotateX(calc(var(--rx, 0deg) * 0.7)) rotateY(calc(var(--ry, 0deg) * 0.7));
 }
 
 .pile__pack {
@@ -78,12 +115,36 @@
   inset: 0;
   transform-style: preserve-3d;
   transform: translate3d(0, 0, var(--z, 0px)) rotateZ(var(--rot, 0deg));
-  transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.3, 1);
+  transition: transform 0.34s var(--ease-spring);
+}
+
+/* Karty hlouběji v balíku nejsou vidět: nekreslí se, šetří to vrstvy a grafickou paměť. */
+.pile__item.is-deep {
+  visibility: hidden;
+}
+
+/* Karta pod horní je v jejím stínu, rozsvítí se, když přijde na řadu. */
+.pile__item .flip__front::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 4.6% / 3.3%;
+  background: #0a0c14;
+  opacity: 0.34;
+  transition: opacity 0.26s ease-out;
+  pointer-events: none;
+}
+
+.pile__item.is-current .flip__front::before,
+.pile__item.is-pulled .flip__front::before,
+.pile__item.is-fan .flip__front::before {
+  opacity: 0;
 }
 
 /* Bez 3D obalu (prohlížeč bez WebGL) karty vyjedou zespodu jedna po druhé. */
 .pile--rise-in .pile__item {
-  animation: card-rise 0.7s calc(var(--i) * 45ms) cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  animation: card-rise 0.52s calc(var(--i) * 24ms) var(--ease-out) backwards;
 }
 
 @keyframes card-rise {
@@ -102,82 +163,38 @@
   --hold: 1.04;
 }
 
+.pile__item .flip {
+  transition: transform var(--dur) var(--ease-out);
+}
+
 .pile__item.is-holding .flip {
   transform: scale(var(--hold, 1));
   transition: transform 0.45s ease-out;
 }
 
-/* Světlo z otevřeného balíčku: paprsky vějířem z trhliny, barva podle nejvzácnější karty.
-   Při roztržení leží v 3D obalu (.packgl) za plátnem: spodek je u řezu (16 % výšky
-   obdélníku obalu shora) a obal ho zakryje. Při vyjíždění karet je v balíku za kartami
-   (pile__light--in-pile, rozměry z JS). */
+/* Světlo z trhliny (src/ui/packLight.ts): leží v 3D obalu za plátnem, kaluž světla je u řezu
+   (16 % výšky obdélníku obalu shora, 25 % výšky světla zdola) a její spodek obal zakryje.
+   Při vyjíždění karet je v balíku za nimi (pile__light--in-pile, rozměry z JS). */
 .pile__light {
   position: absolute;
   left: -45%;
   right: -45%;
-  bottom: 84%;
-  height: 75%;
+  bottom: 56.5%;
+  height: 110%;
   z-index: 0;
   pointer-events: none;
-  opacity: 0;
-  transform: scaleY(0.15);
-  transform-origin: 50% 100%;
-  transition:
-    opacity 0.45s ease-out,
-    transform 0.6s cubic-bezier(0.2, 0.8, 0.3, 1);
-  /* měkké světlo: zářící sloup nad trhlinou a široké kužely (přechody uvnitř kuželu, ne ostré pruhy);
-     maska u spodku končí v šířce obalu, jinak by po stranách vykukoval rovný okraj */
-  background:
-    radial-gradient(ellipse 22% 85% at 50% 100%, color-mix(in srgb, var(--lc) 70%, white), transparent 70%),
-    radial-gradient(ellipse 48% 60% at 50% 100%, color-mix(in srgb, var(--lc) 45%, transparent), transparent 75%),
-    repeating-conic-gradient(
-      from -78deg at 50% 100%,
-      transparent 0deg,
-      color-mix(in srgb, var(--lc) 50%, transparent) 7deg,
-      transparent 14deg,
-      transparent 30deg
-    );
-  -webkit-mask-image: radial-gradient(ellipse 34% 100% at 50% 100%, #000 15%, rgb(0 0 0 / 0.4) 55%, transparent 80%);
-  mask-image: radial-gradient(ellipse 34% 100% at 50% 100%, #000 15%, rgb(0 0 0 / 0.4) 55%, transparent 80%);
-  mix-blend-mode: screen;
+  transform-origin: 50% 75%;
+}
+
+.pile__light i {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 75%;
 }
 
 .pile__light--in-pile {
   right: auto;
   bottom: auto;
-}
-
-.pile__light.is-on {
-  opacity: var(--li, 0.35);
-  transform: scaleY(1);
-}
-
-.pile__light--tier-1 {
-  --li: 0.55;
-}
-
-.pile__light--tier-2 {
-  --li: 0.75;
-}
-
-/* u SIR a vzácnějších světlo pomalu dýchá */
-.pile__light--tier-3,
-.pile__light--tier-4 {
-  --li: 1;
-}
-
-.pile__light--tier-3.is-on,
-.pile__light--tier-4.is-on {
-  animation: light-breathe 0.9s ease-in-out infinite alternate;
-}
-
-@keyframes light-breathe {
-  from {
-    opacity: 0.75;
-  }
-  to {
-    opacity: 1;
-  }
 }
 
 /* hodnota odhalených karet v horním řádku */
@@ -194,7 +211,8 @@
 }
 
 /* odhozená karta (odletěla animací) */
-.pile__item.is-gone {
+.pile__item.is-gone,
+.pile__item.is-gone .pile__tag {
   visibility: hidden;
 }
 

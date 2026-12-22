@@ -6,15 +6,23 @@ import { packProfile, rarityInfo } from "../odds";
 import { fromSealed, hintLevel, isGodPack, openPack } from "../pack";
 import { getState, nextSealed, recordOpening, recordOpenings } from "../store";
 import type { Card, PulledCard, SetInfo } from "../types";
-import { animationEnd, append, clear, h, sleep } from "../ui/dom";
+import { animationEnd, append, clear, h, prefersReducedMotion, sleep } from "../ui/dom";
 import { CARD_BACK_URL, preload } from "../ui/holo";
 import { groupBySeries } from "../ui/eras";
 import { packRatio, packThumb, prefetchPackArt } from "../ui/pack";
+import { createPackLight, type PackLight } from "../ui/packLight";
 import { createPackModel, type PackModel } from "../ui/packModel";
-import { sfxGodPack, sfxHit, sfxRip, sfxTear, unlockAudio } from "../ui/sfx";
+import { sfxCharge, sfxGodPack, sfxHit, sfxRip, sfxTear, unlockAudio } from "../ui/sfx";
+import { setTheme } from "../ui/theme";
 import { cssPack } from "./openCssPack";
-import { type PackLight, packLight, showPile } from "./openPile";
+import { gatherPile } from "./openFinale";
+import { showPile } from "./openPile";
 import { showSummary } from "./openSummary";
+
+/** Nejdéle takhle dlouho čekají karty na své obrázky (na pomalé síti se dočtou až v balíku). */
+const IMAGES_LIMIT = 2600;
+/** Zvuk napětí hraje od roztržení, dokud karty nevyjedou. */
+const TEAR_CHARGE_MS = 1100;
 
 /** Výběr sady z neotevřených balíčků. */
 async function renderInventory(root: HTMLElement) {
@@ -79,6 +87,7 @@ export async function renderReplay(root: HTMLElement, at?: string) {
     root.append(h("p", { class: "empty" }, t.open.notInHall));
     return;
   }
+  setTheme(set.id);
   // Karty balíčku jsou v souboru jeho sady, i ty z podsad (Classic Collection má id
   // me55c-…, ale soubor me55c.json neexistuje – podle id karty se načítat nedá).
   const byId = new Map((await loadCards(set.id)).map((c): [string, Card] => [c.id, c]));
@@ -100,6 +109,8 @@ class OpeningStage {
   private pending: PulledCard[] | null = null;
   /** 3D model balíčku (WebGL) – jeden pro celou obrazovku; null = WebGL není, undefined = zatím nezkoušeno. */
   private model: PackModel | null | undefined = undefined;
+  /** Světlo z trhliny právě otevíraného balíčku. */
+  private light: PackLight | undefined;
   /** Co udělá klávesa na aktuálním kroku (balíček / karty). */
   private keys: ((e: KeyboardEvent) => boolean) | null = null;
 
@@ -126,7 +137,7 @@ class OpeningStage {
     root.append(
       h(
         "section",
-        { class: "view-head view-head--row" },
+        { class: "view-head view-head--row view-head--open" },
         h("h1", null, set.name),
         h("div", { class: "row" }, this.value, this.remaining),
       ),
@@ -142,10 +153,15 @@ class OpeningStage {
   }
 
   showPack() {
-    this.value.classList.add("hidden");
+    // Hodnota má v horním řádku místo od začátku: kdyby přibyla až s kartami, řádek by se
+    // zalomil a celá scéna by při otevření poskočila.
+    this.value.replaceChildren(h("span", null, t.open.packValue), h("strong", null, "–"));
+    this.value.classList.toggle("hidden", this.left() === 0);
     this.updateRemaining();
     clear(this.stage);
     clear(this.controls);
+    this.light?.el.remove();
+    this.light = undefined;
     if (this.left() === 0) {
       this.stage.append(
         h(
@@ -180,19 +196,26 @@ class OpeningStage {
 
     // Skutečný 3D model (WebGL), jeden pro celou obrazovku: u dalšího balíčku se jen
     // vrátí do výchozího stavu. Bez WebGL starší balíček poskládaný z CSS vrstev.
-    if (this.model?.usable()) this.model.reset({ hint: hintLvl, onTear: tear });
+    if (this.model?.usable()) this.model.reset({ hint: hintLvl, onTear: tear, arrive: true });
     else if (this.model !== null) {
       this.model = createPackModel(this.set, {
         hint: hintLvl,
         onTear: tear,
         onPointerDown: unlockAudio,
         onCut: sfxRip,
+        onProgress: (cut, dir) => this.light?.progress(cut, dir),
+        arrive: true,
         alive: () => this.root.isConnected,
       });
     }
     const model = this.model;
     target = model ?? cssPack(this.set, hintLvl, tear);
-    this.stage.append(h("div", { class: "pack-wrap" }, model ? model.el : (target as HTMLElement)), hint);
+    if (model) this.light = createPackLight(model.el);
+    this.stage.append(
+      h("div", { class: "stage__ambient" }),
+      h("div", { class: "pack-wrap" }, model ? model.el : (target as HTMLElement)),
+      hint,
+    );
     this.keys = (e) => {
       if (e.key !== "Enter" && e.key !== " ") return false;
       unlockAudio();
@@ -245,19 +268,25 @@ class OpeningStage {
     const imagesReady = preload([...cards.map((c) => c.card.img), CARD_BACK_URL]);
 
     let torn: Promise<void>;
-    let light: PackLight | undefined;
     if (target instanceof HTMLElement) {
       target.classList.remove("pack3d--idle");
       target.classList.add("pack3d--torn");
       torn = animationEnd(target.querySelector(".pack3d__piece--main")!, 1400);
     } else {
       torn = target.tear();
-      // z trhliny hned vyšlehne světlo v barvě nejvzácnější karty
-      light = packLight(target.el, cards);
+      // světlo z trhliny se rozhoří a přejde do barvy nejvzácnější karty
+      this.light?.burst(cards);
+      const tier = this.light?.tier ?? 0;
+      if (tier >= 2 && !prefersReducedMotion()) sfxCharge(tier, TEAR_CHARGE_MS);
+      if (prefersReducedMotion()) {
+        // klidný režim: balíček se jen rozplyne
+        torn = target.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: "forwards" }).finished.then((a) => a.cancel());
+      }
     }
-    await Promise.race([Promise.all([torn, imagesReady]), sleep(2600)]);
+    await Promise.race([Promise.all([torn, imagesReady]), sleep(IMAGES_LIMIT)]);
+    if (!this.root.isConnected) return;
     // 3D obal zůstane a karty z něj vyjedou (CSS balík bez WebGL už je pryč)
-    this.reveal(cards, fresh, target instanceof HTMLElement ? undefined : target, light);
+    this.reveal(cards, fresh, target instanceof HTMLElement ? undefined : target, this.light);
   }
 
   private reveal(cards: PulledCard[], fresh: Set<string>, model?: PackModel, light?: PackLight) {
@@ -266,7 +295,12 @@ class OpeningStage {
         stage: this.stage,
         controls: this.controls,
         setKeys: (fn) => (this.keys = fn),
-        done: () => this.summary(cards, fresh),
+        done: () => {
+          // karty z balíku přejedou na svá místa v přehledu
+          const land = gatherPile(this.stage, cards);
+          this.summary(cards, fresh);
+          land();
+        },
         value: this.value,
         pack: model && { el: model.el, ratio: packRatio(this.set.id), drop: () => model.drop(), light },
       },
