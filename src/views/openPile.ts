@@ -237,6 +237,8 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
     }
     guardUntil = performance.now() + (reduced ? 0 : GUARD_MS[tier]);
     count();
+    // vzácnou kartu si hráč nejspíš prohlédne zblízka: velký obrázek se stáhne už teď
+    new Image().src = cards[i].card.imgLarge;
     sfxHit(infos[i].rank);
     if (reduced) calmReveal(target(i));
     else {

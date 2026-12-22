@@ -45,6 +45,12 @@ export function append(el: Element, children: Child[]) {
 
 export const clear = (el: Element) => el.replaceChildren();
 
+/** Spustí práci, až má prohlížeč chvíli klid (nejpozději za půl vteřiny). */
+export function whenIdle(fn: () => void) {
+  if ("requestIdleCallback" in window) requestIdleCallback(fn, { timeout: 500 });
+  else setTimeout(fn, 60);
+}
+
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Vrátí promise, který se splní po skončení CSS animace (nebo po limitu). */

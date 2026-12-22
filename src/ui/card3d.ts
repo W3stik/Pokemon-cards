@@ -35,8 +35,14 @@ export function card3dViewer(card: Card, variant: Variant, opts: { missing?: boo
     small.alt = "";
     small.classList.add("card3d__preview");
     img.before(small);
-    // chvíli po dekódování, než se velký opravdu vykreslí
-    const ready = () => void setTimeout(() => small.remove(), 250);
+    // velký se pod náhledem vykreslí a náhled se z něj rychle rozplyne
+    const ready = () =>
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const fade = small.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: "forwards" });
+          fade.onfinish = () => small.remove();
+        }),
+      );
     img.decode().then(ready, ready);
   }
   const edge = (side: string) => h("div", { class: `card3d__edge card3d__edge--${side}` });

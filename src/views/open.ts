@@ -11,7 +11,7 @@ import { CARD_BACK_URL, preload } from "../ui/holo";
 import { groupBySeries } from "../ui/eras";
 import { packRatio, packThumb, prefetchPackArt } from "../ui/pack";
 import { createPackLight, type PackLight } from "../ui/packLight";
-import { createPackModel, type PackModel } from "../ui/packModel";
+import { createPackModel, type PackModel, preparePack } from "../ui/packModel";
 import { emptyState } from "../ui/parts";
 import { sfxCharge, sfxGodPack, sfxHit, sfxRip, sfxTear, unlockAudio } from "../ui/sfx";
 import { setStyle, setTheme } from "../ui/theme";
@@ -61,6 +61,8 @@ async function renderInventory(root: HTMLElement) {
 
 export async function renderOpen(root: HTMLElement, setId?: string) {
   if (!setId) return renderInventory(root);
+  // fotka obalu se stahuje souběžně s daty sady
+  preparePack(setId);
   const sets = await loadSets();
   const set = sets.find((s) => s.id === setId);
   if (!set) {
@@ -77,6 +79,7 @@ export async function renderOpen(root: HTMLElement, setId?: string) {
  */
 export async function renderReplay(root: HTMLElement, at?: string) {
   const record = getState().hallOfFame.find((r) => String(r.at) === at);
+  if (record) preparePack(record.setId);
   const sets = await loadSets();
   const set = record && sets.find((s) => s.id === record.setId);
   if (!record || !set) {

@@ -7,8 +7,8 @@ import { getState, pickFromShelf, type SealedPack, setShelf } from "../store";
 import type { Card, SetInfo } from "../types";
 import { clear, h, toast } from "../ui/dom";
 import { icon } from "../ui/icons";
-import { PACK_RATIO, packRatio, packThumb, prefetchPackArt } from "../ui/pack";
-import { createPackModel, type PackModel } from "../ui/packModel";
+import { PACK_RATIO, packRatio, packThumb } from "../ui/pack";
+import { createPackModel, type PackModel, preparePack } from "../ui/packModel";
 import { backLink } from "../ui/parts";
 import { sfxPick, unlockAudio } from "../ui/sfx";
 import { setFacts, showOdds } from "./shop";
@@ -22,8 +22,8 @@ export async function renderPick(root: HTMLElement, setId?: string) {
     root.append(h("p", { class: "empty" }, t.common.unknownSet));
     return;
   }
-  // Z regálu se jde rovnou otevírat: velkou fotku obalu stáhneme dopředu.
-  prefetchPackArt(set.id);
+  // Fotka obalu pro 3D model (tady i při otevírání) se připraví dopředu.
+  preparePack(set.id);
   const [cards, pools] = await Promise.all([loadCards(set.id), loadPools(set.id)]);
   const byId = new Map(cards.map((c) => [c.id, c]));
   const roll = (): SealedPack => toSealed(openPack(packProfile(set.id), pools));
@@ -55,7 +55,9 @@ export async function renderPick(root: HTMLElement, setId?: string) {
   // jeden model pro celý regál, při výběru jiného balíčku se jen přesune a resetuje.
   // Ostatní balíčky jsou lehké náhledy. Bez WebGL zůstane náhled.
   let model: PackModel | null | undefined;
+  let shown: number | null = null;
   const showModel = (i: number | null) => {
+    shown = i;
     slots.forEach((el) => el.classList.remove("has-model"));
     if (i === null) {
       model?.el.remove();
@@ -71,8 +73,15 @@ export async function renderPick(root: HTMLElement, setId?: string) {
     // (poměr 0,62), náhled je vysoký jako balíček s poměrem PACK_RATIO (širší je nižší).
     const thumbRatio = Math.max(packRatio(set.id), PACK_RATIO);
     model.el.style.setProperty("--model-w", `${(0.62 / (0.84 * thumbRatio)) * 100}%`);
-    slots[i].classList.add("has-model");
-    slots[i].append(model.el);
+    // náhled zůstane, dokud není model hotový: výměna pak není vidět
+    const el = model.el;
+    el.style.visibility = "hidden";
+    slots[i].append(el);
+    void model.ready.then(() => {
+      if (shown !== i) return;
+      el.style.visibility = "";
+      slots[i].classList.add("has-model");
+    });
   };
 
   const select = (i: number | null) => {

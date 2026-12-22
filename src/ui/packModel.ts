@@ -13,12 +13,14 @@
 import { t } from "../i18n";
 import { packProfile, packSize } from "../odds";
 import type { SetInfo } from "../types";
-import { h, prefersReducedMotion } from "./dom";
+import { h, prefersReducedMotion, sleep, whenIdle } from "./dom";
 import { follow } from "./motion";
 import { packArtUrl } from "./pack";
 
 export interface PackModel {
   el: HTMLElement;
+  /** Splní se, až je na obalu fotka (nebo náhradní potisk, když se nenačetla). */
+  ready: Promise<void>;
   /**
    * Přehraje roztržení: trhlina se dotrhne a pruh odletí; obal zůstane natočený
    * zepředu, aby z něj mohly vyjet karty. Splní se, jakmile se pruh oddělí – jeho let
@@ -329,6 +331,52 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
+/** Fotka obalu připravená pro grafickou kartu. */
+interface PackPhoto {
+  source: HTMLCanvasElement;
+  /** Poměr stran fotky (šířka / výška). */
+  ratio: number;
+}
+
+/**
+ * Rozměr textury s fotkou: mocnina dvou kvůli mipmapám. Fotka má nejvýš 1000 bodů na výšku,
+ * větší textura by jen déle trvala.
+ */
+const PHOTO_SIZE = 1024;
+/** Jak dlouho přílet balíčku nejvýš počká na fotku obalu. */
+const ARRIVE_WAIT = 1200;
+
+/** Naposledy připravené fotky: regál → otevírání → další balíček už nic nestahuje. */
+const photos = new Map<string, Promise<PackPhoto>>();
+const PHOTOS_KEPT = 4;
+
+/** Stáhne fotku; dekóduje se mimo hlavní vlákno, takže animace neškubne. */
+async function makePhoto(url: string): Promise<PackPhoto> {
+  const img = await loadImage(url);
+  await img.decode().catch(() => undefined);
+  const source = document.createElement("canvas");
+  source.width = source.height = PHOTO_SIZE;
+  source.getContext("2d")!.drawImage(img, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
+  return { source, ratio: img.naturalWidth / img.naturalHeight };
+}
+
+function packPhoto(url: string): Promise<PackPhoto> {
+  const known = photos.get(url);
+  // znovu použitá jde na konec, vyřazuje se nejdéle nepoužitá
+  photos.delete(url);
+  const photo = known ?? makePhoto(url);
+  photos.set(url, photo);
+  if (!known) photo.catch(() => photos.delete(url));
+  for (const old of [...photos.keys()].slice(0, -PHOTOS_KEPT)) photos.delete(old);
+  return photo;
+}
+
+/** Připraví velkou fotku obalu předem, aby byl 3D model hned hotový. */
+export function preparePack(setId: string) {
+  const url = packArtUrl(setId, true);
+  if (url) packPhoto(url).catch(() => undefined);
+}
+
 const hexRgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 /** Relativní jas barvy 0–1 (pro volbu světlého nebo tmavého textu). */
 const luminance = (hex: string) => {
@@ -487,16 +535,6 @@ function drawFallbackFront(set: SetInfo, logo: HTMLImageElement | null): HTMLCan
   return c;
 }
 
-/** Obrázek (nebo canvas) do textury s rozměry 2^n, aby šly mipmapy (ostré i zmenšené). */
-function toPot(source: TexImageSource & { width: number; height: number }): HTMLCanvasElement {
-  if (source instanceof HTMLCanvasElement && source.width === TEX_W && source.height === TEX_H) return source;
-  const c = document.createElement("canvas");
-  c.width = TEX_W;
-  c.height = TEX_H;
-  c.getContext("2d")!.drawImage(source as CanvasImageSource, 0, 0, TEX_W, TEX_H);
-  return c;
-}
-
 // --- Model -----------------------------------------------------------------------
 
 const RATIO_KEY = "pokemon-packs:pack-ratios";
@@ -565,6 +603,8 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
     guide: uni("uGuide"),
   };
 
+  let destroyed = false;
+
   // Geometrie (při změně poměru stran fotky se přestaví).
   let ratio = storedRatio(set.id);
   let top: Mesh | null = null;
@@ -588,13 +628,14 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
   };
   rebuild();
 
-  // Textury: hned barevný podklad, pak fotka (malá z obchodu, potom velká) a rub.
+  // Textury: hned barva obalu, pak fotka a nakonec rub.
   const anisotropy = gl.getExtension("EXT_texture_filter_anisotropic");
+  const plain = new Uint8Array([...hexRgb(packProfile(set.id).colors[0]), 255]);
   const makeTexture = (unit: number) => {
     const tex = gl.createTexture()!;
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([40, 44, 60, 255]));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, plain);
     return tex;
   };
   const frontTex = makeTexture(0);
@@ -611,43 +652,64 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
     if (anisotropy) gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, 8);
   };
 
-  let logo: HTMLImageElement | null = null;
-  let photo = false;
-  const refreshBack = () => {
-    try {
-      setTexture(backTex, 1, drawBack(set, logo));
-    } catch {
-      // logo bez CORS by „znečistilo“ canvas a WebGL ho odmítne: rub bez loga
-      logo = null;
-      setTexture(backTex, 1, drawBack(set, null));
-    }
-  };
-  const usePhoto = (img: HTMLImageElement) => {
-    try {
-      setTexture(frontTex, 0, toPot(img));
-    } catch {
-      return; // fotka bez CORS do WebGL nesmí; zůstane náhradní potisk
-    }
-    photo = true;
-    const r = img.naturalWidth / img.naturalHeight;
-    if (Math.abs(r - ratio) > 0.005) {
-      ratio = r;
+  /** Líc je hotový: fotka, nebo náhradní potisk. */
+  let dressed = false;
+  let sharp = false;
+  let markReady!: () => void;
+  const ready = new Promise<void>((resolve) => (markReady = resolve));
+  const usePhoto = (photo: PackPhoto) => {
+    if (destroyed) return;
+    setTexture(frontTex, 0, photo.source);
+    if (Math.abs(photo.ratio - ratio) > 0.005) {
+      ratio = photo.ratio;
       rebuild();
     }
+    dressed = true;
+    markReady();
   };
-  setTexture(frontTex, 0, drawFallbackFront(set, null));
-  refreshBack();
-  loadImage(set.logo)
-    .then((img) => {
-      logo = img;
-      if (!photo) setTexture(frontTex, 0, drawFallbackFront(set, img));
-      refreshBack();
-    })
-    .catch(() => undefined);
+  const logo = loadImage(set.logo).catch(() => null);
+  const useFallback = async () => {
+    const img = await Promise.race([logo, sleep(400).then(() => null)]);
+    if (dressed || destroyed) return;
+    try {
+      setTexture(frontTex, 0, drawFallbackFront(set, img));
+    } catch {
+      setTexture(frontTex, 0, drawFallbackFront(set, null));
+    }
+    dressed = true;
+    markReady();
+  };
   const small = packArtUrl(set.id);
   const large = packArtUrl(set.id, true);
-  if (small) loadImage(small).then(usePhoto).catch(() => undefined);
-  if (large) loadImage(large).then(usePhoto).catch(() => undefined);
+  if (small && large) {
+    const best = packPhoto(large).then((photo) => {
+      sharp = true;
+      usePhoto(photo);
+    });
+    // malá fotka (bývá v zařízení z obchodu) jen když velká hned není
+    const quick = Promise.race([best.catch(() => undefined), sleep(120)]).then(async () => {
+      if (sharp) return;
+      const photo = await packPhoto(small);
+      if (!sharp) usePhoto(photo);
+    });
+    void Promise.allSettled([best, quick]).then(() => (dressed ? undefined : useFallback()));
+    // pomalé připojení: než balíček přiletí, dostane aspoň náhradní potisk (fotka ho pak vystřídá)
+    if (opts.arrive) void sleep(ARRIVE_WAIT - 500).then(() => (dressed ? undefined : useFallback()));
+  } else {
+    void useFallback();
+  }
+  // Rub zatím není vidět: kreslí se jednou, až je líc hotový a prohlížeč má chvíli klid.
+  void Promise.all([ready, logo]).then(([, img]) =>
+    whenIdle(() => {
+      if (destroyed) return;
+      try {
+        setTexture(backTex, 1, drawBack(set, img));
+      } catch {
+        // logo bez CORS by „znečistilo“ canvas a WebGL ho odmítne: rub bez loga
+        setTexture(backTex, 1, drawBack(set, null));
+      }
+    }),
+  );
 
   // --- Pohyb ---------------------------------------------------------------
   let yaw = 0;
@@ -689,8 +751,6 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
   const STRIP_MS = 640;
   // Přílet na scénu
   const ARRIVE_MS = 760;
-  /** Na fotku obalu z mezipaměti se chvilku počká, ať nepřiletí náhradní potisk. */
-  const ARRIVE_WAIT = 350;
   let arriveStart = 0;
   let arrives = Boolean(opts.arrive);
   const GUIDE_PERIOD = 4.6;
@@ -831,7 +891,6 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
   let lean = 0;
   let shownShade = 1;
   let frame = 0;
-  let destroyed = false;
   let paused = false;
   /** Pozastavená smyčka: čeká, až se plátno vrátí na stránku, nebo až obrazovka zanikne. */
   const waitForReturn = () =>
@@ -877,7 +936,7 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
     const tearing = dragging?.mode === "tear";
 
     // přílet: z hloubky a pootočený, na místě plynule přejde do pohupování
-    if (arrives && !arriveStart && (photo || now - started > ARRIVE_WAIT)) arriveStart = now;
+    if (arrives && !arriveStart && (dressed || now - started > ARRIVE_WAIT)) arriveStart = now;
     const arrived = !arrives || reduced ? 1 : arriveStart ? clamp((now - arriveStart) / ARRIVE_MS, 0, 1) : 0;
     const away = Math.pow(1 - arrived, 3.5);
 
@@ -1027,6 +1086,7 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
 
   return {
     el,
+    ready,
     tear: () =>
       new Promise<void>((resolve) => {
         if (tearStart) return resolve();

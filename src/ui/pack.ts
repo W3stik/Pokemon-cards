@@ -45,7 +45,11 @@ export function packArtUrl(setId: string, large = false): string | null {
 /** Velkou fotku obalu stáhne dopředu, aby otevírání balíčku nečekalo. */
 export function prefetchPackArt(setId: string) {
   const url = packArtUrl(setId, true);
-  if (url) new Image().src = url;
+  if (!url) return;
+  const img = new Image();
+  // stejný režim jako 3D model, jinak by se fotka pro něj stahovala znovu
+  img.crossOrigin = "anonymous";
+  img.src = url;
 }
 
 // Poměr stran fotky obalu si pamatujeme, aby balíček při načítání neposkočil.
