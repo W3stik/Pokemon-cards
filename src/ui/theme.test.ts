@@ -11,6 +11,10 @@ describe("barvy podle sady", () => {
     expect(contrast(vars["--tint"], vars["--tint-ink"])).toBeGreaterThanOrEqual(4.5);
   });
 
+  it("základ je vždy tmavý, i když ho má sada sytý", () => {
+    for (const [, colors] of all) expect(contrast(themeVars(colors)["--set-1"], "#000000")).toBeLessThan(2);
+  });
+
   it("dost světlou barvu sady nemění", () => {
     expect(themeVars(["#1f3c88", "#6fd3ff"])["--tint"]).toBe("#6fd3ff");
   });
