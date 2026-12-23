@@ -1,53 +1,22 @@
-import { cardNumber, setIdOfCard } from "../data";
+// Detail karty: karta ve 3D, číslo jako hlavní údaj, ceny a kusy podle provedení, dole sousední
+// čísla sady (i ta, která chybí). Otevírá se z alba, přehledu balíčku i Síně slávy.
+import { cardNumber, loadCards, setIdOfCard } from "../data";
 import { locale, t } from "../i18n";
-import { hasReverse, packProfile, rarityInfo, VARIANT_LABEL } from "../odds";
-import { type CardPrice, formatEur, formatUsd, loadSetPrices, tcgdexPrice } from "../prices";
-import { countsFor, getState } from "../store";
+import { hasReverse, packProfile, VARIANT_LABEL } from "../odds";
+import { type CardPrice, formatEur, formatUsd, loadSetPrices, tcgdexPrice, variantPrice } from "../prices";
+import { countsFor, getState, totalCount } from "../store";
+import { tradeCents } from "../trade";
 import type { Card, SetInfo, Variant } from "../types";
-import { h } from "../ui/dom";
+import { h, sleep } from "../ui/dom";
 import { card3dViewer } from "../ui/card3d";
+import { preload } from "../ui/holo";
 import { icon, type IconName } from "../ui/icons";
 import { closeOnBack, trapFocus } from "../ui/history";
+import { num, rarityMark } from "../ui/kit";
 import { openModal } from "../ui/modal";
 import { setStyle } from "../ui/theme";
 
 const dayFmt = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
-const dateFmt = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
-
-function priceBlock(price: CardPrice | undefined, reverse: boolean): HTMLElement {
-  if (!price || (price.eur === undefined && price.usd === undefined)) {
-    return h("p", { class: "muted" }, t.card.noPrice);
-  }
-  // Sloupec pro reverse holo, jen když jeho cenu trh uvádí a karta v tomhle provedení existuje
-  // (Cardmarket má „holo“ cenu i u karet Base Set, kde žádné reverse nebylo).
-  const showReverse = reverse && (price.eurReverse !== undefined || price.usdReverse !== undefined);
-  const row = (label: string, normal: string, reverse: string) =>
-    h("tr", null, h("th", null, label), h("td", null, normal), showReverse ? h("td", null, reverse) : null);
-  const updated = price.updated ? new Date(price.updated) : null;
-  return h(
-    "div",
-    null,
-    h(
-      "table",
-      { class: "prices" },
-      showReverse ? h("thead", null, h("tr", null, h("td"), h("th", null, VARIANT_LABEL.normal), h("th", null, "Reverse"))) : null,
-      h(
-        "tbody",
-        null,
-        row("Cardmarket", formatEur(price.eur), formatEur(price.eurReverse)),
-        row("TCGplayer", formatUsd(price.usd), formatUsd(price.usdReverse)),
-      ),
-    ),
-    h(
-      "p",
-      { class: "muted small" },
-      t.card.source("TCGdex", updated && !Number.isNaN(updated.getTime()) ? dayFmt.format(updated) : undefined),
-      price.cardmarketUrl ? h("a", { href: price.cardmarketUrl, target: "_blank", rel: "noopener" }, "Cardmarket") : null,
-      price.cardmarketUrl && price.tcgplayerUrl ? " · " : null,
-      price.tcgplayerUrl ? h("a", { href: price.tcgplayerUrl, target: "_blank", rel: "noopener" }, "TCGplayer") : null,
-    ),
-  );
-}
 
 /** Karta ve 3D přes celou obrazovku (při otevírání balíčku podržením karty). */
 export function openCardViewer(card: Card, variant: Variant) {
@@ -55,7 +24,7 @@ export function openCardViewer(card: Card, variant: Variant) {
 }
 
 /** Karta ve 3D přes celou obrazovku. */
-function openFullscreen(card: Card, variant: Variant, missing: boolean) {
+function openFullscreen(card: Card, variant: Variant, missing: boolean, style?: string) {
   const viewer = card3dViewer(card, variant, { missing });
   let closed = false;
   const finish = () => {
@@ -83,9 +52,10 @@ function openFullscreen(card: Card, variant: Variant, missing: boolean) {
   };
   const overlay = h(
     "div",
-    { class: "viewer", role: "dialog", "aria-modal": "true", "aria-label": t.card.in3d(card.name) },
-    h("h2", { class: "viewer__title" }, card.name),
+    { class: `viewer${style ? " themed" : ""}`, style, role: "dialog", "aria-modal": "true", "aria-label": t.card.in3d(card.name) },
+    h("h2", { class: "viewer__title" }, num(cardNumber(card)), card.name),
     viewer.el,
+    h("p", { class: "t-note" }, t.card.hint3d),
     h(
       "div",
       { class: "card3d-controls" },
@@ -102,79 +72,191 @@ function openFullscreen(card: Card, variant: Variant, missing: boolean) {
   document.body.append(overlay);
 }
 
-const tool = (name: IconName, label: string, onclick: () => void) => h("button", { class: "tool", onclick }, h("span", null, icon(name)), label);
+const tool = (name: IconName, label: string, onclick: () => void) => h("button", { class: "btn", type: "button", onclick }, icon(name), label);
 
-export function openCardModal(card: Card, set: SetInfo) {
-  const info = rarityInfo(card.rarity);
+/**
+ * Ceny a kusy: sloupce Cardmarket, TCGplayer a Ve sbírce, řádek za každé provedení karty.
+ * Prvky vzniknou hned, `show` do nich jen doplní ceny, takže nic neposkočí.
+ */
+function priceTable(card: Card, set: SetInfo) {
   const counts = countsFor(card.id);
-  const owned = Object.entries(counts) as [Variant, number][];
-  const total = owned.reduce((n, [, c]) => n + c, 0);
-  const firstSeen = getState().firstSeen[card.id];
-  const priceSlot = h("div", null, h("p", { class: "muted" }, t.card.loadingPrices));
+  const reverse = hasReverse(packProfile(set.id), card.rarity);
+  const prints = (Object.keys(VARIANT_LABEL) as Variant[]).filter((v) => v === "normal" || counts[v] || (v === "reverse" && reverse));
+  const single = prints.length === 1;
+  const rows = prints.map((variant) => {
+    const count = counts[variant] ?? 0;
+    const eur = h("td", null, "…");
+    const usd = h("td", null, "…");
+    const el = h(
+      "tr",
+      { class: count ? "" : "is-missing" },
+      single ? null : h("th", { scope: "row" }, VARIANT_LABEL[variant]),
+      eur,
+      usd,
+      h("td", null, count ? t.kit.copies(count) : t.kit.missing),
+    );
+    return { variant, eur, usd, el };
+  });
+  const el = h(
+    "table",
+    { class: `detail__prices${single ? " detail__prices--single" : ""}` },
+    h(
+      "thead",
+      null,
+      h(
+        "tr",
+        null,
+        single ? null : h("th", { scope: "col" }, h("span", { class: "visually-hidden" }, t.card.print)),
+        ...["Cardmarket", "TCGplayer", t.card.inCollection].map((label) => h("th", { scope: "col" }, label)),
+      ),
+    ),
+    h("tbody", null, ...rows.map((r) => r.el)),
+  );
+  const show = (price: CardPrice | undefined) => {
+    for (const { variant, eur, usd } of rows) {
+      // Bez vlastní ceny provedení se cena normální karty za něj nevydává (jen když ho hráč má,
+      // počítá se s ní i v hodnotě sbírky).
+      const own = variant === "reverse" && !counts.reverse;
+      const p = own ? { eur: price?.eurReverse, usd: price?.usdReverse } : variantPrice(price, variant);
+      eur.textContent = formatEur(p.eur);
+      usd.textContent = formatUsd(p.usd);
+    }
+  };
+  return { el, show };
+}
 
+/** Obsah detailu jedné karty; `showPrices` pak dotáhne ceny. */
+function detail(card: Card, set: SetInfo) {
+  const owned = Object.keys(countsFor(card.id)) as Variant[];
+  const missing = owned.length === 0;
+  const since = getState().firstSeen[card.id];
   // Ve 3D ukážeme nejlepší vlastněné provedení (reverse / vzorované holo má přednost).
-  const variant = owned.find(([v]) => v !== "normal")?.[0] ?? "normal";
-  const viewer = card3dViewer(card, variant, { missing: total === 0 });
+  const variant = owned.find((v) => v !== "normal") ?? "normal";
+  const viewer = card3dViewer(card, variant, { missing });
+  const table = priceTable(card, set);
+  const source = h("p", { class: "t-note detail__source" });
+  const trade = missing ? h("a", { class: "btn btn--primary detail__trade", href: `#/trade/${card.id}` }, t.trade.open) : null;
 
-  const content = h(
+  const el = h(
     "div",
-    { class: "card-detail", style: `--rc: ${info.color}` },
+    { class: `detail${missing ? " detail--missing" : ""}` },
+    h("div", { class: "detail__card" }, viewer.el),
     h(
       "div",
-      { class: "card-detail__card" },
-      viewer.el,
+      { class: "detail__info" },
       h(
         "div",
-        { class: "card-detail__tools" },
+        { class: "detail__who" },
+        num(cardNumber(card)),
+        h(
+          "div",
+          null,
+          h("h2", null, card.name),
+          h("p", null, rarityMark(card.rarity, !missing), `${card.rarity}${card.printedRarity ? t.card.printedAs(card.printedRarity) : ""}`),
+          h("p", null, `${set.name}, ${cardNumber(card)}${card.prefix ? "" : `/${set.printedTotal}`}`),
+        ),
+      ),
+      table.el,
+      trade,
+      h(
+        "div",
+        { class: "detail__tools" },
         tool("flip", t.card.flip, () => viewer.flip()),
         tool("reset", t.card.resetView, () => viewer.reset()),
-        tool("expand", t.card.fullscreen, () => openFullscreen(card, variant, total === 0)),
+        tool("expand", t.card.fullscreen, () => openFullscreen(card, variant, missing, setStyle(set.id))),
       ),
-      h("p", { class: "card-detail__hint muted small" }, t.card.hint3d),
-    ),
-    h(
-      "div",
-      { class: "card-detail__info" },
-      h("p", { class: "rarity" }, `${card.rarity}${card.printedRarity ? t.card.printedAs(card.printedRarity) : ""}`),
-      h("h2", null, card.name),
-      h("p", { class: "muted" }, t.card.number(set.name, `${cardNumber(card)}${card.prefix ? "" : `/${set.printedTotal}`}`)),
-      h("h3", null, t.card.marketPrice),
-      priceSlot,
-      h("h3", null, t.card.inCollection),
-      total
-        ? h(
-            "table",
-            { class: "prices" },
-            h(
-              "tbody",
-              null,
-              ...owned.map(([v, c]) => h("tr", null, h("th", null, VARIANT_LABEL[v]), h("td", null, `${c}×`))),
-              total > 1 ? h("tr", null, h("th", null, t.card.total), h("td", null, `${total}×${t.card.dupes(total - 1)}`)) : null,
-            ),
-          )
-        : h("p", { class: "muted" }, t.card.notOwned),
-      firstSeen ? h("p", { class: "muted small" }, t.card.firstSeen(dateFmt.format(firstSeen))) : null,
       h(
         "p",
-        { class: "card-detail__facts muted small" },
-        [card.supertype, ...card.subtypes].join(" · "),
-        card.hp ? ` · ${card.hp} HP` : "",
-        card.types.length ? ` · ${card.types.join(", ")}` : "",
+        { class: "t-note" },
+        since && !missing ? `${t.card.since(dayFmt.format(since))} ` : "",
+        `${[card.supertype, ...card.subtypes, card.hp && `${card.hp} HP`, ...card.types].filter(Boolean).join(", ")}. `,
         card.artist ? t.card.illustrator(card.artist) : "",
       ),
+      source,
     ),
   );
-  openModal(content, "modal__box--card themed", setStyle(set.id));
 
-  // Nejdřív ukážeme uložené ceny, pak je zkusíme nahradit živými z TCGdex.
-  const reverse = hasReverse(packProfile(set.id), card.rarity);
-  loadSetPrices([setIdOfCard(card.id)])
-    .then(async (prices) => {
-      const stored = prices[card.id];
-      if (stored) priceSlot.replaceChildren(priceBlock(stored, reverse));
-      const live = await tcgdexPrice(card, set.name);
-      const hasValue = (p?: CardPrice) => p && (p.eur !== undefined || p.usd !== undefined);
-      priceSlot.replaceChildren(priceBlock(hasValue(live) ? { ...stored, ...live } : stored, reverse));
+  const showPrice = (price: CardPrice | undefined) => {
+    table.show(price);
+    const known = price && (price.eur !== undefined || price.usd !== undefined);
+    const updated = price?.updated ? new Date(price.updated) : null;
+    const link = (label: string, href?: string) => (href ? h("a", { class: "link", href, target: "_blank", rel: "noopener" }, label) : "");
+    source.replaceChildren(
+      known ? t.card.source("TCGdex", updated && !Number.isNaN(updated.getTime()) ? dayFmt.format(updated) : undefined) : t.card.noPrice,
+      h("span", { class: "detail__links" }, link("Cardmarket", price?.cardmarketUrl), link("TCGplayer", price?.tcgplayerUrl)),
+    );
+  };
+  const showPrices = async () => {
+    // Nejdřív uložené ceny, pak je zkusíme nahradit živými z TCGdex.
+    const stored = (await loadSetPrices([setIdOfCard(card.id)]))[card.id];
+    showPrice(stored);
+    // směna počítá s uloženou cenou; bez ní by odkaz vedl jen k hlášce, že to nejde
+    if (trade && tradeCents(card, "normal", stored) === null) trade.replaceWith(h("p", { class: "t-note" }, t.trade.errors.no_price));
+    // při listování sousedními čísly se na živou cenu ptáme, až hráč u karty zůstane
+    await sleep(350);
+    if (!el.isConnected) return;
+    const live = await tcgdexPrice(card, set.name);
+    if (live && (live.eur !== undefined || live.usd !== undefined)) showPrice({ ...stored, ...live });
+  };
+  return { el, showPrices };
+}
+
+export function openCardModal(card: Card, set: SetInfo) {
+  const view = h("div");
+  const side = (step: -1 | 1) => h("button", { class: `near__card${step > 0 ? " near__card--next" : ""}`, type: "button", hidden: true, onclick: () => go(step) });
+  const previous = side(-1);
+  const next = side(1);
+  const near = h("nav", { class: "near", "aria-label": t.card.neighbours }, previous, next);
+  let list: Card[] = [];
+  let at = -1;
+
+  const label = (button: HTMLButtonElement, neighbour: Card | undefined, word: string) => {
+    button.hidden = !neighbour;
+    if (!neighbour) return;
+    const count = totalCount(neighbour.id);
+    const state = count ? t.kit.copies(count) : t.kit.missing;
+    button.classList.toggle("near__card--missing", !count);
+    button.setAttribute("aria-label", `${word}: ${cardNumber(neighbour)}, ${neighbour.name}, ${state}`);
+    button.replaceChildren(num(cardNumber(neighbour)), h("span", null, h("span", null, neighbour.name), h("span", null, state)));
+  };
+  const show = (shown: Card) => {
+    const content = detail(shown, set);
+    view.replaceChildren(content.el);
+    const box = view.closest(".modal__box");
+    if (box) box.scrollTop = 0;
+    at = list.findIndex((c) => c.id === shown.id);
+    label(previous, list[at - 1], t.card.previous);
+    label(next, at < 0 ? undefined : list[at + 1], t.card.next);
+    void content.showPrices().catch(() => undefined);
+    void preload([list[at - 1], list[at + 1]].flatMap((c) => c?.img ?? []));
+  };
+  const go = (step: -1 | 1) => {
+    const to = at < 0 ? undefined : list[at + step];
+    if (!to) return;
+    show(to);
+    // na konci seznamu tlačítko zmizí, klávesnice pokračuje na druhém
+    if (step > 0 && next.hidden) previous.focus();
+    if (step < 0 && previous.hidden) next.focus();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (!view.isConnected) return document.removeEventListener("keydown", onKey);
+    // nad detailem může být celá obrazovka, ta má šipky pro sebe
+    if (document.querySelector(".viewer") || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === "ArrowLeft") go(-1);
+    else if (e.key === "ArrowRight") go(1);
+  };
+
+  show(card);
+  openModal(h("div", { class: "detail-sheet" }, view, near), "modal__box--card themed", setStyle(set.id));
+  document.addEventListener("keydown", onKey);
+  // sousední čísla podle seznamu sady (včetně karet podsady, ty jsou ve stejném souboru)
+  void loadCards(set.id)
+    .then((cards) => {
+      list = cards;
+      at = cards.findIndex((c) => c.id === card.id);
+      if (at < 0) return near.remove();
+      label(previous, cards[at - 1], t.card.previous);
+      label(next, cards[at + 1], t.card.next);
     })
-    .catch(() => priceSlot.replaceChildren(priceBlock(undefined, reverse)));
+    .catch(() => near.remove());
 }

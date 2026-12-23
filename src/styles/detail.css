@@ -1,0 +1,274 @@
+/* --- Detail karty (views/cardModal.ts) ---------------------------------------------- */
+
+.modal__box--card {
+  --gutter: 24px;
+  width: min(880px, 100%);
+  padding-bottom: 0;
+}
+
+.detail {
+  display: grid;
+  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+  align-items: center;
+  gap: 44px;
+  padding: 18px 0 32px;
+}
+
+.detail__card {
+  padding-inline: 10px;
+}
+
+.detail__who {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.detail__who > .num {
+  flex: none;
+  font-size: 6.4rem;
+}
+
+/* TG03, SV107: delší číslo je menší, ať vedle něj zbyde místo na jméno */
+.detail__who > .num--4 {
+  font-size: 4.9rem;
+}
+
+.detail__who > .num--5 {
+  font-size: 4rem;
+}
+
+.detail--missing .detail__who > .num {
+  color: var(--gap);
+}
+
+.detail__who h2 {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 850;
+  font-stretch: 74%;
+  line-height: 1.06;
+  overflow-wrap: anywhere;
+}
+
+.detail__who p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 5px 0 0;
+  color: var(--soft);
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+.detail__who .mark {
+  color: var(--ink);
+  font-size: 1.05rem;
+}
+
+/* Ceny a kusy: řádek za každé provedení */
+.detail__prices {
+  width: 100%;
+  margin: 16px 0;
+  border-collapse: collapse;
+}
+
+.detail__prices th {
+  padding: 0;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  font-weight: 450;
+  text-align: left;
+}
+
+.detail__prices tbody th {
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.detail__prices td {
+  padding: 5px 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  font-stretch: 78%;
+  white-space: nowrap;
+}
+
+.detail__prices :is(td, thead th) {
+  padding-left: 12px;
+}
+
+.detail__prices:not(.detail__prices--single) :is(td, thead th) {
+  text-align: right;
+}
+
+.detail__prices--single :is(td, thead th) {
+  width: 33.3%;
+  padding-left: 0;
+}
+
+.detail__prices--single td {
+  font-size: 1.55rem;
+}
+
+.detail__prices .is-missing td:last-child {
+  color: var(--gap);
+}
+
+.detail__trade {
+  display: flex;
+  margin-bottom: 8px;
+}
+
+.detail__tools {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.detail__tools .btn {
+  flex-direction: column;
+  gap: 4px;
+  min-height: 62px;
+  padding: 0 4px;
+  font-size: 0.84rem;
+  font-weight: 650;
+  font-stretch: 86%;
+}
+
+.detail__info > .t-note {
+  margin: 0 0 4px;
+}
+
+.detail__links {
+  display: flex;
+  gap: 20px;
+  font-size: 0.9375rem;
+}
+
+/* Chybějící karta: ve svém místě jen prosvítá, ať je poznat, co hráč hledá */
+.detail--missing .pcard__inner,
+.viewer .pcard--missing .pcard__inner {
+  background: var(--hole);
+}
+
+.detail--missing .pcard__img,
+.viewer .pcard--missing .pcard__img {
+  filter: grayscale(1);
+  opacity: 0.42;
+}
+
+/* --- Sousední čísla: pruh u spodní hrany okna --- */
+.near {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  margin: 0 calc(var(--gutter) * -1);
+  background: var(--hole);
+}
+
+.near__card {
+  display: flex;
+  flex: 0 1 50%;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 8px var(--gutter);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.near__card--next {
+  flex-direction: row-reverse;
+  margin-left: auto;
+  text-align: right;
+}
+
+.near__card--missing {
+  color: var(--gap);
+}
+
+.near__card .num {
+  flex: none;
+  font-size: 2.6rem;
+}
+
+.near__card .num:is(.num--4, .num--5) {
+  font-size: 1.9rem;
+}
+
+.near__card > span:last-child {
+  min-width: 0;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+}
+
+.near__card > span:last-child > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.near__card:focus-visible {
+  outline-offset: -4px;
+}
+
+@media (hover: hover) {
+  .near__card:hover > span:last-child {
+    color: var(--ink);
+  }
+}
+
+/* Na telefonu přes celou obrazovku; karta dostane, co zbyde nad údaji */
+@media (max-width: 640px) {
+  .modal__box--card {
+    --gutter: 16px;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-height: 100dvh;
+    padding: calc(8px + env(safe-area-inset-top)) var(--gutter) 0;
+    border-radius: 0;
+  }
+
+  .modal__box--card .modal__close {
+    top: 0;
+    flex: none;
+    margin: 0 -4px -44px auto;
+  }
+
+  .detail-sheet {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .detail {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    padding: 10px 0 14px;
+  }
+
+  .detail__card {
+    width: clamp(190px, calc((100dvh - 424px) * 0.716), min(320px, 100vw - 92px));
+    margin: 0 auto;
+    padding: 0;
+  }
+
+  .near {
+    margin-top: auto;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}

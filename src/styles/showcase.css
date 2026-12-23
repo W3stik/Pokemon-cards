@@ -1,0 +1,181 @@
+/* --- Vitrína (views/showcase.ts) ------------------------------------------------------ */
+
+.vitrine__summary {
+  margin: 0 0 14px;
+  font-size: 0.9375rem;
+}
+
+.vitrine__page {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.vitrine__slot {
+  position: relative;
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--hole);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vitrine__slot:focus-visible,
+.vitrine__slot.is-selected {
+  outline: 3px solid var(--key);
+  outline-offset: 2px;
+}
+
+/* při úpravách patří dotyk kartě, ne posunu stránky */
+.is-editing .vitrine__slot:has(.pcard) {
+  touch-action: none;
+  cursor: grab;
+}
+
+.is-editing .vitrine__slot * {
+  pointer-events: none;
+}
+
+.vitrine__slot.is-lifted {
+  z-index: 5;
+  background: none;
+  cursor: grabbing;
+}
+
+.vitrine__slot.is-target,
+.is-moving .vitrine__slot:not(.is-selected):hover {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.is-moving .vitrine__slot.is-selected .pcard {
+  opacity: 0.45;
+}
+
+/* Akce vybrané karty: na telefonu pruh nad dolní lištou, u palce */
+.vitrine__tools {
+  display: flex;
+  gap: 2px;
+}
+
+.vitrine__tools .btn {
+  flex: 1;
+  padding-inline: 8px;
+  border-radius: 0;
+}
+
+.vitrine__tools .btn:first-child {
+  border-radius: var(--r-ctl) 0 0 var(--r-ctl);
+}
+
+.vitrine__tools .btn:last-child {
+  border-radius: 0 var(--r-ctl) var(--r-ctl) 0;
+}
+
+@media (max-width: 899px) {
+  .vitrine__tools:not(:empty) {
+    position: fixed;
+    inset: auto 0 calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+    z-index: 15;
+    padding: 8px var(--gutter);
+    background: var(--hole);
+  }
+
+  /* konec stránky zůstane nad pruhem */
+  .vitrine:has(.vitrine__tools:not(:empty)) {
+    padding-bottom: 64px;
+  }
+}
+
+@media (min-width: 900px) {
+  .vitrine {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    align-items: start;
+    gap: 64px;
+  }
+
+  .vitrine__page {
+    /* celá stránka naráz, bez posouvání */
+    width: min(100%, calc((100vh - var(--topbar-h) - 72px) * 0.716));
+    justify-self: center;
+    gap: 14px;
+  }
+}
+
+/* Skutečná karta zblízka */
+.vitrine-real {
+  display: grid;
+  gap: 16px;
+}
+
+.vitrine-real > .pcard {
+  width: min(300px, 70vw, calc((100dvh - 300px) * 0.716));
+  margin: 0 auto;
+}
+
+.vitrine-real > div:not(.pcard) {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.vitrine-real .num {
+  font-size: 4.6rem;
+}
+
+.vitrine-real :is(h2, p) {
+  margin: 0;
+}
+
+.vitrine-real p {
+  color: var(--soft);
+}
+
+/* --- Výběr karty --- */
+.picker {
+  display: grid;
+  gap: 12px;
+}
+
+.picker h2 {
+  min-height: 40px;
+  margin: 0;
+}
+
+.picker .find__input {
+  flex: none;
+}
+
+.picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  align-items: start;
+  gap: 14px 10px;
+  /* okno při hledání nemění výšku */
+  min-height: 52dvh;
+  align-content: start;
+}
+
+.picker__grid button {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.picker__grid button > span {
+  display: block;
+  margin-top: 6px;
+}

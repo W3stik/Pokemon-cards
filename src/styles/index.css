@@ -24,6 +24,9 @@
 @import "./reveal.css";
 @import "./summary.css";
 @import "./album.css";
+@import "./detail.css";
+@import "./trade.css";
+@import "./showcase.css";
 @import "./scan.css";
 @import "./settings.css";
 @import "./responsive.css";

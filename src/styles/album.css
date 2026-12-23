@@ -1,171 +1,396 @@
-/* --- Album ---------------------------------------------------------------- */
+/* --- Album: přehled sad a album jedné sady (views/album.ts) ------------------------ */
 
-.album-total {
-  display: grid;
-  gap: 20px;
-  padding: 20px;
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+/* --- Přehled --- */
+
+.album-home__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.album-total .value strong {
-  font-size: var(--fs-3xl);
+.album-home__title h1 {
+  margin: 0;
 }
 
-@media (min-width: 641px) {
-  .album-total {
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    gap: 20px 56px;
-    padding: 24px 28px;
-  }
-
-  .album-total .figures,
-  .album-head .figures {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 14px 44px;
-  }
+.album-sum {
+  margin: 8px 0 0;
+  color: var(--soft);
 }
 
-/* --- Přehled sad: logo ve světle svých barev --- */
-
-.album-sets {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
-  gap: 14px;
-}
-
-.album-set {
-  display: grid;
-  gap: 2px;
-  padding: 0 14px 16px;
-  border-radius: var(--radius);
-  background:
-    radial-gradient(80% 110px at 50% 50px, color-mix(in srgb, var(--set-2) 32%, transparent), transparent),
-    linear-gradient(color-mix(in srgb, var(--set-1) 60%, var(--bg)), var(--surface) 130px);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.album-set__logo {
-  display: grid;
-  place-items: center;
-  height: 104px;
-}
-
-.album-set__logo img {
-  max-width: 88%;
-  max-height: 64px;
-  object-fit: contain;
-}
-
-.album-set strong {
-  overflow: hidden;
-  font-weight: 650;
-  text-overflow: ellipsis;
+.album-sum b {
+  color: var(--ink);
+  font-size: 1.44rem;
+  font-weight: 800;
+  font-stretch: 78%;
   white-space: nowrap;
 }
 
-.album-set__count {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 6px;
-  color: var(--muted);
-  font-size: var(--fs-sm);
-  font-variant-numeric: tabular-nums;
+/* Vitrína v malém: na telefonu devět karet v řadě, na počítači stránka 3 × 3 */
+.album-case {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  color: var(--ink);
+  text-decoration: none;
 }
 
-/* sada, ze které zatím nic není, ustoupí */
-.album-set--empty .album-set__logo {
-  opacity: 0.55;
+.album-case__page {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.album-case__page > span {
+  min-width: 0;
+}
+
+@media (hover: hover) {
+  .album-case:hover .t-head {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+}
+
+/* Řádek sady: karta leží vedle čísla. Klepnout jde na celý řádek (roztažený odkaz jména). */
+.album-sets {
+  display: grid;
+  gap: 22px 40px;
+  margin: 0;
+  padding: 4px 0 8px;
+  list-style: none;
+}
+
+.album-set {
+  --pitch: 4.6px;
+  position: relative;
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  gap: 6px 16px;
+}
+
+.album-set__card {
+  grid-row: 1 / span 3;
+  aspect-ratio: var(--card-ratio);
+  border-radius: var(--r-card);
+  background: var(--hole);
+}
+
+.album-set__card .pcard {
+  rotate: -2deg;
+}
+
+.album-set:nth-child(2n) .pcard {
+  rotate: 1.6deg;
+}
+
+.album-set h3 {
+  margin: 0;
+}
+
+.album-set h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.album-set h3 a::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+
+.album-set:has(a:focus-visible) h3 a {
+  outline: 0;
+}
+
+.album-set h3 a:focus-visible::after {
+  outline: 2px solid var(--key);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .album-set:hover h3 a {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+/* Sady, ze kterých nic není: jména ve dvou sloupcích */
+.album-rest {
+  margin-top: 18px;
+}
+
+.album-rest > p {
+  margin: 0 0 2px;
+}
+
+.album-rest ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.album-rest a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--soft);
+  font-size: 0.9375rem;
+  line-height: 1.15;
+  text-decoration: none;
+}
+
+.album-rest a:hover {
+  color: var(--ink);
+}
+
+.album-rest a span {
+  color: var(--gap);
+  font-weight: 800;
+  font-stretch: 78%;
+}
+
+@media (min-width: 900px) {
+  .album-home {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    align-items: start;
+    gap: 64px;
+  }
+
+  .album-home__top {
+    position: sticky;
+    top: calc(var(--topbar-h) + 8px);
+  }
+
+  .album-home__title {
+    flex-wrap: wrap;
+  }
+
+  .album-home__title .btn {
+    order: 3;
+  }
+
+  .album-case {
+    margin-top: 28px;
+  }
+
+  .album-case__page {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    /* celá stránka se vejde na výšku okna */
+    width: min(100%, calc((100vh - 300px) * 0.7));
+  }
+
+  .album-home__sets > .era:first-child {
+    margin-top: 0;
+  }
+
+  .album-rest ul {
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  }
+}
+
+@media (min-width: 1160px) {
+  .album-sets {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 /* --- Album jedné sady --- */
 
-.album-head {
-  margin-bottom: 18px;
+/* na telefonu obal nic nedělá, aby se lišta hledání mohla lepit po celé délce seznamu */
+.set-album__side {
+  display: contents;
 }
 
-.album-head__logo {
-  display: block;
-  width: auto;
-  height: 92px;
-  max-width: 78%;
-  margin: 0 auto 14px;
-  object-fit: contain;
+.set-album__head {
+  --pitch: 6.1px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  column-gap: 12px;
 }
 
-.album-head__progress {
+.set-album__head > .title-row {
+  grid-column: 1 / -1;
+}
+
+.set-album__head > .score {
+  font-size: 4.1rem;
+}
+
+.set-album__facts {
+  display: grid;
+  justify-items: end;
+  color: var(--soft);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  text-align: right;
+}
+
+.set-album__facts .t-fig {
+  color: var(--ink);
+}
+
+.set-album__head > .set-map {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+}
+
+/* Hledání: jeden řádek pod horní lištou, při posunu dolů odjede pod ni */
+.find {
+  position: sticky;
+  top: calc(var(--topbar-h) + env(safe-area-inset-top) - 1px);
+  z-index: 10;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  font-variant-numeric: tabular-nums;
+  gap: 8px;
+  margin: 4px calc(var(--gutter) * -1) 0;
+  padding: 8px var(--gutter);
+  background: var(--ground);
+  transition: translate var(--dur) var(--ease-out);
 }
 
-.album-head__progress strong {
-  font-size: var(--fs-lg);
+.find.is-away {
+  translate: 0 -110%;
 }
 
-/* hodnota vlevo, počty vpravo ve sloupci: karty mají být na obrazovce co nejdřív */
-.album-head__numbers {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  margin-top: 16px;
+.find__input {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: var(--hole);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  text-overflow: ellipsis;
 }
 
-@media (max-width: 640px) {
-  .album-head .figures {
+.find__input::placeholder {
+  color: var(--soft);
+  font-stretch: 88%;
+  opacity: 1;
+}
+
+.find .btn {
+  flex: none;
+  padding-inline: 13px;
+  white-space: nowrap;
+}
+
+.find .btn[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.set-album__count {
+  margin: 2px 0 10px;
+  color: var(--soft);
+}
+
+.set-album__grid {
+  margin-top: 4px;
+}
+
+/* Obrázky mimo obrazovku se nekreslí. Místo mají pevné (poměr stran), takže se při posouvání
+   nic nehýbe; stín proto nese karta sama, uvnitř by se ořízl. */
+.set-album__grid :is(.pcard, .slot) {
+  content-visibility: auto;
+}
+
+.set-album__grid .pcard {
+  box-shadow: var(--lie);
+}
+
+.set-album__grid .pcard__inner {
+  box-shadow: none;
+}
+
+/* klávesnice: karta nezůstane pod lištami */
+.set-album__grid .tile {
+  scroll-margin: 140px 0 90px;
+}
+
+@media (max-width: 599px) {
+  .find .icon {
+    display: none;
+  }
+
+  /* trojice s velkou kartou má pevné sloupce, čísla pak jdou po sobě */
+  .card-grid > .at-1 {
+    grid-column-start: 1;
+  }
+
+  .card-grid > .at-2 {
+    grid-column-start: 2;
+  }
+
+  .card-grid > .at-3 {
+    grid-column-start: 3;
+  }
+
+  .card-grid > .tile--large:is(.at-1, .at-2) {
+    grid-column-end: span 2;
+  }
+}
+
+/* Na počítači stojí hlavička s hledáním vlevo a seznam má zbytek šířky */
+@media (min-width: 900px) {
+  .set-album {
     display: grid;
-    grid-template-columns: auto;
-    gap: 2px;
+    grid-template-columns: 320px minmax(0, 1fr);
+    align-items: start;
+    gap: 48px;
   }
 
-  .album-head .figures > div {
-    white-space: nowrap;
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 14px;
+  .set-album__side {
+    position: sticky;
+    top: calc(var(--topbar-h) + 8px);
+    display: block;
   }
 
-  .album-head .figures dd {
-    font-size: var(--fs-md);
+  .find,
+  .find.is-away {
+    position: static;
+    flex-wrap: wrap;
+    margin: 18px 0 0;
+    padding: 0;
+    translate: none;
   }
+
+  .find__input {
+    flex-basis: 100%;
+  }
+
+  .find .btn {
+    flex: 1;
+  }
+}
+
+/* --- Zbytky pro Moje karty (views/cards.ts), dokud nemají vlastní vzhled ------------- */
+
+.album-total {
+  display: grid;
+  gap: 20px;
 }
 
 .toolbar {
-  position: sticky;
-  top: calc(var(--topbar-h) + env(safe-area-inset-top) + 8px);
-  z-index: 10;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px;
   margin: 18px 0 0;
-}
-
-@media (min-width: 641px) {
-  /* přilepená lišta filtrů: vlastní plocha, aby pod ní neprosvítaly karty */
-  .toolbar {
-    margin-inline: -14px;
-    padding: 12px 14px;
-    border-radius: var(--radius);
-    background: var(--bg-2);
-    box-shadow: var(--shadow);
-  }
-
-  .toolbar .field:not(.field--grow) {
-    width: 160px;
-  }
-}
-
-.album-count {
-  margin: 14px 0 12px;
 }
 
 .toolbar + .album-grid {
@@ -176,12 +401,6 @@
   animation: none;
 }
 
-.album-tile--missing .tile-meta {
-  opacity: 0.65;
-}
-
-/* --- Detail karty (okno) --- */
-
 .card-detail {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
@@ -189,96 +408,6 @@
   align-items: start;
 }
 
-.card-detail__card {
-  max-width: 340px;
-  width: 100%;
-  margin: 0 auto;
-  padding: 14px 0 0;
-}
-
-.card-detail__tools {
-  display: flex;
-  justify-content: center;
-  gap: 4px;
-  margin-top: 30px;
-}
-
-/* nástroj karty: ikona v kruhu s popiskem pod ní */
-.tool {
-  display: grid;
-  justify-items: center;
-  gap: 5px;
-  min-width: 96px;
-  padding: 4px 6px;
-  border: 0;
-  border-radius: 14px;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-xs);
-  font-weight: 550;
-  cursor: pointer;
-}
-
-.tool span {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--surface-2);
-  transition: background var(--dur-fast);
-}
-
-.tool:active span {
-  background: var(--surface-3);
-}
-
-.card-detail__hint {
-  margin: 10px 0 0;
-  text-align: center;
-}
-
-.card-detail__info h2 {
-  margin: 2px 0 0;
-  font-size: var(--fs-2xl);
-  letter-spacing: -0.025em;
-}
-
 .card-detail__info p {
   margin: 4px 0 0;
-}
-
-.card-detail__info h3 {
-  margin: 24px 0 2px;
-}
-
-.card-detail__facts {
-  padding-top: 14px;
-}
-
-.prices th,
-.prices td {
-  padding-inline: 0;
-}
-
-.prices thead th {
-  padding-block: 0 4px;
-  border: 0;
-  font-size: var(--fs-sm);
-  text-align: right;
-}
-
-.prices thead td {
-  padding: 0;
-  border: 0;
-}
-
-.prices tbody td {
-  padding-left: 16px;
-  font-weight: 650;
-}
-
-.prices tbody tr:last-child > * {
-  border-bottom: 0;
 }
