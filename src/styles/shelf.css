@@ -92,8 +92,21 @@ h1 + h2:has(+ .own-list) {
   gap: 0 12px;
 }
 
+.shelf-head__title {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .shelf-head h1 {
   margin: 0;
+  font-size: clamp(1.6rem, 8.2vw, 2.125rem);
+}
+
+.shelf-head__title > :last-child {
+  flex: none;
 }
 
 .shelf-head .back {
@@ -110,7 +123,7 @@ h1 + h2:has(+ .own-list) {
   --cols: 4;
   --rows: 3;
   --gap: 10px;
-  --chrome: 258px;
+  --chrome: 264px;
   --pack-w: max(
     54px,
     min(
@@ -126,7 +139,7 @@ h1 + h2:has(+ .own-list) {
   grid-template-columns: repeat(calc(var(--cols) * 2), calc((var(--pack-w) - var(--gap)) / 2));
   justify-content: center;
   gap: 18px var(--gap);
-  margin: 18px 0 0;
+  margin: 24px 0 0;
 }
 
 .shelf__slot {
@@ -247,7 +260,7 @@ h1 + h2:has(+ .own-list) {
     --cols: 5;
     --rows: 2;
     --gap: 28px;
-    --chrome: 300px;
+    --chrome: 306px;
     gap: 28px var(--gap);
   }
 

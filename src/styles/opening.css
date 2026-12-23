@@ -342,3 +342,12 @@ body:has(.night:not(.night--off)) .topbar {
   position: absolute;
   inset: 0;
 }
+
+/* Na úzkém telefonu se obě tlačítka („Otevřít vše (108)“) musí vejít do jednoho řádku, druhý by
+   skončil pod dolní lištou. */
+@media (max-width: 480px) {
+  .stage__controls .btn {
+    padding-inline: 12px;
+    font-size: 0.9375rem;
+  }
+}
