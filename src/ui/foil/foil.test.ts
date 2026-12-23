@@ -70,6 +70,11 @@ describe("volba povrchu", () => {
     expect(look("sv8pt5-5", "masterball").stamp).toBe("masterball-mosaic");
   });
 
+  it("okno sedí i na energiích a reprintech, které mají jiný rámeček", () => {
+    for (const id of ["xy12-96", "base1-98", "cel25c-113_A", "cel25c-114_A", "me55c-101"]) expect(layoutOf(card(id)).window).toBeNull();
+    for (const id of ["cel25c-15_A2", "cel25c-73_A", "me55c-18"]) expect(layoutOf(card(id)).window).toEqual(layoutOf(card("base1-86")).window);
+  });
+
   it("karta s ilustrací přes celou plochu nemá okno, ostatní ho mají uvnitř karty", () => {
     expect(layoutOf(card("sv3pt5-199")).window).toBeNull();
     for (const c of all) {

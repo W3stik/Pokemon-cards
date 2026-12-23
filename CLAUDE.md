@@ -240,7 +240,7 @@ Co je odhad, ne ověřený údaj:
 - Tera a Mega ex se poznají podle `subtypes`, éra podle sady. Maska postavy a textu se počítá z obrázku, skutečné masky nemáme.
 - Reliéf Futuristic Rare, velikost kosočtverců ACE SPEC, hvězdy Retro Secret Rare, reverse holo Ascended Heroes (symbol energie),
   Classic Collection `me55c` (doložená je jen Lugia).
-- Přetisky v `cel25c` mají okno obrázku jen přibližně, u některých je vidět obdélník fólie.
+- Reprinty (`cel25c`, `me55c`) mají okno obrázku jen přibližně, výjimky jsou ve `finish.ts` (`OLD_TRAINERS`, `FULL_REPRINTS`).
 
 Nástrahy:
 - Rub karty nemá CORS hlavičku, texturou být nemůže. Zůstává prvkem v DOM a jeho perspektiva musí sedět s WebGL

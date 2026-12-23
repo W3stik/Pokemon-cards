@@ -185,7 +185,7 @@ const BY_RARITY: Record<string, Pick> = {
   "Futuristic Rare": always(make({ ...SPECIAL, material: "wash", tune: [38, 0, 1, 0], subject: 0.9 })), // reliéf je odhad
   "Black White Rare": always(make({ material: "engrave", where: FACE, subject: 1, relief: "contour", pitch: 0.55, depth: 0.3, strength: 0.65, tint: 0.85, lift: 0.04, gloss: 0.06, rough: 0.1, tune: [0.12, 1, 0, 0] })),
   "Pikachu Rare": always(make({ material: "fireworks", where: FACE, subject: 0.9, dim: 0.1, tint: 0.35 })),
-  "ACE SPEC Rare": always(make({ material: "diamonds", where: FACE, subject: 0.4, relief: "fingerprint", pitch: 0.5, depth: 0.08, grain: 0.3, strength: 0.75, gloss: 0.08 })), // velikost kosočtverců je odhad
+  "ACE SPEC Rare": always(make({ material: "diamonds", where: FACE, subject: 0.4, relief: "fingerprint", pitch: 0.5, depth: 0.08, grain: 0.3, strength: 0.52, gloss: 0.06 })), // velikost kosočtverců je odhad
   "Shiny Rare": always(make({ ...PILLAR_ETCHED, where: [1, 0.35, 1], subject: 0.35 })),
   "Shiny Ultra Rare": always(PILLAR_ETCHED),
 
@@ -220,8 +220,7 @@ const BY_RARITY: Record<string, Pick> = {
   // Classic Collection: podle toho, kde měla fólii původní karta
   "Classic Collection": (card) => {
     if (PREFIX(card.id) === "me55c") return make({ material: "stardust", where: [0.7, 0, 1], subject: 0.4, relief: "contour", pitch: 0.6, depth: 0.12, tint: 0.5, strength: 1.4, golden: true }); // ověřená jen Lugia
-    const full = /(\bex\b|-EX|-GX|★|LV\.X)/.test(card.name);
-    return make({ ...CONFETTI, where: full ? FACE : WINDOW });
+    return make({ ...CONFETTI, where: fullReprint(card) ? FACE : WINDOW });
   },
 
   "Holo Rare": (_card, era) =>
@@ -281,6 +280,13 @@ export interface Layout {
 const FULL_FACE =
   /^(Double Rare|Ultra Rare|Illustration Rare|Special Illustration Rare|Hyper Rare|Mega .*|Futuristic Rare|Black White Rare|Shiny Ultra Rare|Rare Holo (V|VMAX|VSTAR|EX)|Rare Ultra|Alternate Art.*|Rare Rainbow|Rare Secret|Rare BREAK|Trainer Gallery.*|Galarian Gallery.*|Shiny Vault (V|VMAX|Gold))$/;
 
+const OLD_TRAINER_WINDOW: Rect = [0.104, 0.235, 0.906, 0.555];
+/** Reprinty trenérů v rámečku z Base Setu. */
+const OLD_TRAINERS = new Set(["cel25c-15_A2", "cel25c-73_A", "me55c-18"]);
+/** Reprinty s ilustrací přes celou kartu, které se podle jména nepoznají: Reshiram, Zekrom, N. */
+const FULL_REPRINTS = new Set(["cel25c-113_A", "cel25c-114_A", "me55c-101"]);
+const fullReprint = (card: Card) => FULL_REPRINTS.has(card.id) || /(\bex\b|-EX|-GX|★|LV\.X|LEGEND| V$|VMAX|VSTAR|BREAK)/.test(card.name);
+
 export function layoutOf(card: Card): Layout {
   const logo = /^(cel25|me55)/.test(card.id) && !/Illustration|Futuristic|Rare (Ultra|Secret)|Holo V/.test(card.rarity);
   return logo ? { ...frameOf(card), logo } : frameOf(card);
@@ -291,8 +297,13 @@ function frameOf(card: Card): Layout {
   const era = eraOf(card.id);
   const pokemon = card.supertype === "Pokémon";
   // reprinty mají rámečky různých ér: okno je nejčastější poloha, okraje se rozplynou v kresbě
-  if (card.rarity === "Classic Collection") return /(\bex\b|-EX|-GX|★|LV\.X|LEGEND| V$|VMAX|VSTAR|BREAK)/.test(card.name) ? { window: null } : { window: [0.118, 0.13, 0.88, 0.505] };
-  if (era === "base") return { window: pokemon ? [0.108, 0.119, 0.894, 0.518] : [0.104, 0.235, 0.906, 0.555] };
+  if (card.rarity === "Classic Collection") {
+    if (fullReprint(card)) return { window: null };
+    return { window: OLD_TRAINERS.has(card.id) ? OLD_TRAINER_WINDOW : [0.118, 0.13, 0.88, 0.505] };
+  }
+  // staré základní energie okno nemají, kresba je přes celou kartu
+  if ((era === "base" || era === "xy") && card.supertype === "Energy" && card.subtypes.includes("Basic")) return { window: null };
+  if (era === "base") return { window: pokemon ? [0.108, 0.119, 0.894, 0.518] : OLD_TRAINER_WINDOW };
   if (era === "xy") return { window: pokemon ? [0.113, 0.143, 0.881, 0.527] : [0.098, 0.234, 0.902, 0.558] };
   if (card.supertype === "Energy") return { window: [0.041, 0.137, 0.958, era === "swsh" ? 0.647 : 0.638] };
   if (!pokemon) return { window: [0.082, 0.143, 0.918, 0.515] };
