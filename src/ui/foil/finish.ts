@@ -78,6 +78,8 @@ export interface Finish {
   stamp?: Stamp;
   /** Zlatý kov místo stříbrného. */
   golden?: boolean;
+  /** Jemné duhové pruhy, které se k potisku přičtou; jinak fólie skládá světlo jako kov (viz shader.ts). */
+  film?: boolean;
 }
 
 const FINISH: Finish = {
@@ -88,7 +90,7 @@ const FINISH: Finish = {
   pitch: 0.6,
   depth: 0,
   strength: 1,
-  dim: 0.42,
+  dim: 0.14,
   tint: 0.7,
   lift: 0,
   glitter: 0,
@@ -108,36 +110,36 @@ const BODY = [0, 1, 0] as const;
 export const PAPER = make({ gloss: 0.09, rough: 0.09 });
 
 // --- Scarlet & Violet, Mega Evolution ----------------------------------------------------
-const MIRAGE = make({ material: "mirage", where: [1, 0, 0.85], subject: 0.12, tint: 0.5, strength: 1.25, lift: 0.08 });
+const MIRAGE = make({ film: true, material: "mirage", where: [1, 0, 0.85], subject: 0.12, tint: 0.5, dim: 0.42, strength: 1.25, lift: 0.08 });
 const TINSEL = make({ material: "tinsel", where: WINDOW, subject: 0.12 });
 /** tune: rozteč pruhů (mm), jejich šířka (podíl rozteče), úhel (°), hvězdičky. */
-const PILLAR = make({ material: "pillar", where: FACE, subject: 0.35, tune: [12, 0.105, 50, 1], lift: 0.06, dim: 0.26, tint: 0.45, strength: 1.25 });
-const PILLAR_ETCHED = make({ ...PILLAR, relief: "fingerprint", pitch: 0.55, depth: 0.2, subject: 0.6, gloss: 0.08, rough: 0.16, tune: [13, 0.17, 50, 0] });
-const ULTRA = make({ material: "ultra", where: FACE, subject: 0.6, relief: "contour", pitch: 0.5, depth: 0.22, glitter: 0.6, grain: 0.3, gloss: 0.06, rough: 0.12, lift: 0.05, dim: 0.28 });
+const PILLAR = make({ film: true, material: "pillar", where: FACE, subject: 0.35, tune: [12, 0.105, 50, 1], lift: 0.06, dim: 0.26, tint: 0.45, strength: 1.25 });
+const PILLAR_ETCHED = make({ ...PILLAR, film: false, lift: 0, dim: 0.04, strength: 1.05, relief: "fingerprint", pitch: 0.55, depth: 0.2, subject: 0.6, gloss: 0.08, rough: 0.16, tune: [13, 0.17, 50, 0] });
+const ULTRA = make({ material: "ultra", where: FACE, subject: 0.6, relief: "contour", pitch: 0.5, depth: 0.22, glitter: 0.6, grain: 0.3, gloss: 0.06, rough: 0.12, lift: 0, dim: 0.03, strength: 1.2 });
 const ILLUSTRATION = make({ ...PILLAR, subject: 0.45, tune: [15, 0.15, 50, 0.35], gloss: 0.14 });
 const SPECIAL = make({ ...ULTRA, glitter: 0.8, grain: 0.42 });
-const REVERSE = make({ material: "silver", where: BODY, tint: 1, dim: 0.38, strength: 1.15, stamp: "pebbles", tune: [0.05, 0, 0, 0], gloss: 0.1 });
-const GOLD = make({ material: "gold", where: FACE, golden: true, subject: 0.5, relief: "contour", pitch: 0.6, depth: 0.2, glitter: 0.7, grain: 0.6, tint: 0.95, gloss: 0.05, rough: 0.12, dim: 0.36, strength: 1.05 });
+const REVERSE = make({ material: "silver", where: BODY, tint: 1, dim: 0.16, strength: 1.1, stamp: "pebbles", tune: [0.05, 0, 0, 0], gloss: 0.1 });
+const GOLD = make({ material: "gold", where: FACE, golden: true, subject: 0.5, relief: "contour", pitch: 0.6, depth: 0.2, glitter: 0.7, grain: 0.6, tint: 0.95, gloss: 0.05, rough: 0.12, dim: 0.36, strength: 1.2, tune: [0.16, 0, 0, 0] });
 const BALL_MOSAIC = make({ material: "wash", where: FACE, subject: 0.25, relief: "fingerprint", pitch: 0.42, depth: 0.16, grain: 0.3, gloss: 0.08, rough: 0.14, tune: [70, 1, 0, 0], stamp: "ball-mosaic" });
 
 // --- Sword & Shield ----------------------------------------------------------------------
 const BARS = make({ material: "bars", where: WINDOW, subject: 0.2 });
 /** V: širší šikmé pruhy než u ex, okraj je černý, takže se v něm fólie jen mihne. */
-const V_CARD = make({ ...PILLAR, tune: [15, 0.2, 45, 0], grain: 0.45, subject: 0.35 });
+const V_CARD = make({ ...PILLAR, film: false, lift: 0, dim: 0.04, strength: 1.05, tune: [15, 0.2, 45, 0], grain: 0.45, subject: 0.35 });
 const VMAX = make({ ...V_CARD, relief: "contour", pitch: 0.55, depth: 0.16, subject: 0.6, gloss: 0.08, rough: 0.15 });
 const FULL_ART = make({ ...V_CARD, relief: "fingerprint", pitch: 0.62, depth: 0.2, subject: 0.6, gloss: 0.07, rough: 0.17 });
 /** Alternate art: zepředu skoro obyčejný tisk, ze strany se rozsvítí i tmavé plochy. */
 const ALT_ART = make({ ...FULL_ART, relief: "contour", pitch: 0.6, depth: 0.26, lift: 0.14, subject: 0.75, strength: 1.1 });
-const RAINBOW = make({ material: "sand", where: FACE, subject: 0.7, strength: 0.6, grain: 0.7, glitter: 0.6, tint: 0.85, dim: 0.26, gloss: 0.05, rough: 0.16, relief: "fingerprint", pitch: 0.5, depth: 0.1 });
+const RAINBOW = make({ material: "sand", where: FACE, subject: 0.7, strength: 1.6, grain: 0.35, glitter: 1.1, tint: 0.85, dim: 0.03, gloss: 0.05, rough: 0.16, relief: "fingerprint", pitch: 0.5, depth: 0.1 });
 const GOLD_SWSH = make({ ...GOLD, relief: "fingerprint", pitch: 0.6, depth: 0.12, subject: 0.3 });
 const GALLERY = make({ material: "wash", where: [1, 1, 0], subject: 0.2, glitter: 0.35, grain: 0.5, tune: [44, 0, 0, 0] });
-const SHINY_VAULT = make({ material: "sheen", where: WINDOW, subject: 0.15, relief: "fingerprint", pitch: 0.42, depth: 0.16, tune: [0.35, 0, 0, 0], dim: 0.3 });
-const SHINY_FULL = make({ ...RAINBOW, strength: 0.9, subject: 0.45, tint: 0.7 });
+const SHINY_VAULT = make({ material: "sheen", where: WINDOW, subject: 0.15, relief: "fingerprint", pitch: 0.42, depth: 0.16, tune: [0.8, 0, 0, 0], dim: 0.16, strength: 1.4 });
+const SHINY_FULL = make({ ...RAINBOW, strength: 1.5, subject: 0.45, tint: 0.7 });
 
 // --- XY, Base Set a reprinty ----------------------------------------------------------------
 /** tune: rozteč sloupců (mm), šířka (podíl rozteče), –, – */
 const COLUMNS = make({ material: "columns", where: FACE, subject: 0.3, tune: [11, 0.2, 0, 0], gloss: 0.16, rough: 0.05 });
-const CONFETTI = make({ material: "confetti", where: WINDOW, subject: 0.3, relief: "fingerprint", pitch: 0.5, depth: 0.1, gloss: 0.06, rough: 0.18 });
+const CONFETTI = make({ material: "confetti", where: WINDOW, subject: 0.3, relief: "fingerprint", pitch: 0.5, depth: 0.1, strength: 1.7, gloss: 0.06, rough: 0.18 });
 
 const PREFIX = (id: string) => id.slice(0, id.lastIndexOf("-"));
 
@@ -180,12 +182,12 @@ const BY_RARITY: Record<string, Pick> = {
   "Illustration Rare": always(ILLUSTRATION),
   "Special Illustration Rare": always(SPECIAL),
   "Hyper Rare": (card) => (/^sv(4pt5|8pt5)$/.test(PREFIX(card.id)) ? make({ ...GOLD, depth: 0.3, gloss: 0.1 }) : GOLD),
-  "Mega Hyper Rare": always(make({ material: "engrave", where: FACE, golden: true, subject: 1, relief: "contour", pitch: 0.7, depth: 0.3, strength: 0.9, tint: 1, dim: 0.52, grain: 0.3, gloss: 0.05, rough: 0.1, tune: [0.8, 0, 0, 0] })),
+  "Mega Hyper Rare": always(make({ material: "engrave", where: FACE, golden: true, subject: 1, relief: "contour", pitch: 0.7, depth: 0.3, strength: 1, tint: 1, dim: 0.4, grain: 0.3, gloss: 0.05, rough: 0.1, tune: [0.3, 0, 0, 0] })),
   "Mega Attack Rare": always(make({ ...SPECIAL, strength: 1.2, pitch: 0.65, depth: 0.28, subject: 0.8, gloss: 0.1 })),
   "Futuristic Rare": always(make({ ...SPECIAL, material: "wash", tune: [38, 0, 1, 0], subject: 0.9 })), // reliéf je odhad
-  "Black White Rare": always(make({ material: "engrave", where: FACE, subject: 1, relief: "contour", pitch: 0.55, depth: 0.3, strength: 0.65, tint: 0.85, lift: 0.04, gloss: 0.06, rough: 0.1, tune: [0.12, 1, 0, 0] })),
-  "Pikachu Rare": always(make({ material: "fireworks", where: FACE, subject: 0.9, dim: 0.1, tint: 0.35 })),
-  "ACE SPEC Rare": always(make({ material: "diamonds", where: FACE, subject: 0.4, relief: "fingerprint", pitch: 0.5, depth: 0.08, grain: 0.3, strength: 0.52, gloss: 0.06 })), // velikost kosočtverců je odhad
+  "Black White Rare": always(make({ material: "engrave", where: FACE, subject: 1, relief: "contour", pitch: 0.55, depth: 0.3, strength: 0.45, tint: 1, dim: 0.24, lift: 0.025, gloss: 0.06, rough: 0.1, tune: [0.12, 1, 0, 0] })),
+  "Pikachu Rare": always(make({ material: "fireworks", where: FACE, subject: 0.9, strength: 1.8, tint: 0.35 })),
+  "ACE SPEC Rare": always(make({ material: "diamonds", where: FACE, subject: 0.4, relief: "fingerprint", pitch: 0.5, depth: 0.08, grain: 0.3, strength: 0.55, gloss: 0.05, tint: 0.95 })), // velikost kosočtverců je odhad
   "Shiny Rare": always(make({ ...PILLAR_ETCHED, where: [1, 0.35, 1], subject: 0.35 })),
   "Shiny Ultra Rare": always(PILLAR_ETCHED),
 
@@ -198,7 +200,7 @@ const BY_RARITY: Record<string, Pick> = {
   "Alternate Art VMAX": always(ALT_ART),
   "Rare Rainbow": always(RAINBOW),
   "Rare Secret": always(GOLD_SWSH),
-  "Radiant Rare": always(make({ material: "crosshatch", where: [0.45, 1, 0], subject: 1.6, relief: "subject", pitch: 0.7, depth: 0.26, grain: 0.55, tint: 0.85, dim: 0.46, glitter: 0.25, gloss: 0.08, rough: 0.13 })),
+  "Radiant Rare": always(make({ material: "crosshatch", where: [0.45, 1, 0], subject: 1.6, relief: "subject", pitch: 0.7, depth: 0.26, grain: 0.55, tint: 1, dim: 0.34, strength: 1.1, glitter: 0.25, gloss: 0.08, rough: 0.13 })),
   "Amazing Rare": always(make({ material: "wash", where: [1, 1, 0], subject: 0.35, relief: "leather", pitch: 0.7, depth: 0.24, glitter: 0.4, grain: 0.4, gloss: 0.06, rough: 0.17, tune: [26, 0, 0, 1] })),
 
   "Trainer Gallery": always(GALLERY),
@@ -219,17 +221,17 @@ const BY_RARITY: Record<string, Pick> = {
 
   // Classic Collection: podle toho, kde měla fólii původní karta
   "Classic Collection": (card) => {
-    if (PREFIX(card.id) === "me55c") return make({ material: "stardust", where: [0.7, 0, 1], subject: 0.4, relief: "contour", pitch: 0.6, depth: 0.12, tint: 0.5, strength: 1.4, golden: true }); // ověřená jen Lugia
+    if (PREFIX(card.id) === "me55c") return make({ material: "stardust", where: [0.7, 0, 1], subject: 0.4, relief: "contour", pitch: 0.6, depth: 0.12, tint: 0.5, strength: 2, golden: true }); // ověřená jen Lugia
     return make({ ...CONFETTI, where: fullReprint(card) ? FACE : WINDOW });
   },
 
   "Holo Rare": (_card, era) =>
     era === "base"
-      ? make({ material: "starlight", where: WINDOW, subject: 0.1, tint: 0.3, dim: 0.2, lift: 0.5, gloss: 0.1, strength: 1.2 })
-      : make({ material: "starburst", where: WINDOW, subject: 0.12, tint: 0.25, grain: 0.2, dim: 0.26, lift: 0.15 }),
+      ? make({ material: "starlight", where: WINDOW, subject: 0.1, tint: 0.45, dim: 0.34, lift: 0.03, gloss: 0.1, strength: 1.6 })
+      : make({ material: "starburst", where: WINDOW, subject: 0.12, tint: 0.25, grain: 0.2, strength: 1.7, lift: 0.1 }),
   "Rare Holo EX": always(COLUMNS),
-  "Rare BREAK": always(make({ material: "prism", where: [1, 1, 0.35], subject: 0.25, tint: 0.5, gloss: 0.15, rough: 0.05 })),
-  "Retro Secret Rare": always(make({ material: "starburst", where: WINDOW, subject: 0.2, tint: 0.25, grain: 0.2, dim: 0.26, lift: 0.15 })), // odhad: hvězdy jako Holo Rare
+  "Rare BREAK": always(make({ material: "prism", where: [1, 1, 0.35], subject: 0.25, tint: 0.65, dim: 0.02, strength: 1.15, gloss: 0.15, rough: 0.05 })),
+  "Retro Secret Rare": always(make({ material: "starburst", where: WINDOW, subject: 0.2, tint: 0.25, grain: 0.2, strength: 1.7, lift: 0.1 })), // odhad: hvězdy jako Holo Rare
 };
 
 /** Rarita, kterou aplikace nezná: hladké vodorovné pruhy v okně. */

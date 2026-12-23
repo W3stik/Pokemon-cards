@@ -3,6 +3,10 @@
 //
 // Pořadí vrstev jako u skutečné karty: kov se vzorem → inkoust, který ho barví → lak.
 //
+// Dva způsoby skládání: „film“ (jemné duhové pruhy, které se k potisku přičtou: Rare, obyčejná ex,
+// Illustration Rare) a „kov“ (všechno ostatní). Kov světlo inkoustem násobí: mimo odlesk je potisk
+// sytější a o něco tmavší, v odlesku jasnější než papír. Sčítat se nesmí, vznikl by šedý závoj.
+//
 // Vzory jsou vlastní; vychází z rovnice ohybu na mřížce (barva podle půlvektoru mezi světlem
 // a okem) a z popisů skutečných karet. Nic v shaderu neběží podle hodin.
 import { type Material, MATERIALS, type Relief, RELIEFS } from "./finish";
@@ -176,6 +180,9 @@ vec2 reliefSlope(vec2 p, vec2 uv, float subject, out float wave) {
   return g / (freq + 1e-4) * cos(a) * uC.y * visible;
 }
 
+/** Kde má fólie právě odlesk (0–1): jen tam jiskří vločky. */
+float gBand = 1.0;
+
 // --- Fólie ---------------------------------------------------------------------------------
 // p = místo na kartě (mm, y nahoru), s = sklon, jaký by tu musel mít zrcadlový povrch, aby
 // odrazil lampu do oka (0 = přímý odraz). Vrací barvu odraženého světla.
@@ -212,39 +219,53 @@ vec3 foil(vec2 p, vec2 s, vec4 stamp) {
 
   ultra: `
 vec3 foil(vec2 p, vec2 s, vec4 stamp) {
-  float y = p.y + 7.0 * (smoothNoise(p * 0.035).g - 0.5);
-  float n = line1(y / 13.0 + s.y * 5.0, 87.0);
-  return hue(y / 46.0 + s.y * 2.6 + s.x * 0.7) * (0.1 + 1.25 * smoothstep(0.32, 0.8, n));
+  // jeden až dva široké pásy přes kartu; duha je jen v nich, uprostřed je pás skoro bílý
+  float t = p.y / 40.0 + p.x / 190.0 + s.y * 3.4 + s.x * 1.5 + 0.34 * (smoothNoise(p * 0.03).g - 0.5);
+  float id = floor(t), d = t - id - 0.5;
+  float wide = exp(-d * d / 0.042), core = exp(-d * d / 0.0045);
+  float drift = 0.75 + 0.5 * smoothNoise(p * 0.05 + s * 2.0).r;
+  gBand = wide * drift;
+  return drift * (1.15 * wide * hue(d * 1.75 + 0.05 + 0.3 * cell(vec2(id, 87.0)).r) + 0.4 * core * vec3(1.0, 0.97, 0.9));
 }`,
 
   silver: `
 vec3 foil(vec2 p, vec2 s, vec4 stamp) {
   // dvě skupiny plošek s trochu jiným sklonem: při náklonu si světlé a tmavé vymění místo
   float tone = stamp.r;
-  vec2 d = s - vec2(0.0, 0.2) * (tone - 0.5);
-  float lobe = exp(-dot(d, d) / 0.035);
-  float metal = 0.05 + 0.8 * lobe * (0.25 + 0.9 * tone) + 0.3 * tone * exp(-dot(s, s) / 0.2);
-  return vec3(metal) + uTune.x * 2.4 * lobe * (hue(p.y / 60.0 + s.y * 2.0 + p.x / 140.0 + stamp.b * 0.15) - 0.35);
+  float t = p.y / 62.0 + p.x / 120.0 + s.y * 3.0 + s.x * 2.4 + 0.42 * tone;
+  float d = fract(t) - 0.5;
+  float lobe = exp(-d * d / 0.034);
+  gBand = lobe;
+  // čistý kov, jen s nádechem duhy na kraji odlesku
+  return lobe * (0.5 + 0.55 * tone) * mix(vec3(1.0), hue(d * 1.3 + 0.55 + stamp.b * 0.12) * 1.4, 0.55 + uTune.x);
 }`,
 
   starlight: `
 vec3 foil(vec2 p, vec2 s, vec4 stamp) {
-  vec3 f = vec3(0.02, 0.022, 0.026) * (0.6 + smoothNoise(p * 0.12 + s * 2.0).r); // mlžné zrcadlo
+  // zrcadlo s barevnými mraky ve třech hloubkách, přes ně hvězdy
+  vec3 f = vec3(0.0);
   for (int k = 0; k < 3; k++) {
     float depth = float(k);
+    vec2 at = p + s * (14.0 + 22.0 * depth);
+    vec4 n = smoothNoise(at * vec2(0.075, 0.14) * (1.0 + 0.55 * depth) + depth * 23.0);
+    float lit = 0.5 + 0.5 * sin(2.0 * PI * (n.r * 1.6 + s.x * 2.4 - s.y * 2.0 + depth * 0.37));
+    f += (0.62 - 0.12 * depth) * lit * lit * lit * hue(n.g * 1.3 + s.y * 1.6 + s.x * 0.8 + depth * 0.31);
+  }
+  gBand = 1.0;
+  for (int k = 0; k < 4; k++) {
+    float depth = float(k);
     // hlubší vrstvy se při náklonu posouvají proti povrchu
-    vec2 at = p + s * (3.0 + 9.0 * depth) + depth * 31.7;
-    float size = k == 0 ? 6.4 : k == 1 ? 4.6 : 2.5;
+    vec2 at = p + s * (4.0 + 11.0 * depth) + depth * 31.7;
+    float size = k == 0 ? 9.0 : k == 1 ? 6.2 : k == 2 ? 4.2 : 2.6;
     vec2 q = at / size, id = floor(q);
     vec4 r = cell(id + depth * 40.0), r2 = cell(id + vec2(90.0, 17.0 * depth + 5.0));
-    vec2 o = (q - id - 0.5 - (r.xy - 0.5) * 0.5) * size;
-    vec2 d = s - (r2.xy - 0.5) * 0.9;
-    float lit = exp(-dot(d, d) / (k == 2 ? 0.05 : 0.026));
+    vec2 o = (q - id - 0.5 - (r.xy - 0.5) * 0.45) * size;
+    vec2 d = s - (r2.xy - 0.5) * 0.8;
+    float lit = exp(-dot(d, d) / (k == 3 ? 0.06 : 0.04));
     vec3 c = hue(r2.z + 0.08 * depth);
-    if (k == 0) f += 3.2 * lit * star(o, 2.6 + 1.4 * r.z, 1.0) * mix(c, vec3(1.0), 0.15);
-    else if (k == 1) f += 0.7 * lit * star(o, 1.7 + 0.9 * r.z, 1.0) * c;
-    // nejvzdálenější jsou rozmazané do stran
-    else f += 0.3 * lit * exp(-o.x * o.x / 0.5 - o.y * o.y / 0.07) * c;
+    if (k == 0) f += 4.2 * lit * star(o, 3.4 + 1.6 * r.z, 1.0) * mix(c, vec3(1.0), 0.3);
+    else if (k == 3) f += 0.7 * lit * exp(-o.x * o.x / 0.6 - o.y * o.y / 0.08) * c;
+    else f += (k == 1 ? 2.6 : 1.5) * lit * star(o, size * (0.36 + 0.2 * r.z), 1.0) * mix(c, vec3(1.0), 0.12);
   }
   return f;
 }`,
@@ -330,20 +351,18 @@ vec3 foil(vec2 p, vec2 s, vec4 stamp) {
   vec2 q = p / SIZE + 0.2, id = floor(q), f = q - id - 0.5;
   // čtyři plošky nízkého jehlanu; protilehlé svítí společně, takže vznikají řady kosočtverců
   float across = smoothstep(-0.02, 0.02, abs(f.x) - abs(f.y));
-  vec2 side = mix(vec2(0.0, sign(f.y)), vec2(sign(f.x), 0.0), step(0.5, across));
   vec4 r = cell(id + 130.0);
-  float axis = dot(s, mix(vec2(0.0, 1.0), vec2(1.0, 0.0), step(0.5, across)));
-  float lit = 0.5 + 0.5 * cos(axis * 22.0 + (across > 0.5 ? 0.0 : PI) + (r.x - 0.5) * 0.8);
-  float slant = 0.85 + 0.25 * dot(side, normalize(s + 0.001));
-  vec3 lavender = vec3(0.72, 0.7, 0.8) * (0.16 + 0.85 * lit * lit);
-  return slant * (lavender + 0.75 * lit * exp(-dot(s, s) / 0.05) * (hue(axis * 4.0 + r.y * 0.3 + 0.5 * length(f)) - 0.25));
+  float axis = mix(s.y, s.x, step(0.5, across));
+  float lit = 0.5 + 0.5 * cos(axis * 20.0 + (across > 0.5 ? 0.0 : PI) + (r.x - 0.5) * 1.6 + (p.x + p.y) * 0.05);
+  lit *= lit;
+  gBand = lit;
+  return lit * mix(vec3(0.95), hue(axis * 3.0 + (p.x - p.y) / 70.0 + r.y * 0.22 + 0.4 * length(f)) * 1.35, 0.72);
 }`,
 
   crosshatch: `
 vec3 foil(vec2 p, vec2 s, vec4 stamp) {
   const float W = 8.6;
   vec2 q = vec2(p.x + p.y, p.x - p.y) * 0.7071 / W;
-  vec3 f = vec3(1.0);
   float pair[2];
   for (int k = 0; k < 2; k++) {
     float x = k == 0 ? q.x : q.y;
@@ -351,11 +370,12 @@ vec3 foil(vec2 p, vec2 s, vec4 stamp) {
     float here = cell(vec2(id, 160.0 + float(k))).r, next = cell(vec2(id + 1.0, 160.0 + float(k))).r, before = cell(vec2(id - 1.0, 160.0 + float(k))).r;
     float move = k == 0 ? s.x + s.y : s.x - s.y;
     #define LIT(r) (0.5 + 0.5 * sin(2.0 * PI * (r) + move * 13.0))
-    pair[k] = mix(mix(LIT(before), LIT(here), smoothstep(-0.12, 0.12, e)), LIT(next), smoothstep(0.88, 1.12, e));
+    pair[k] = mix(mix(LIT(before), LIT(here), smoothstep(-0.06, 0.06, e)), LIT(next), smoothstep(0.94, 1.06, e));
   }
-  float glow = 0.12 * (pair[0] + pair[1]) + 0.95 * pair[0] * pair[1];
-  vec3 soft = mix(vec3(0.85), hue(0.5 * pair[0] - 0.35 * pair[1] + s.x * 1.4 + p.y / 120.0), 0.5);
-  return soft * (0.08 + 1.25 * glow);
+  // světlé a tmavé pásy, světlo má jen nádech duhy: barvu drží potisk
+  float glow = 0.3 * (pair[0] + pair[1]) + 1.0 * pair[0] * pair[1];
+  gBand = glow;
+  return glow * mix(vec3(1.0), hue(0.5 * pair[0] - 0.35 * pair[1] + s.x * 1.4 + p.y / 120.0) * 1.3, 0.22);
 }`,
 
   diamonds: `
@@ -406,35 +426,59 @@ vec3 foil(vec2 p, vec2 s, vec4 stamp) {
 vec3 foil(vec2 p, vec2 s, vec4 stamp) {
   float scale = uTune.x;
   float t = dot(p, vec2(0.45, 0.89)) / scale + dot(s, vec2(1.7, 2.7)) + 0.5 * (smoothNoise(p * 0.03).r - 0.5);
-  float glow = 0.55 + 0.6 * smoothNoise(p * 0.045 + s * 3.0).g;
+  float glow = 0.12 + 1.15 * smoothstep(0.3, 0.75, smoothNoise(p * 0.04 + s * 5.0).g);
   if (uTune.y > 0.5) {
     // Prismatic Evolutions: duha se rozbíhá od míčku a každý krystal má svůj jas
     t = t * 0.55 + length(p - vec2(30.9, 29.0)) / 48.0 + stamp.b * 0.1;
-    glow *= 0.35 + 1.0 * stamp.r;
+    glow = (0.3 + 0.6 * glow) * (0.35 + 1.0 * stamp.r);
   }
   if (uTune.z > 0.5) t += 0.35 * textureLod(uMap, vec2(p.x / 63.0, 1.0 - p.y / 88.0), 0.0).r;
+  gBand = glow;
   return hue(t) * glow;
 }`,
 
   sand: `
 vec3 foil(vec2 p, vec2 s, vec4 stamp) {
-  float glow = exp(-dot(s, s) / 0.12);
-  return mix(vec3(0.6), hue(dot(p, vec2(0.7, 0.7)) / 62.0 + dot(s, vec2(1.6, 2.0))), 0.6) * (0.22 + 0.75 * glow);
+  // potisk zůstává čistý, písek se rozsvěcí jen v oblacích, které po kartě putují
+  float t = dot(p, vec2(0.5, 0.8)) / 52.0 + dot(s, vec2(2.6, 3.2)) + 0.5 * (smoothNoise(p * 0.035).r - 0.5);
+  float d = fract(t) - 0.5;
+  float glow = exp(-d * d / 0.03);
+  gBand = 0.12 + glow;
+  // zrnka písku: každé bliká pod jiným úhlem, svítí v barvě potisku i v bílé
+  vec4 r = cell(floor(p / max(0.3, 2.0 * uPx)) + 57.0);
+  float spark = pow(0.5 + 0.5 * sin(2.0 * PI * (r.x + dot(s, (r.yz - 0.5) * 16.0))), 14.0);
+  return glow * (0.2 + 2.4 * spark * r.w) * mix(vec3(1.0), hue(d + r.x * 0.35 + 0.6), 0.5);
 }`,
 
   gold: `
 vec3 foil(vec2 p, vec2 s, vec4 stamp) {
-  float glow = exp(-dot(s, s) / 0.03);
-  float sweep = line1(dot(p, vec2(0.6, 0.8)) / 16.0 + dot(s, vec2(3.0, 4.5)), 171.0);
-  return vec3(0.05 + 0.7 * glow + 0.5 * sweep * sweep);
+  // široký odlesk leštěného kovu s bílým jádrem, vedle něj slabší protisvětlo
+  float t = dot(p, vec2(0.42, 0.9)) / 74.0 + dot(s, vec2(2.0, 3.0)) + 0.22 * (smoothNoise(p * 0.035).g - 0.5);
+  float d = fract(t) - 0.5;
+  float wide = exp(-d * d / 0.03), core = exp(-d * d / 0.003);
+  float low = exp(-pow(abs(d) - 0.36, 2.0) / 0.003);
+  gBand = wide;
+  return vec3(0.95 * wide + 0.75 * core + 0.3 * low) + uTune.x * wide * (hue(d * 2.2 + 0.1) - 0.3);
 }`,
 
   engrave: `
 vec3 foil(vec2 p, vec2 s, vec4 stamp) {
-  float glow = exp(-dot(s, s) / 0.045);
-  vec3 f = vec3(0.08 + 0.85 * glow);
+  float t = dot(p, vec2(0.3, 0.95)) / 78.0 + dot(s, vec2(2.0, 3.0));
+  float d = fract(t) - 0.5;
+  float glow = exp(-d * d / 0.034);
+  if (uB.w > 0.5) {
+    // zlatá figura je rytá jiným směrem než pozadí, světlo proto chytá v jinou chvíli;
+    // pod textem a u rámečku se nehledá, tam by maska chytala písmena
+    float y = p.y / 88.0, x = abs(p.x / 63.0 - 0.5);
+    float figure = (1.0 - smoothstep(0.7, 0.8, textureLod(uMap, vec2(p.x / 63.0, 1.0 - y), 0.0).r))
+      * smoothstep(0.38, 0.46, y) * (1.0 - smoothstep(0.84, 0.86, y)) * (1.0 - smoothstep(0.4, 0.44, x));
+    float d2 = fract(t + 0.4) - 0.5;
+    glow = mix(glow, 0.8 * exp(-d2 * d2 / 0.034), figure);
+    d = mix(d, 0.5, figure);
+  }
+  gBand = glow;
   // duha jen uvnitř odlesku, jinak zůstává kov
-  return f + uTune.x * glow * (hue(p.y / 30.0 + s.y * 5.0 + s.x * 3.0) - 0.3) * 1.3;
+  return vec3(glow + 0.5 * exp(-d * d / 0.003)) + uTune.x * glow * (hue(d * 2.0 + 0.15) - 0.3);
 }`,
 
   stardust: `
@@ -459,7 +503,11 @@ vec3 foil(vec2 p, vec2 s, vec4 stamp) {
 
   sheen: `
 vec3 foil(vec2 p, vec2 s, vec4 stamp) {
-  return mix(vec3(1.0), hue(p.y / 80.0 + p.x / 120.0 + dot(s, vec2(1.0, 1.8))), uTune.x) * (0.12 + 0.75 * exp(-dot(s, s) / 0.09));
+  float t = p.y / 58.0 + p.x / 90.0 + dot(s, vec2(2.6, 3.4));
+  float d = fract(t) - 0.5;
+  float glow = exp(-d * d / 0.04);
+  gBand = glow;
+  return glow * mix(vec3(1.0), hue(d * 1.3 + 0.6) * 1.3, uTune.x);
 }`,
 
 };
@@ -521,9 +569,9 @@ vec3 front(vec2 uv, vec3 P, vec3 V) {
   where *= mix(1.0, uB.x, subject);
 
   if (M_STARLIGHT == 1) {
-    // sken staré karty má hvězdy zachycené v jedné poloze; při náklonu je vystřídají pohyblivé
+    // sken staré karty má hvězdy zachycené v jedné poloze; při náklonu je zčásti vystřídají pohyblivé
     vec3 plain = 0.25 * (textureLod(uCard, iuv + vec2(0.012, 0.0), 4.0).rgb + textureLod(uCard, iuv - vec2(0.012, 0.0), 4.0).rgb + textureLod(uCard, iuv + vec2(0.0, 0.009), 4.0).rgb + textureLod(uCard, iuv - vec2(0.0, 0.009), 4.0).rgb);
-    base = mix(base, min(base, plain * 1.15), window * (1.0 - smoothstep(0.1, 0.35, subject)) * uLive);
+    base = mix(base, min(base, plain * 1.15), 0.45 * window * (1.0 - smoothstep(0.1, 0.35, subject)) * uLive);
   }
 
   float peak = max(base.r, max(base.g, base.b));
@@ -542,14 +590,9 @@ vec3 front(vec2 uv, vec3 P, vec3 V) {
     where *= mix(1.0 - smoothstep(0.52, 0.66, iuv.y), 1.0, window) * mix(0.25, 1.0, vivid);
   }
 
-  // co z fólie projde inkoustem: bílá místa pustí vše, barvy ji zbarví, černá nic
-  vec3 ink = pow(base, vec3(M_SILVER == 1 ? 0.85 : 0.62));
-  vec3 through = mix(vec3(max(ink.r, max(ink.g, ink.b))), ink, uA.z);
-  through *= smoothstep(0.004, 0.05, peak);
-  through = mix(through, vec3(1.0), uA.w * smoothstep(0.004, 0.03, peak));
   // drobný text a kresba zůstanou čitelné
   float words = max(smoothstep(0.44, 0.52, iuv.y), 1.0 - smoothstep(0.13, 0.17, iuv.y)) * (1.0 - window);
-  float calm = 1.0 - map.b * mix(0.25, 0.8, words);
+  float calm = 1.0 - map.b * mix(0.25, M_DIAMONDS == 1 ? 0.95 : 0.8, words);
 
   float wave;
   vec2 slope = reliefSlope(p, iuv, subject, wave);
@@ -570,43 +613,77 @@ vec3 front(vec2 uv, vec3 P, vec3 V) {
   for (int i = 0; i < uLamps; i++) {
     Light l = lamp(i, P, V);
     vec2 s = l.s + bend;
-    // fólie svítí nejvíc kolem přímého odrazu a směrem od něj slábne
-    float reach = exp(-dot(s, s) / 0.3);
     vec2 bent = s - slope;
-    // pruhy se na linkách jen zalomí, celý sklon by je rozsekal k nepoznání
-    vec2 soft = s - slope * 0.4;
     if (M_PAPER == 0 && where > 0.002) {
-      vec3 f = foil(p, soft, stamp);
+      // Reliéf mění hlavně jas. Kdyby měnil i odstín, linky jemnější než bod by se slily do šedé;
+      // u filmu se pruhy na linkách smějí zalomit.
+      vec3 f = foil(p, s - slope * (FILM == 1 ? 0.4 : 0.06), stamp);
       if (uB.z > 0.0) {
         vec2 g = grainOf(p, s, M_GOLD == 1 || M_SAND == 1 ? 0.24 : 0.3);
         f *= 1.0 + uB.z * (1.5 * g.x - 0.72);
         // zrnka si trochu mění odstín
-        f *= 1.0 + uB.z * 0.45 * g.y * vec3(1.0, -0.4, -1.0);
+        if (FILM == 1) f *= 1.0 + uB.z * 0.45 * g.y * vec3(1.0, -0.4, -1.0);
       }
-      if (uB.w > 0.5) f *= vec3(1.0, 0.72, 0.26);
       // hřbety linek zachytí světlo dřív než prohlubně
-      if (R_NONE == 0) f *= 1.0 + 0.55 * exp(-dot(bent, bent) / 0.02) + 0.18 * wave;
+      if (R_NONE == 0) f *= 1.0 + (FILM == 1 ? 0.55 : 0.4) * exp(-dot(bent, bent) / 0.02) + (FILM == 1 ? 0.18 : 0.34) * wave;
       if (uB.y > 0.0) {
         vec3 g = flakes(p, s, 0.36, 0.36, 0.05) * 1.6 + flakes(p + 17.0, s, 0.62, 0.4, 0.036) * 2.6;
-        if (uB.w > 0.5) g = mix(g, vec3(dot(g, vec3(0.4))) * vec3(1.0, 0.8, 0.45), 0.45);
-        f += uB.y * g * calm;
+        if (uB.w > 0.5) g = mix(g, vec3(dot(g, vec3(0.4))), 0.6);
+        f += uB.y * g * calm * (FILM == 1 ? 1.0 : 1.5 * gBand);
       }
-      F += l.power * reach * f;
+      // fólie svítí nejvíc kolem přímého odrazu a směrem od něj slábne; druhá lampa kov jen
+      // přisvětlí, jinak by zaplnila tmavá místa mezi pásy
+      if (FILM == 1) F += l.power * exp(-dot(s, s) / 0.3) * f;
+      else F += (i == 0 ? exp(-dot(s, s) / 0.9) : 0.16) * f;
     }
-    shine += l.power * softbox(s - slope * 0.7, uC.w);
+    shine += l.power * softbox(s - slope * 0.7, uC.w * (FILM == 1 || M_PAPER == 1 ? 1.0 : 0.5));
   }
 
   float m = where * calm * uLive;
-  vec3 light = through * F * uA.x * m;
-  // kov mimo světlo je tmavší než papír, díky tomu je kam svítit; nejvíc je to znát tam,
-  // kde žádný inkoust není (bílá plocha je na skutečné kartě holá fólie)
-  float lit = clamp(dot(F, LUMA), 0.0, 1.0);
   float bare = smoothstep(0.3, 0.85, mean);
-  vec3 c = base * (1.0 - uA.y * mix(0.8, 1.45, bare) * m * (1.0 - 0.4 * lit));
-  // světlo se přičítá do zbývajícího rozsahu, takže se barva nespálí do bílé
-  c += (1.0 - c) * (1.0 - exp(-2.1 * light));
+  vec3 c = base;
+  if (M_PAPER == 1) {
+  } else if (FILM == 1) {
+    // co z fólie projde inkoustem: bílá místa pustí vše, barvy ji zbarví, černá nic
+    vec3 ink = pow(base, vec3(0.62));
+    vec3 through = mix(vec3(max(ink.r, max(ink.g, ink.b))), ink, uA.z) * smoothstep(0.004, 0.05, peak);
+    through = mix(through, vec3(1.0), uA.w * smoothstep(0.004, 0.03, peak));
+    // kov mimo světlo je tmavší než papír, díky tomu je kam svítit; nejvíc je to znát tam,
+    // kde žádný inkoust není (bílá plocha je na skutečné kartě holá fólie)
+    float lit = clamp(dot(F, LUMA), 0.0, 1.0);
+    c = base * (1.0 - uA.y * mix(0.8, 1.45, bare) * m * (1.0 - 0.4 * lit));
+    // světlo se přičítá do zbývajícího rozsahu, takže se barva nespálí do bílé
+    c += (1.0 - c) * (1.0 - exp(-2.1 * through * F * uA.x * m));
+  } else {
+    F *= uA.x;
+    float low = min(base.r, min(base.g, base.b));
+    vec3 tone = base / (peak + 1e-4);
+    vec3 metal;
+    vec3 white = vec3(1.0);
+    float level = (1.0 - uA.y * mix(0.8, 1.1, bare)) * (R_NONE == 0 ? 1.0 + 0.16 * wave : 1.0);
+    // mimo odlesk: světlo projde inkoustem dvakrát, barva je proto sytější, ne šedší
+    vec3 deep = base * pow(tone + 1e-3, vec3(0.2)) * level;
+    if (uB.w > 0.5) {
+      // zlato: ve stínu jantar, v odlesku skoro bílé zlato
+      float gain = level + dot(F, vec3(0.3333));
+      vec3 amber = base * pow(vec3(min(gain, 1.0)), vec3(0.5, 1.1, 2.8)) * max(gain, 1.0);
+      metal = mix(deep + base * F, amber + peak * 0.3 * max(vec3(0.0), F - dot(F, vec3(0.3333))), golden);
+      white = mix(white, vec3(1.0, 0.92, 0.4), golden);
+    } else {
+      float most = max(F.r, max(F.g, F.b));
+      // holý kov (bílá místa) vezme barvu světla celý, barevný inkoust si drží svou
+      deep *= mix(vec3(1.0), F / (most + 1e-3), 0.88 * min(most, 1.0) * low / (peak + 1e-3));
+      vec3 through = mix(vec3(peak), base, uA.z);
+      through += uA.w * smoothstep(0.004, 0.03, peak) * (1.0 - peak);
+      metal = deep + through * F;
+    }
+    // co je jasnější než papír, přejde přes svůj odstín do bílé, ne rovnou do šedé
+    float over = max(metal.r, max(metal.g, metal.b));
+    if (over > 1.0) metal = mix(metal / over, white, 0.55 * (1.0 - exp(1.0 - over)));
+    c = mix(base, metal, m);
+  }
   // lak
-  varnish = 0.65 * uC.z * shine * (0.2 + 0.8 * uLive);
+  varnish = (FILM == 1 || M_PAPER == 1 ? 0.65 : 0.22) * uC.z * shine * (0.2 + 0.8 * uLive);
   c += varnish * (1.0 - c) * vec3(1.0, 0.985, 0.96);
   return c;
 }
@@ -632,7 +709,7 @@ void main() {
 
 
 /** Zdroj fragment shaderu pro jednu fólii a reliéf: krátký shader se přeloží rychleji než jeden se vším. */
-export function fragmentSource(material: Material, relief: Relief): string {
+export function fragmentSource(material: Material, relief: Relief, film = false): string {
   const is = (list: readonly string[], name: string, letter: string) => list.map((x) => `#define ${letter}_${x.toUpperCase()} ${x === name ? 1 : 0}`).join("\n");
   const foil = material === "paper" ? "vec3 foil(vec2 p, vec2 s, vec4 stamp) { return vec3(0.0); }" : FOILS[material];
   return `#version 300 es
@@ -640,6 +717,7 @@ precision highp float;
 precision highp int;
 ${is(MATERIALS, material, "M")}
 ${is(RELIEFS, relief, "R")}
+#define FILM ${film ? 1 : 0}
 ${COMMON}${foil}
 ${COMPOSE}`;
 }

@@ -133,13 +133,13 @@ export function createRenderer(gl: WebGL2RenderingContext): Renderer {
 
   // Každá fólie má vlastní krátký shader; přeloží se, až je poprvé potřeba.
   const programs = new Map<string, { program: WebGLProgram; uniforms: Uniforms | null }>();
-  const programOf = ({ material, relief }: Finish) => {
-    const key = `${material}/${relief}`;
+  const programOf = ({ material, relief, film }: Finish) => {
+    const key = `${material}/${relief}${film ? "/film" : ""}`;
     let entry = programs.get(key);
     if (!entry) {
       const program = gl.createProgram();
       gl.attachShader(program, vertex);
-      gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragmentSource(material, relief)));
+      gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragmentSource(material, relief, film)));
       ATTRIBUTES.forEach(([name], at) => gl.bindAttribLocation(program, at, name));
       gl.linkProgram(program);
       programs.set(key, (entry = { program, uniforms: null }));
