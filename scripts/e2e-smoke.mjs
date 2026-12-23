@@ -200,13 +200,24 @@ try {
   check(await noHorizontalScroll(), "regál s vybraným krajním balíčkem nepřetéká do šířky");
   await page.waitForTimeout(400);
   await page.screenshot({ path: join(SHOTS, "2-shelf.png") });
-  await page.getByText("Vzít a otevřít").click();
+  /** Nejnižší bod prvků (px od horního okraje okna). */
+  const bottomOf = (selector) => page.locator(selector).evaluateAll((els) => Math.max(...els.map((e) => e.getBoundingClientRect().bottom)));
+  const topOf = (selector) => page.locator(selector).evaluate((e) => e.getBoundingClientRect().top);
+  for (const size of [{ width: 360, height: 780 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    check((await bottomOf(".shelf__slot:not(.is-selected)")) <= (await topOf(".shelf__actions .tear")), `lišta na regálu nezakrývá balíčky (${size.width} × ${size.height})`);
+  }
+  await page.locator(".shelf__actions .tear", { hasText: "Vzít a otevřít" }).click();
 
   // Otevření: 3D model (WebGL), roztržení klepnutím, karty jdou odhodit
   await page.waitForSelector(".packgl canvas, .pack3d--big");
   check((await page.locator(".packgl canvas").count()) === 1, "balíček je 3D model ve WebGL");
   await page.waitForTimeout(800);
   await page.screenshot({ path: join(SHOTS, "3a-pack.png") });
+  await page.setViewportSize({ width: 360, height: 780 });
+  check((await bottomOf(".stage__controls .btn")) <= (await topOf(".tabbar")), "tlačítka pod balíčkem nejsou pod dolní lištou (360 × 780)");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(200);
   // Roztržení tahem přes horní pruh (jako prstem): pruh se odlupuje, dotažením se balíček otevře.
   const box = await page.locator(".packgl").boundingBox();
   const tearY = box.y + box.height * 0.14;
@@ -262,7 +273,7 @@ try {
   await page.waitForTimeout(150);
   await page.mouse.up();
   await page.waitForTimeout(700);
-  check((await page.locator(".stage__counter").textContent()).startsWith("2 /"), "horní kartu jde odhodit tahem");
+  check((await page.locator(".stage__counter").textContent()).startsWith("2 "), "horní kartu jde odhodit tahem");
   // zbytek klepnutím (každé odhodí horní kartu), po poslední se ukáže přehled
   for (let i = 0; i < 40 && !(await page.locator(".summary").count()); i++) {
     // po poslední kartě balík mezi kontrolou a klepnutím zmizí (přehled): klepnutí to snese
@@ -270,7 +281,60 @@ try {
     await page.waitForTimeout(800);
   }
   check((await page.locator(".summary").count()) === 1, "po odhození všech karet se ukáže přehled");
+  await page.waitForFunction(() => !document.querySelector(".summary.is-playing"), null, { timeout: 5000 });
+  check((await page.locator(".summary [data-key]").count()) === new Set(pile).size, "přehled ukazuje všechny karty balíčku");
+  /** Skóre přehledu a kolik různých karet je opravdu ve sbírce (hráč zatím otevřel jen tuhle sadu). */
+  const written = () =>
+    page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem("pokemon-packs:state:v1"));
+      const have = new Set(Object.keys(s.collection).map((key) => key.split("|")[0])).size;
+      return { score: Number(document.querySelector(".summary .score .num").textContent), have, map: document.querySelector(".summary .set-map").getAttribute("aria-label") };
+    });
+  const first = await written();
+  check(first.score === first.have && first.map.includes(`Máš ${first.have} `), `skóre a mapa přehledu sedí se sbírkou (${first.have})`);
+  check((await page.locator(".summary .reel__hit.is-new").count()) === 1, "číslo nejlepší karty je označené jako nové");
   await page.screenshot({ path: join(SHOTS, "4-summary.png"), fullPage: true });
+
+  // Další balíček bez animace: klepnutí zápis přeskočí do konečného stavu a detail karty neotevře
+  await page.locator(".action-bar .tear").click();
+  await page.getByRole("button", { name: "Otevřít bez animace" }).click();
+  await page.waitForSelector(".summary.is-playing");
+  await page.waitForTimeout(450);
+  await page.locator(".summary__best-card").click({ force: true });
+  check((await page.locator(".summary.is-playing").count()) === 0 && (await page.locator(".modal").count()) === 0, "klepnutí zápis karet přeskočí a detail neotevře");
+  const second = await written();
+  check(second.score === second.have, "po přeskočení je skóre konečné");
+  await page.locator(".summary__best-card").click();
+  check((await page.locator(".modal").count()) === 1, "další klepnutí otevře detail karty");
+  await page.keyboard.press("Escape");
+  // Zbytek naráz, s omezením pohybu: přehled je hned hotový
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.locator(".action-bar .tear").click();
+  await page.getByRole("button", { name: /^Otevřít vše/ }).click();
+  await page.waitForSelector(".summary");
+  check((await page.locator(".summary.is-playing").count()) === 0, "s omezením pohybu se zápis nepřehrává");
+  const all = await written();
+  check(all.score === all.have, "přehled více balíčků sedí se sbírkou");
+  check(await noHorizontalScroll(), "přehled nepřetéká do šířky");
+  await page.screenshot({ path: join(SHOTS, "4b-summary-all.png") });
+  check((await page.getByRole("link", { name: "Vzít další balíčky" }).count()) === 1, "bez dalšího balíčku vede přehled do obchodu");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
+  // Neotevřené balíčky: prázdno, pak hromádka s počtem a trhacím pruhem
+  await page.goto(`${url}#/open`);
+  await page.waitForSelector(".empty__pack");
+  await page.evaluate(() => {
+    const key = "pokemon-packs:state:v1";
+    const s = JSON.parse(localStorage.getItem(key));
+    s.packs = { base1: 3 };
+    localStorage.setItem(key, JSON.stringify(s));
+  });
+  await page.reload();
+  await page.waitForSelector(".own");
+  check((await page.locator(".own .num").textContent()) === "3" && (await page.locator(".own .packthumb, .own__under").count()) === 3, "zásoba ukazuje počet balíčků sady");
+  await page.locator(".own .tear").click();
+  await page.waitForSelector(".packgl canvas, .pack3d--big");
+  check(page.url().endsWith("#/open/base1"), "trhací pruh v zásobě otevře balíček sady");
 
   // Album a 3D detail karty
   await page.goto(`${url}#/album`);
@@ -361,6 +425,7 @@ try {
   check((await page.locator(".summary").count()) === 1, "přehrávání jde projít klávesnicí až do přehledu");
   check((await page.getByRole("button", { name: "Přehrát znovu" }).count()) === 1, "přehled přehrávání nabízí Přehrát znovu");
   check((await progress()) === before, "přehrávání nepřidalo karty ani neubralo balíčky");
+  check((await page.locator(".summary .is-new, .summary .tile--new, .summary__facts em").count()) === 0, "přehrávání neoznačuje karty jako nové");
   await page.screenshot({ path: join(SHOTS, "7-replay.png"), fullPage: true });
   await page.getByRole("button", { name: "Přehrát znovu" }).click();
   await page.waitForSelector(".packgl canvas");
