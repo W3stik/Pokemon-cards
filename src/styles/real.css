@@ -415,6 +415,11 @@
   min-height: 1.7rem;
 }
 
+/* provedení bez ceny: hláška začíná u levého kraje */
+.real-print__price .t-fig:empty {
+  display: none;
+}
+
 .real-print__usd {
   color: var(--soft);
 }
