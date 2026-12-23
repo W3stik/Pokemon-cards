@@ -131,6 +131,7 @@ try {
   await page.goto(url + "#/album");
   await page.waitForSelector(".login");
   check(await page.locator(".tabbar").isHidden(), "bez přihlášení je vidět jen přihlašovací obrazovka");
+  check((await page.locator(".login__wall .slot").count()) === 16, "přihlášení ukazuje konec seznamu nejnovější sady");
   await page.screenshot({ path: join(SHOTS, "0-login.png") });
   await page.getByRole("tab", { name: "Nový účet" }).click();
   await page.fill('.login input[name="username"]', "Tester");
@@ -138,6 +139,17 @@ try {
   await page.fill('.login input[name="password2"]', "jine123");
   await page.locator(".login__submit").click();
   check((await page.locator(".account__error").textContent()) === "Nová hesla se neshodují", "nový účet hlídá shodu hesel");
+  // klávesnice telefonu zakryje spodek stránky: formulář i tlačítko musí zůstat nad ní
+  await page.locator('.login input[name="password2"]').focus();
+  const keyboard = (height) =>
+    page.evaluate((h) => {
+      Object.defineProperty(visualViewport, "height", { value: h, configurable: true });
+      visualViewport.dispatchEvent(new Event("resize"));
+    }, height);
+  await keyboard(420);
+  const [fieldBox, submitBox] = [await page.locator('.login input[name="password2"]').boundingBox(), await page.locator(".login__submit").boundingBox()];
+  check(fieldBox.y >= 0 && submitBox.y + submitBox.height <= 420, "klávesnice telefonu nezakryje tlačítko přihlášení");
+  await keyboard(844);
   await page.fill('.login input[name="password2"]', "tajne123");
   await page.locator(".login__submit").click();
   await page.locator(".login").waitFor({ state: "detached", timeout: 5000 });
@@ -164,6 +176,12 @@ try {
   check(await strip.isHidden(), "bez balíčku není co trhat");
   await page.locator(".offer").getByRole("button", { name: "10 balíčků" }).click();
   check((await strip.textContent()).includes("10"), "trhací pruh ukazuje vzaté balíčky");
+  // hláška leží v horní liště vedle přepínače režimu, ne přes obsah
+  {
+    const [toast, topbar, modes] = await Promise.all([".toast", ".topbar", "#modes"].map((s) => page.locator(s).last().boundingBox()));
+    check(toast.y + toast.height <= topbar.y + topbar.height && toast.x + toast.width <= modes.x, "hláška nezakrývá obsah ani přepínač režimu");
+  }
+  check((await page.locator(".set-row .set-map").count()) === 0, "sady bez karet nemají v seznamu mapu");
   await page.screenshot({ path: join(SHOTS, "1-shop.png") });
   const stripBox = await strip.boundingBox();
   const pull = async (part) => {
@@ -315,6 +333,11 @@ try {
   await page.waitForTimeout(300);
   check((await page.locator(".modal").count()) === 0, "detail karty se při přechodu na jinou obrazovku zavře");
   check((await page.locator("h2", { hasText: "Měřák štěstí" }).count()) === 1, "statistiky ukazují měřák štěstí");
+  check((await page.locator(".luck__verdict").textContent()).startsWith("O štěstí je zatím brzy mluvit."), "po jednom balíčku měřák nic netvrdí");
+  check(
+    (await page.locator(".luck__rows--early .luck__row").count()) > 0 && (await page.locator(".luck__rows--early .gauge").count()) === 0,
+    "rarity s málo daty jsou stranou a bez měření",
+  );
   check((await page.locator("h2", { hasText: "Síň slávy" }).count()) === 1, "statistiky ukazují Síň slávy");
   check(await noHorizontalScroll(), "statistiky nepřetékají do šířky");
   await page.screenshot({ path: join(SHOTS, "6-stats.png"), fullPage: true });
@@ -457,6 +480,9 @@ try {
   // Účet: sbírka se odeslala do (podvrženého) cloudu, odhlášení vrátí přihlašovací obrazovku
   await page.goto(url + "#/more");
   await page.waitForSelector("text=Přihlášen jako tester");
+  check((await page.locator(".sample option").count()) === 7, "ukázky zvuků jsou v jednom výběru");
+  check(await noHorizontalScroll(), "nastavení nepřetéká do šířky");
+  await page.screenshot({ path: join(SHOTS, "12-settings.png"), fullPage: true });
   await page.getByRole("button", { name: "Synchronizovat teď" }).click();
   await page.waitForTimeout(500);
   const cloudCards = Object.keys(fakeRows.get("user-1")?.state?.collection ?? {}).length;

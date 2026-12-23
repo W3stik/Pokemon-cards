@@ -43,7 +43,7 @@ export function setList(index: ScanIndex) {
       h("div", { class: "real-set__card", "aria-hidden": "true" }, realArt(top.card!, mainVariant(top))),
       h("div", { class: "real-set__name" }, h("h3", null, h("a", { href: `#/cards/${set.id}` }, set.name)), score(set.owned, set.known)),
       h("div", { class: "real-set__value" }, value, h("span", { class: "t-note" }, t.cards.pieces(set.copies))),
-      setMap({ total: set.known, printedTotal: set.known }, { owned: ownedPlaces(cards) }).el,
+      setMap({ total: set.known, printedTotal: set.known }, { owned: ownedPlaces(cards) }, { rows: 3 }).el,
     );
   };
   const sets = realSets(index);

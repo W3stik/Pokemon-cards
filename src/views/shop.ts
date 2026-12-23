@@ -6,21 +6,31 @@ import type { SetInfo } from "../types";
 import { h, toast } from "../ui/dom";
 import { openModal } from "../ui/modal";
 import { eraSection, groupBySeries } from "../ui/eras";
-import { buttonGroup, ownedCounts, ownedPositions, score, setMap, tearStrip } from "../ui/kit";
+import { buttonGroup, hasMark, ownedCounts, ownedPositions, rarityMark, score, setMap, tearStrip } from "../ui/kit";
 import { formatDate, packThumb } from "../ui/pack";
 import { setStyle, setTheme } from "../ui/theme";
 
 const pct = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 });
 const oneIn = (p: number) => (p >= 0.5 ? t.odds.almostEvery : `1 : ${Math.round(1 / p).toLocaleString(locale)}`);
 
+/** Značky rarit z řádku šancí („Hyper Rare / Mega Hyper Rare“); řádek bez rarity (reverse, god pack) nemá žádnou. */
+const oddsMarks = (label: string) =>
+  label
+    .split(" / ")
+    .filter(hasMark)
+    .map((rarity) => {
+      const mark = rarityMark(rarity);
+      mark.setAttribute("aria-hidden", "true");
+      return mark;
+    });
+
 export function showOdds(set: SetInfo) {
   const profile = packProfile(set.id);
-  const rows = oddsTable(profile);
   const content = h(
     "div",
     { class: "odds" },
-    h("h2", null, t.odds.title(set.name)),
-    h("p", { class: "muted" }, profile.basis ? t.odds.basisIntro[profile.basis] : t.odds.intro),
+    h("h2", { class: "t-hero" }, t.odds.title(set.name)),
+    h("p", null, profile.basis ? t.odds.basisIntro[profile.basis] : t.odds.intro),
     h(
       "table",
       { class: "odds__table" },
@@ -28,21 +38,19 @@ export function showOdds(set: SetInfo) {
       h(
         "tbody",
         null,
-        ...rows.map((r) => h("tr", null, h("td", null, r.label), h("td", null, oneIn(r.p)), h("td", null, pct.format(r.p)))),
+        ...oddsTable(profile).map((r) =>
+          h("tr", null, h("td", null, h("div", { class: "odds__rarity" }, h("span", { class: "odds__marks" }, ...oddsMarks(r.label)), r.label)), h("td", null, oneIn(r.p)), h("td", null, pct.format(r.p))),
+        ),
       ),
     ),
-    h("h3", null, t.odds.composition(packSize(profile))),
-    h(
-      "ol",
-      { class: "odds__slots" },
-      ...profile.slots.map((s) => h("li", null, s.count > 1 ? `${s.count}× ${s.label}` : s.label)),
-    ),
-    profile.note ? h("p", { class: "odds__note" }, tx(profile.note)) : null,
+    profile.note ? h("p", null, tx(profile.note)) : null,
+    h("h2", null, t.odds.composition(packSize(profile))),
+    h("ul", { class: "odds__slots" }, ...profile.slots.map((s) => h("li", null, h("b", null, `${s.count}×`), " ", h("span", null, s.label)))),
     profile.sources.length
       ? h(
           "div",
           { class: "odds__sources" },
-          h("h3", null, t.odds.sources),
+          h("h2", null, t.odds.sources),
           h(
             "ul",
             null,
@@ -63,11 +71,17 @@ const wide = matchMedia("(min-width: 900px)");
 /** Část obrazovky, která se překreslí, když se změní počet balíčků. */
 type Refresh = () => void;
 
-/** Obsah sbírky z jedné sady: skóre a mapa. Mapu doplní, až se načte seznam karet sady. */
-function collected(set: SetInfo, owned: number) {
-  const map = setMap(set);
-  if (owned) void ownedPositions(set.id).then((have) => map.update({ owned: have }));
-  return { score: score(owned, set.total), map: map.el };
+/**
+ * Obsah sbírky z jedné sady: skóre a mapa. Mapu doplní, až se načte seznam karet sady. Bez karet
+ * je mapa jen tmavá plocha a skóre ztlumené, ať v seznamu vynikne, co hráč opravdu sbírá.
+ */
+function collected(set: SetInfo, owned: number, rows?: number) {
+  const points = score(owned, set.total);
+  points.classList.toggle("score--none", owned === 0);
+  if (!owned) return { score: points, map: null };
+  const map = setMap(set, undefined, { rows });
+  void ownedPositions(set.id).then((have) => map.update({ owned: have }));
+  return { score: points, map: map.el };
 }
 
 /** Nabídka jedné sady: obal, co z ní mám, balíčky zdarma a trhací pruh na ty, co mám doma. */
@@ -126,7 +140,7 @@ function offer(set: SetInfo, owned: number): { el: HTMLElement; refresh: Refresh
 
 /** Řádek seznamu sad: obal, jméno, skóre s mapou, a když jsou doma balíčky, i trhací pruh. */
 function setRow(set: SetInfo, owned: number, show: (set: SetInfo) => void): { el: HTMLElement; refresh: Refresh } {
-  const mine = collected(set, owned);
+  const mine = collected(set, owned, 3);
   const tear = tearStrip({ label: t.kit.open, small: true, onopen: () => (location.hash = `#/open/${set.id}`) });
   tear.el.setAttribute("aria-label", `${t.kit.openPack}, ${set.name}`);
   const refresh = () => {

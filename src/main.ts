@@ -167,8 +167,16 @@ function checkStorage() {
       icon("close"),
     ),
   );
-  document.body.append(banner);
+  banners.append(banner);
 }
+
+/**
+ * Upozornění leží nad horní lištou a stránku posune, takže nic nezakrývá. Přilepené prvky pod
+ * lištou potřebují znát jeho výšku.
+ */
+const banners = h("div", { class: "banners" });
+new ResizeObserver(() => document.documentElement.style.setProperty("--banner-h", `${banners.offsetHeight}px`)).observe(banners);
+document.body.prepend(banners);
 
 /** Nová verze aplikace převzala řízení: nabídneme obnovení stránky. */
 function showUpdateBanner() {
@@ -180,7 +188,7 @@ function showUpdateBanner() {
     h("button", { class: "btn btn--primary", onclick: () => location.reload() }, t.app.reload),
     h("button", { class: "btn btn--ghost btn--icon", "aria-label": t.common.close, onclick: () => banner.remove() }, icon("close")),
   );
-  document.body.append(banner);
+  banners.append(banner);
 }
 
 // Zoom je zakázaný: viewport a touch-action: pan-x pan-y (blokuje i sevření dvěma prsty).

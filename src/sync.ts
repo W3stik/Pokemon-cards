@@ -10,7 +10,7 @@
 //    když se mezitím změnila i tady, hráč vybere
 // Kterou verzi cloud má, se pozná podle času uložení (updated_at), jen porovnáním na shodu.
 import { CloudError, cloudEnabled, currentSession, onSessionChange, pullCollection, pushCollection, type RemoteCollection } from "./cloud";
-import { t } from "./i18n";
+import { locale, t } from "./i18n";
 import { exportState, getState, type GameState, importState, resetState, sanitize, stateSummary, subscribe } from "./store";
 import { h } from "./ui/dom";
 import { openModal } from "./ui/modal";
@@ -102,22 +102,30 @@ function askWhich(local: GameState, remote: GameState): Promise<"local" | "remot
     const l = stateSummary(local);
     const r = stateSummary(remote);
     let close = () => {};
-    const pick = (choice: "local" | "remote") => {
-      resolve(choice);
-      close();
-    };
+    const option = (choice: "local" | "remote", title: string, sum: { cards: number; packs: number }) =>
+      h(
+        "button",
+        {
+          class: "keep__option",
+          type: "button",
+          onclick: () => {
+            resolve(choice);
+            close();
+          },
+        },
+        h("span", { class: "t-name" }, title),
+        h("span", { class: "num" }, sum.cards.toLocaleString(locale)),
+        h("span", { class: "t-note" }, t.account.cards(sum.cards)),
+        h("span", { class: "t-note" }, t.account.unopened(sum.packs)),
+        h("span", { class: "keep__pick" }, t.account.keep),
+      );
     close = openModal(
       h(
         "div",
-        null,
+        { class: "keep" },
         h("h2", null, t.account.conflictTitle),
-        h("p", { class: "muted" }, t.account.conflictText),
-        h(
-          "div",
-          { class: "row" },
-          h("button", { class: "btn btn--primary", onclick: () => pick("remote") }, t.account.keepRemote(r.cards, r.packs)),
-          h("button", { class: "btn", onclick: () => pick("local") }, t.account.keepLocal(l.cards, l.packs)),
-        ),
+        h("p", null, t.account.conflictText),
+        h("div", { class: "keep__options" }, option("remote", t.account.fromAccount, r), option("local", t.account.fromDevice, l)),
       ),
     );
   });
