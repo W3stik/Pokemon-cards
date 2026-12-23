@@ -3,8 +3,12 @@
 //   public/data/scan/index.json   sady a karty v pořadí databáze
 //   public/data/scan/fps.bin      otisky (počet karet × FP_LEN bajtů)
 //   public/data/scan/refs-N.webp  šedé náhledy poskládané do archů (ATLAS_COLS × ATLAS_ROWS)
-// Spouští se ručně po vydání nových sad:  npm run scan-db
-// Obrázky (asi 400 MB) se stahují jednou do .scan-cache (není v gitu).
+// Spouští se ručně po vydání nových sad:
+//   npm run scan-db -- me06 swsh9tg   přidá vyjmenované sady TCGdex na konec databáze. Pozice,
+//                                     id i otisky dosavadních karet se nemění (hlídá to samo);
+//                                     stáhne jen nové obrázky a ty z posledního neplného archu.
+//   npm run scan-db                   celá databáze znovu od začátku (nové pořadí karet)
+// Obrázky (celá databáze asi 400 MB) se stahují jednou do .scan-cache (není v gitu).
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -22,6 +26,12 @@ const SKIP_SERIES = new Set(["tcgp"]);
 const ATLAS_COLS = 64;
 const ATLAS_ROWS = 32;
 const PER_ATLAS = ATLAS_COLS * ATLAS_ROWS;
+/**
+ * Podsady, u kterých TCGdex obrázky neuvádí, ale má je ve složce hlavní sady
+ * (assets.tcgdex.net/en/swsh/swsh11/TG03). Prosinec 2026: ověřeno u všech karet.
+ */
+const IMAGES_IN_PARENT = { swsh9tg: "swsh9", swsh10tg: "swsh10", swsh11tg: "swsh11", swsh12tg: "swsh12", "swsh12.5gg": "swsh12.5", "swsh4.5sv": "swsh4.5" };
+const ADD = process.argv.slice(2);
 await mkdir(join(CACHE, "img"), { recursive: true });
 
 const cached = async (file, make) => {
@@ -35,9 +45,16 @@ const fileOf = (id) => join(CACHE, "img", `${id.replace(/[^\w.-]/g, "_")}-low.we
 const have = (id) => existsSync(fileOf(id)) && statSync(fileOf(id)).size > 0;
 
 // 1) sady a karty
-const list = await cached("sets.json", () => getJson(`${API}/sets`));
-const details = await pool(list, (s) => cached(`set-${s.id}.json`, () => getJson(`${API}/sets/${encodeURIComponent(s.id)}`)), 6);
-const sets = [];
+const loadSet = (id) => getJson(`${API}/sets/${encodeURIComponent(id)}`);
+// Při přidávání zůstanou dosavadní sady na začátku přesně tak, jak jsou.
+const old = ADD.length ? JSON.parse(await readFile(join(OUT, "index.json"), "utf8")) : null;
+const oldFps = old ? await readFile(join(OUT, "fps.bin")) : null;
+const sets = (old?.sets ?? []).map((s) => ({ ...s, cards: s.cards.map(([localId, name]) => ({ id: `${s.id}-${localId}`, localId, name })) }));
+const known = ADD.filter((id) => sets.some((s) => s.id === id));
+if (known.length) throw new Error(`v databázi už je: ${known.join(", ")}`);
+const details = old
+  ? await Promise.all(ADD.map(loadSet))
+  : await pool(await cached("sets.json", () => getJson(`${API}/sets`)), (s) => cached(`set-${s.id}.json`, () => loadSet(s.id)), 6);
 let withoutImage = 0;
 for (const d of details) {
   if (d.error) {
@@ -45,40 +62,45 @@ for (const d of details) {
     continue;
   }
   if (SKIP_SERIES.has(d.serie?.id)) continue;
-  const base = `https://assets.tcgdex.net/en/${d.serie.id}/${d.id}`;
+  const parent = IMAGES_IN_PARENT[d.id];
+  const base = `https://assets.tcgdex.net/en/${d.serie.id}/${parent ?? d.id}`;
   const cards = [];
   for (const c of d.cards ?? []) {
     // adresa obrázku se v databázi neukládá, skládá se ze sady a čísla karty
-    if (c.image === `${base}/${c.localId}`) cards.push({ id: c.id, localId: c.localId, name: c.name });
+    if (parent || c.image === `${base}/${c.localId}`) cards.push({ id: c.id, localId: c.localId, name: c.name });
     else withoutImage++;
   }
   if (cards.length) sets.push({ id: d.id, name: d.name, serie: d.serie.name, year: Number(d.releaseDate?.slice(0, 4)) || 0, base, cards });
 }
 const all = sets.flatMap((s) => s.cards.map((c) => ({ ...c, url: `${s.base}/${c.localId}/low.webp` })));
+// Hotové archy se při přidávání nepřepisují, začíná se tím, který ještě není plný.
+const firstAtlas = old ? Math.floor(old.count / PER_ATLAS) : 0;
+const needed = all.slice(firstAtlas * PER_ATLAS);
 console.log(`${sets.length} sad, ${all.length} karet s obrázkem (${withoutImage} bez obrázku vynecháno)`);
 
 // 2) obrázky
 let done = 0;
 const failed = (
   await pool(
-    all,
+    needed,
     async (c) => {
       if (!have(c.id)) {
         const res = await fetch(c.url, { headers: HEADERS, signal: AbortSignal.timeout(30000) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         await writeFile(fileOf(c.id), Buffer.from(await res.arrayBuffer()));
       }
-      if (++done % 2000 === 0) console.log(`  obrázky ${done}/${all.length}`);
+      if (++done % 2000 === 0) console.log(`  obrázky ${done}/${needed.length}`);
     },
     12,
   )
 ).filter((r) => r?.error).length;
 if (failed) console.log(`nestaženo ${failed} obrázků – tyto karty v databázi nebudou`);
-for (const s of sets) s.cards = s.cards.filter((c) => have(c.id));
+const finished = new Set(all.slice(0, firstAtlas * PER_ATLAS).map((c) => c.id));
+for (const s of sets) s.cards = s.cards.filter((c) => finished.has(c.id) || have(c.id));
 const cards = sets.flatMap((s) => s.cards);
 
 // 3) otisky a náhledy v prohlížeči (dekódování WebP + kód aplikace přes Vite)
-const server = await createServer({ root: ROOT, logLevel: "error", server: { port: 5198 } });
+const server = await createServer({ root: ROOT, logLevel: "error", server: { port: Number(process.env.PORT) || 5198 } });
 await server.listen();
 const browser = await chromium.launch();
 const page = await browser.newPage();
@@ -88,12 +110,13 @@ await page.route("**/scan-img/**", async (route) => {
 });
 await page.goto(server.resolvedUrls.local[0] + "src/scan/fingerprint.ts");
 
-await rm(OUT, { recursive: true, force: true });
+if (!old) await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
-const fps = [];
+const fpLen = old ? oldFps.length / old.count : 0;
+const fps = old ? [oldFps.subarray(0, firstAtlas * PER_ATLAS * fpLen)] : [];
 let atlasBytes = 0;
 const atlases = Math.ceil(cards.length / PER_ATLAS);
-for (let a = 0; a < atlases; a++) {
+for (let a = firstAtlas; a < atlases; a++) {
   const ids = cards.slice(a * PER_ATLAS, (a + 1) * PER_ATLAS).map((c) => c.id);
   const part = await page.evaluate(
     async ({ ids, ATLAS_COLS, ATLAS_ROWS }) => {
@@ -140,7 +163,13 @@ for (let a = 0; a < atlases; a++) {
     { ids, ATLAS_COLS, ATLAS_ROWS },
   );
   if (part.bad.length) throw new Error(`obrázky nejdou dekódovat (smaž je z .scan-cache/img a spusť znovu): ${part.bad.join(", ")}`);
-  fps.push(Buffer.from(part.fps, "base64"));
+  const partFps = Buffer.from(part.fps, "base64");
+  if (old && a === firstAtlas) {
+    // Znovu spočítané otisky dosavadních karet musí být bajt po bajtu stejné, jinak se posunulo pořadí.
+    const before = oldFps.subarray(a * PER_ATLAS * fpLen);
+    if (!before.equals(partFps.subarray(0, before.length))) throw new Error("otisky dosavadních karet nesedí, databáze zůstala beze změny");
+  }
+  fps.push(partFps);
   const atlas = Buffer.from(part.atlas, "base64");
   atlasBytes += atlas.length;
   await writeFile(join(OUT, `refs-${a}.webp`), atlas);
