@@ -1,5 +1,5 @@
 // Kouřový test celé aplikace v Chromiu (Playwright): přihlášení → obchod (éry) → regál → otevření
-// balíčku (3D model ve WebGL) → album → 3D detail karty (Esc, Zpět) → statistiky →
+// balíčku (3D model ve WebGL) → album → 3D detail karty (Esc, Zpět) → směna → vitrína → statistiky →
 // přehrání god packu ze Síně slávy (klávesnicí). Obrázky a API se
 // podvrhují, takže test běží i bez internetu a nezávisí na cizích serverech.
 // Spouští se i v CI před každým nasazením (.github/workflows/pages.yml).
@@ -276,10 +276,28 @@ try {
   await page.goto(`${url}#/album`);
   await page.waitForSelector(".album-set");
   await page.locator(".album-set").first().click();
-  await page.waitForSelector(".album-tile");
-  await page.selectOption('select[aria-label="Zobrazit"]', "owned");
-  check((await page.locator(".album-tile").count()) > 0, "album ukazuje získané karty");
-  await page.locator(".album-tile").first().click();
+  const tiles = page.locator(".set-album__grid .tile");
+  await tiles.first().waitFor();
+  const allTiles = await tiles.count();
+  // první karty jsou v horní třetině obrazovky
+  check((await tiles.first().boundingBox()).y < 844 / 3 + 5, "album sady začíná kartami v horní třetině obrazovky");
+  await page.locator(".find__missing").click();
+  const missingTiles = await tiles.count();
+  check(missingTiles > 0 && missingTiles < allTiles && (await page.locator(".set-album__grid .tile:not(.tile--missing)").count()) === 0, "tlačítko Chybí ukáže jen chybějící čísla");
+  await page.locator(".find__missing").click();
+  await page.locator(".find__input").fill("7");
+  await page.waitForFunction(() => document.querySelectorAll(".set-album__grid .tile").length === 1).catch(() => undefined);
+  check((await tiles.count()) === 1, "hledání čísla ukáže právě tu kartu");
+  await page.locator(".find__input").fill("");
+  await page.waitForFunction((n) => document.querySelectorAll(".set-album__grid .tile").length === n, allTiles);
+  await page.locator(".find .btn", { hasText: "Filtry" }).click();
+  await page.locator(".modal").getByRole("button", { name: "Mám", exact: true }).click();
+  await page.locator(".modal .btn--primary").click();
+  await page.locator(".modal").waitFor({ state: "detached" });
+  check((await tiles.count()) === allTiles - missingTiles && (await tiles.count()) > 0, "album ukazuje získané karty");
+  check(await noHorizontalScroll(), "album sady nepřetéká do šířky");
+  await page.screenshot({ path: join(SHOTS, "5a-album.png") });
+  await tiles.first().click();
   await page.waitForSelector(".modal .card3d");
   await page.getByRole("button", { name: "Otočit" }).click();
   await page.waitForTimeout(1200);
@@ -300,7 +318,7 @@ try {
     (await page.locator(".modal").count()) === 0 && (await page.evaluate(() => location.hash)) === albumHash,
     "Zpět zavře detail karty a album zůstane otevřené",
   );
-  await page.locator(".album-tile").first().click();
+  await tiles.first().click();
   await page.waitForSelector(".modal .card3d");
   let outside = 0;
   for (let i = 0; i < 20; i++) {
@@ -308,6 +326,13 @@ try {
     if (!(await page.evaluate(() => !!document.activeElement?.closest(".modal")))) outside++;
   }
   check(outside === 0, "Tab zůstává uvnitř okna");
+  // sousední čísla jdou projít bez zavření detailu, i když chybí
+  const nameBefore = await page.locator(".detail__who").textContent();
+  await page.locator(".near__card--next").click();
+  await page.waitForSelector(".modal .card3d");
+  check((await page.locator(".modal").count()) === 1 && (await page.locator(".detail__who").textContent()) !== nameBefore, "detail přejde na další číslo sady");
+  await page.keyboard.press("ArrowLeft");
+  check((await page.locator(".detail__who").textContent()) === nameBefore, "šipka vlevo vrátí předchozí číslo");
 
   // Statistiky: měřák štěstí a Síň slávy (detail karty se při přechodu sám zavře)
   await page.goto(`${url}#/stats`);
@@ -426,6 +451,120 @@ try {
   await signIn(page, "tester", "tajne123");
   check(Object.keys(JSON.parse(await progress())[0]).length > 0, "po novém přihlášení je sbírka zpátky");
 
+  // Směna duplikátů a vitrína: vlastní hráč s danou sbírkou a cenami, aby byly výsledky pevné
+  const tradePage = await openPage("cs-CZ");
+  active = tradePage;
+  tradePage.on("pageerror", (e) => errors.push(String(e)));
+  const priced = { "me55-1": 0.1, "me55-2": 1, "me55-3": 0.2, "me55-5": 500 };
+  await tradePage.context().route(/data\/prices\.json/, (r) =>
+    r.fulfill({ json: { updated: new Date().toISOString(), source: "tcgdex", cards: Object.fromEntries(Object.entries(priced).map(([id, eur]) => [id, { eur }])) } }),
+  );
+  await tradePage.context().route(/supabase\.co\//, fakeSupabase);
+  await tradePage.goto(url);
+  await tradePage.waitForSelector(".login");
+  await tradePage.evaluate(() => {
+    localStorage.setItem("pokemon-packs:session", JSON.stringify({ accessToken: "tok-trader", refreshToken: "ref-trader", userId: "trader", username: "trader", expiresAt: Date.now() / 1000 + 9e6 }));
+    localStorage.setItem("pokemon-packs:cloud-sync", JSON.stringify({ syncedAt: null, dirty: true, owner: "trader" }));
+    localStorage.setItem("pokemon-packs:state:v1", JSON.stringify({ version: 1, packs: {}, collection: { "me55-1|normal": 31, "me55-3|normal": 2 }, opened: { me55: 3 }, real: { "base1-4|normal": 1 } }));
+  });
+  await tradePage.reload();
+  const saved = () => tradePage.evaluate(() => JSON.parse(localStorage.getItem("pokemon-packs:state:v1")));
+  await tradePage.goto(url + "#/album/me55");
+  await tradePage.locator(".set-album__grid .tile").nth(1).click();
+  await tradePage.getByRole("link", { name: "Vyměnit za duplikáty" }).click();
+  await tradePage.waitForSelector(".trade__group");
+  const swap = tradePage.locator(".trade__actions .btn").nth(1);
+  check(tradePage.url().endsWith("#/trade/me55-2") && (await swap.isDisabled()), "chybějící karta vede na směnu, prázdná nabídka nejde vyměnit");
+  await tradePage.getByRole("button", { name: /^Přidat kus/ }).first().click();
+  check((await tradePage.locator(".trade__sum").textContent()).includes("Ještě chybí") && (await swap.isDisabled()), "malá nabídka ukáže, kolik ještě chybí");
+  await tradePage.getByRole("button", { name: "Vybrat za mě" }).click();
+  check(await swap.isEnabled(), "Vybrat za mě sestaví nabídku, která stačí");
+  await tradePage.waitForTimeout(600);
+  await tradePage.screenshot({ path: join(SHOTS, "12-trade.png") });
+  check(await tradePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "směna nepřetéká do šířky");
+  // druhé okno mezitím duplikáty utratí: nabídka se srovná a nic neodejde
+  const other = await tradePage.context().newPage();
+  await other.goto(url + "#/more");
+  await swap.click();
+  await tradePage.waitForSelector(".trade-ask");
+  await other.evaluate(() => {
+    const key = "pokemon-packs:state:v1";
+    const s = JSON.parse(localStorage.getItem(key));
+    s.collection["me55-1|normal"] = 3;
+    localStorage.setItem(key, JSON.stringify(s));
+  });
+  await tradePage.waitForTimeout(200);
+  await tradePage.locator(".trade-ask .btn--primary").click();
+  check((await tradePage.locator(".trade__sum .is-error").textContent()) === "Tolik kusů navíc už nemáš. Vyber znovu.", "směna pozná, že kusy mezitím odešly v jiném okně");
+  check((await saved()).collection["me55-1|normal"] === 3 && !(await saved()).collection["me55-2|normal"], "neúspěšná směna nic nevzala ani nepřidala");
+  check((await tradePage.getByText("Všechny tvoje duplikáty dají").count()) === 1, "když duplikáty nestačí, směna řekne kolik chybí");
+  await other.evaluate(() => {
+    const key = "pokemon-packs:state:v1";
+    const s = JSON.parse(localStorage.getItem(key));
+    s.collection["me55-1|normal"] = 31;
+    localStorage.setItem(key, JSON.stringify(s));
+  });
+  await other.close();
+  await tradePage.getByRole("button", { name: "Vybrat za mě" }).click();
+  await swap.click();
+  const leaving = await tradePage.locator(".trade-ask li b").evaluateAll((els) => els.reduce((n, e) => n + parseInt(e.textContent, 10), 0));
+  await tradePage.locator(".trade-ask .btn--primary").click();
+  await tradePage.waitForSelector(".arrival h1");
+  const traded = (await saved()).collection;
+  check(traded["me55-2|normal"] === 1 && traded["me55-1|normal"] + traded["me55-3|normal"] === 33 - leaving, `směna vzala přesně ${leaving} potvrzených kusů a přidala kartu`);
+  await tradePage.waitForTimeout(2500);
+  check((await tradePage.locator(".arrival .pcard").count()) === 1 && (await tradePage.locator(".arrival h1").textContent()).startsWith("Máš novou kartu"), "vyměněná karta se odhalí");
+  await tradePage.screenshot({ path: join(SHOTS, "13-arrival.png") });
+  for (const [id, text] of [["me55-2", "Tuhle kartu už máš."], ["me55-4", "Karta nemá cenu, vyměnit ji nejde."], ["nic-1", "Tuhle kartu aplikace nezná."]]) {
+    await tradePage.goto(`${url}#/trade/${id}`);
+    check(await tradePage.locator("#view").getByText(text).last().waitFor({ timeout: 5000 }).then(() => true, () => false), `směna ohlásí: ${text}`);
+  }
+
+  // Vitrína: přidání ze hry i ze skutečných karet, přesun klávesnicí i tažením, odebrání
+  await tradePage.goto(url + "#/showcase");
+  const slots = tradePage.locator(".vitrine__slot");
+  await slots.first().waitFor();
+  check((await slots.count()) === 9 && (await tradePage.locator(".vitrine__slot .pcard").count()) === 0, "prázdná vitrína má devět míst");
+  await slots.nth(0).click();
+  await tradePage.locator(".picker__grid button").first().click();
+  await tradePage.waitForSelector(".vitrine__slot .pcard");
+  await slots.nth(1).click();
+  await tradePage.locator(".picker").getByRole("button", { name: "Skutečné" }).click();
+  await tradePage.locator('.picker__grid button[aria-label*="Charizard"]').click();
+  await tradePage.waitForFunction(() => document.querySelectorAll(".vitrine__slot .pcard").length === 2);
+  const layout = async () => (await saved()).showcase.map((c) => `${c.slot}:${c.from}`).join();
+  check((await layout()) === "0:game,1:real", "do vitríny jde dát karta z balíčků i skutečná");
+  await tradePage.reload();
+  await tradePage.waitForSelector(".vitrine__slot .pcard");
+  check(Object.keys((await saved()).collection).length > 0 && (await tradePage.locator(".vitrine__slot .pcard").count()) === 2, "vitrína i sbírka po obnovení stránky zůstanou");
+  await tradePage.getByRole("button", { name: "Upravit" }).click();
+  await slots.nth(0).focus();
+  await tradePage.keyboard.press("Enter");
+  await tradePage.getByRole("button", { name: "Přesunout" }).press("Enter");
+  await tradePage.keyboard.press("ArrowDown");
+  await tradePage.keyboard.press("Enter");
+  await tradePage.waitForTimeout(300);
+  check((await layout()) === "1:real,3:game", "kartu ve vitríně jde přesunout klávesnicí");
+  const from = await slots.nth(1).boundingBox();
+  const onto = await slots.nth(5).boundingBox();
+  await tradePage.mouse.move(from.x + 40, from.y + 60);
+  await tradePage.mouse.down();
+  await tradePage.mouse.move(onto.x + 40, onto.y + 60, { steps: 6 });
+  await tradePage.mouse.up();
+  await tradePage.waitForTimeout(300);
+  check((await layout()) === "3:game,5:real" && (await tradePage.locator(".picker, .is-selected").count()) === 0, "kartu ve vitríně jde přetáhnout na jiné místo");
+  await tradePage.screenshot({ path: join(SHOTS, "14-showcase.png") });
+  await slots.nth(5).click();
+  await tradePage.getByRole("button", { name: "Odebrat" }).click();
+  await tradePage.waitForTimeout(300);
+  await slots.nth(3).focus();
+  await tradePage.keyboard.press("Delete");
+  await tradePage.waitForTimeout(300);
+  check((await layout()) === "" && (await saved()).real["base1-4|normal"] === 1, "odebrání z vitríny kartu ve sbírce nechá");
+  check(await tradePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "vitrína nepřetéká do šířky");
+  await tradePage.context().close();
+  active = page;
+
   check(errors.length === 0, `bez chyb JavaScriptu${errors.length ? `: ${errors.join(" | ")}` : ""}`);
 
   // Angličtina: prohlížeč v angličtině dostane celou aplikaci anglicky (bez českých znaků),
@@ -453,7 +592,7 @@ try {
   );
   check((await enPage.locator("h1").first().textContent()) === "Shop", "anglický prohlížeč: obchod je anglicky");
   check((await enPage.evaluate(() => document.documentElement.lang)) === "en", "anglický prohlížeč: jazyk stránky en");
-  for (const route of ["#/shop", "#/open", "#/album", "#/stats", "#/more", "#/cards"]) {
+  for (const route of ["#/shop", "#/open", "#/album", "#/album/me55", "#/showcase", "#/trade/me55-2", "#/stats", "#/more", "#/cards"]) {
     await enPage.goto(url + route);
     await enPage.waitForTimeout(600);
     const left = await czechLeft();
