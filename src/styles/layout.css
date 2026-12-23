@@ -1,15 +1,32 @@
 /* --- Rozvržení ------------------------------------------------------------ */
 
-.topbar {
+:root {
+  /* výška upozornění nad horní lištou, nastavuje main.ts */
+  --banner-h: 0px;
+  --safe-top: env(safe-area-inset-top);
+}
+
+/* pod upozorněním už lišta telefonu není */
+:root:has(.banners > *) {
+  --safe-top: 0px;
+}
+
+.banners {
   position: sticky;
   top: 0;
+  z-index: 25;
+}
+
+.topbar {
+  position: sticky;
+  top: var(--banner-h);
   z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  height: calc(var(--topbar-h) + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) max(var(--gutter), calc((100vw - var(--side) - var(--page)) / 2 + var(--gutter))) 0;
+  height: calc(var(--topbar-h) + var(--safe-top));
+  padding: var(--safe-top) max(var(--gutter), calc((100vw - var(--side) - var(--page)) / 2 + var(--gutter))) 0;
   background: var(--ground);
 }
 

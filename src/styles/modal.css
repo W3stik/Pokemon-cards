@@ -6,7 +6,8 @@
   z-index: 50;
   display: grid;
   place-items: center;
-  padding: 24px;
+  /* výška horní lišty zůstává volná: tam se ukazují hlášky, i když je okno otevřené */
+  padding: calc(var(--safe-top) + var(--topbar-h) + 4px) 24px 24px;
   /* bez rozmazání pozadí: přes celou obrazovku by telefon zdržovalo */
   background: rgb(0 0 0 / 0.66);
   animation: fade-in var(--dur) var(--ease-out);
@@ -20,7 +21,7 @@
 .modal__box {
   position: relative;
   width: min(560px, 100%);
-  max-height: calc(100dvh - 48px);
+  max-height: calc(100dvh - var(--safe-top) - var(--topbar-h) - 28px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 24px;
@@ -66,7 +67,7 @@
 
   .modal__box {
     width: 100%;
-    max-height: calc(100dvh - env(safe-area-inset-top) - 28px);
+    max-height: calc(100dvh - var(--safe-top) - var(--topbar-h) - 4px);
     padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
     border-radius: var(--r-sheet) var(--r-sheet) 0 0;
     animation: sheet-in var(--dur-slow) var(--ease-out);
@@ -81,6 +82,53 @@
 @keyframes sheet-in {
   from {
     transform: translateY(80px);
+  }
+}
+
+/* Dvě sbírky na výběr (sync.ts): celá plocha je tlačítko, žádná není předem vybraná */
+.keep > p {
+  max-width: 52ch;
+}
+
+.keep__options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.keep__option {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 4px;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: var(--raise);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.keep__option .num {
+  margin: 14px 0 4px;
+  font-size: 2.9rem;
+  font-stretch: 62%;
+}
+
+.keep__pick {
+  margin-top: 16px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+@media (hover: hover) {
+  .keep__option:hover {
+    background: color-mix(in srgb, var(--raise), var(--ink) 9%);
   }
 }
 

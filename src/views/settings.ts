@@ -1,8 +1,10 @@
 import { lang, langPref, locale, setLangPref, t } from "../i18n";
 import { isPersisted, lastBackup, markBackup } from "../storage";
-import { accountSection } from "./account";
+import { accountSection, deleteAccountRow } from "./account";
 import { exportState, importState, parseBackup, resetState, stateSummary } from "../store";
 import { h, toast } from "../ui/dom";
+import { icon } from "../ui/icons";
+import { buttonGroup } from "../ui/kit";
 import { listRow } from "../ui/parts";
 import { CHARGE_MS, type Tier } from "../ui/reveal";
 import { fxPrefs, setFxPrefs, sfxCharge, sfxFlip, sfxGodPack, sfxHit, sfxSwipe, sfxTear, unlockAudio } from "../ui/sfx";
@@ -23,7 +25,7 @@ function fxToggle(key: "sound" | "vibrate", label: string, note?: string, onChan
       }
     },
   });
-  return h("label", { class: "check" }, input, h("span", null, label, note ? h("small", { class: "muted" }, ` – ${note}`) : null));
+  return h("label", { class: "check" }, h("span", null, label, note ? h("small", { class: "t-note" }, note) : null), input);
 }
 
 function volumeSlider(): HTMLElement {
@@ -35,7 +37,13 @@ function volumeSlider(): HTMLElement {
     value: String(Math.round(fxPrefs().volume * 100)),
     "aria-label": t.settings.volume,
   });
-  input.addEventListener("input", () => setFxPrefs({ volume: Number(input.value) / 100 }));
+  // vyplněná část drážky
+  const fill = () => input.style.setProperty("--value", `${input.value}%`);
+  fill();
+  input.addEventListener("input", () => {
+    fill();
+    setFxPrefs({ volume: Number(input.value) / 100 });
+  });
   // po puštění posuvníku ukázka nové hlasitosti
   input.addEventListener("change", () => {
     unlockAudio();
@@ -53,35 +61,35 @@ function previewRare(tier: Tier) {
   setTimeout(() => sfxHit(({ 0: 4, 1: 4, 2: 6, 3: 8, 4: 9 } as const)[tier]), ms + 300);
 }
 
-function soundPreview(): HTMLElement {
-  const sample = (label: string, play: () => void) =>
-    h("button", { class: "btn btn--sample", onclick: () => (unlockAudio(), play()) }, label);
+/** Ukázky zvuků: výběr a jedno tlačítko, které vybraný zvuk přehraje. */
+function soundSample(): HTMLElement {
+  const samples: [label: string, play: () => void][] = [
+    [t.settings.sampleTear, sfxTear],
+    [t.settings.sampleSwipe, () => sfxSwipe(Math.random() < 0.5 ? -1 : 1)],
+    ["Double Rare", () => previewRare(1)],
+    ["Illustration Rare, Ultra Rare", () => previewRare(2)],
+    ["Special Illustration Rare", () => previewRare(3)],
+    [t.settings.sampleGold, () => previewRare(4)],
+    ["God pack", sfxGodPack],
+  ];
+  const select = h("select", null, ...samples.map(([label], i) => h("option", { value: String(i) }, label)));
+  const play = () => {
+    unlockAudio();
+    samples[Number(select.value)][1]();
+  };
   return h(
     "div",
-    null,
-    h("p", { class: "muted small" }, t.settings.samples),
-    h(
-      "div",
-      { class: "row" },
-      sample(t.settings.sampleTear, sfxTear),
-      sample(t.settings.sampleSwipe, () => sfxSwipe(Math.random() < 0.5 ? -1 : 1)),
-      sample("RR", () => previewRare(1)),
-      sample("IR / UR", () => previewRare(2)),
-      sample("SIR", () => previewRare(3)),
-      sample(t.settings.sampleGold, () => previewRare(4)),
-      sample("God pack", sfxGodPack),
-    ),
+    { class: "sample" },
+    h("label", { class: "field" }, h("span", null, t.settings.samples), select),
+    h("button", { class: "btn", type: "button", onclick: play }, icon("play"), t.settings.play),
   );
 }
 
-/** Hlasitost a ukázky mají smysl jen se zapnutým zvukem: jinak jsou zašedlé a s vysvětlením. */
+/** Hlasitost a ukázky mají smysl jen se zapnutým zvukem, jinak nejsou vidět. */
 function soundControls(): { el: HTMLElement; sync: () => void } {
-  const note = h("p", { class: "muted small" }, t.settings.soundIsOff);
-  const el = h("div", null, volumeSlider(), soundPreview(), note);
+  const el = h("div", null, volumeSlider(), soundSample());
   const sync = () => {
-    const on = fxPrefs().sound;
-    el.querySelectorAll<HTMLInputElement | HTMLButtonElement>("input, button").forEach((c) => (c.disabled = !on));
-    note.classList.toggle("hidden", on);
+    el.hidden = !fxPrefs().sound;
   };
   sync();
   return { el, sync };
@@ -136,7 +144,7 @@ export function renderSettings(root: HTMLElement) {
     },
   });
 
-  const status = h("p", { class: "muted small" });
+  const status = h("p", { class: "t-note" });
   const refreshStatus = async () => {
     const at = lastBackup();
     const persisted = await isPersisted();
@@ -145,33 +153,61 @@ export function renderSettings(root: HTMLElement) {
   };
   refreshStatus();
 
+  const link = (href: string, label: string) => h("a", { href, target: "_blank", rel: "noopener" }, label);
   root.append(
-    h("section", { class: "view-head" }, h("h1", null, t.settings.title)),
+    h("h1", null, t.settings.title),
     h(
       "div",
       { class: "settings" },
-      accountSection(),
       h(
-        "section",
-        { class: "panel" },
-        h("h2", null, t.settings.soundTitle),
-        fxToggle("sound", t.settings.sound, undefined, sound.sync),
-        sound.el,
-        fxToggle("vibrate", t.settings.vibrate, "vibrate" in navigator ? undefined : t.settings.noVibrate),
+        "div",
+        { class: "settings__group" },
+        accountSection(),
+        h(
+          "section",
+          null,
+          h("h2", null, t.settings.backupTitle),
+          h("p", null, t.settings.backupIntro),
+          buttonGroup(
+            t.settings.backupTitle,
+            h(
+              "button",
+              {
+                class: "btn",
+                type: "button",
+                onclick: () => {
+                  download(`booster-lab-${new Date().toISOString().slice(0, 10)}.json`, exportState());
+                  markBackup();
+                  refreshStatus();
+                },
+              },
+              t.settings.download,
+            ),
+            h("button", { class: "btn", type: "button", onclick: () => fileInput.click() }, t.settings.upload),
+          ),
+          fileInput,
+          status,
+        ),
       ),
-      h("section", { class: "panel panel--row" }, h("h2", null, t.settings.languageTitle), languageSelect()),
+      h(
+        "div",
+        { class: "settings__group" },
+        h(
+          "section",
+          null,
+          h("h2", null, t.settings.soundTitle),
+          fxToggle("sound", t.settings.sound, undefined, sound.sync),
+          sound.el,
+          fxToggle("vibrate", t.settings.vibrate, "vibrate" in navigator ? undefined : t.settings.noVibrate),
+        ),
+        h("section", null, h("h2", null, t.settings.languageTitle), languageSelect()),
+      ),
+      // mazání stranou od běžných voleb, na telefonu až pod nimi
       h(
         "section",
-        { class: "panel" },
-        h("h2", null, t.settings.backupTitle),
-        h("p", { class: "muted" }, t.settings.backupIntro),
-        listRow("download", t.settings.download, () => {
-          download(`booster-lab-${new Date().toISOString().slice(0, 10)}.json`, exportState());
-          markBackup();
-          refreshStatus();
-        }),
-        listRow("upload", t.settings.upload, () => fileInput.click()),
-        fileInput,
+        { class: "settings__danger" },
+        h("h2", null, t.settings.dangerTitle),
+        h("p", { class: "t-note" }, t.settings.dangerNote),
         listRow(
           "trash",
           t.settings.reset,
@@ -183,37 +219,17 @@ export function renderSettings(root: HTMLElement) {
           },
           true,
         ),
-        status,
+        ...deleteAccountRow(),
       ),
       h(
         "section",
-        { class: "panel panel--quiet" },
+        { class: "settings__about" },
         h("h2", null, t.settings.dataTitle),
-        h(
-          "ul",
-          { class: "plain" },
-          h(
-            "li",
-            null,
-            t.settings.dataCards,
-            h("a", { href: "https://github.com/PokemonTCG/pokemon-tcg-data", target: "_blank", rel: "noopener" }, "PokemonTCG/pokemon-tcg-data"),
-            t.settings.dataCardsNote,
-          ),
-          h(
-            "li",
-            null,
-            t.settings.dataPrices,
-            h("a", { href: "https://tcgdex.dev", target: "_blank", rel: "noopener" }, "TCGdex"),
-            t.settings.dataPricesNote,
-          ),
-          h("li", null, t.settings.dataOdds),
-        ),
-      ),
-      h(
-        "section",
-        { class: "panel panel--quiet" },
+        h("p", null, t.settings.dataCards, link("https://github.com/PokemonTCG/pokemon-tcg-data", "PokemonTCG/pokemon-tcg-data"), t.settings.dataCardsNote),
+        h("p", null, t.settings.dataPrices, link("https://tcgdex.dev", "TCGdex"), t.settings.dataPricesNote),
+        h("p", null, t.settings.dataOdds),
         h("h2", null, t.settings.disclaimerTitle),
-        h("p", { class: "muted" }, t.settings.disclaimer),
+        h("p", null, t.settings.disclaimer),
       ),
     ),
   );

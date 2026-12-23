@@ -1,25 +1,25 @@
-// Statistiky: měřák štěstí (kolik vzácných karet padlo proti očekávání podle šancí)
-// a Síň slávy (natrvalo uložené balíčky s opravdu dobrými kartami).
-import { loadCards, loadSets, setIdOfCard, setOfCard } from "../data";
+// Statistiky: nejdřív věta, jak na tom hráč se štěstím je, pod ní počty podle vzácnosti
+// (výpočet v luck.ts) a Síň slávy (natrvalo uložené god packy).
+import { cardNumber, loadCards, loadSets, setIdOfCard } from "../data";
 import { locale, t } from "../i18n";
-import { expectedPerPack, packProfile, rarityInfo } from "../odds";
-import { addPrice, formatTotal, loadSetPrices, type PriceTotal, variantPrice } from "../prices";
+import { deviation, type LuckRow, luckRows, luckSummary, tooEarly, USUAL } from "../luck";
+import { packProfile, rarityInfo } from "../odds";
+import { addPrice, loadSetPrices, type PriceTotal, variantPrice } from "../prices";
 import { addToHall, getState, type PullRecord } from "../store";
 import type { Card, SetInfo, Variant } from "../types";
 import { h } from "../ui/dom";
 import { cardEl } from "../ui/holo";
-import { icon } from "../ui/icons";
+import { num, pricePair, rarityMark, segment, tearStrip } from "../ui/kit";
+import { packThumb } from "../ui/pack";
 import { backLink, emptyState } from "../ui/parts";
 import { setStyle } from "../ui/theme";
 import { openCardModal } from "./cardModal";
 
 const dateFmt = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
-const num = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-const small = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-/** Očekávaný počet: malé hodnoty se dvěma desetinnými místy (0,04 místo 0). */
-const expectedText = (v: number) => (v > 0 && v < 0.1 ? small.format(v) : num.format(v));
-/** Měřák počítá s raritami od Double Rare výš (běžné karty padají pořád). */
-const LUCK_MIN_RANK = 4;
+const decimals = (digits: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: digits });
+const [whole, tenths, hundredths] = [0, 1, 2].map(decimals);
+/** Očekávaný počet: čím menší, tím víc desetinných míst (0,04 místo 0). */
+const expectedText = (v: number) => (v >= 10 ? whole : v >= 0.1 ? tenths : hundredths).format(v);
 
 async function cardsById(setIds: string[]): Promise<Map<string, Card>> {
   const map = new Map<string, Card>();
@@ -29,146 +29,150 @@ async function cardsById(setIds: string[]): Promise<Map<string, Card>> {
 
 // --- Měřák štěstí -------------------------------------------------------------
 
-interface LuckRow {
-  rarity: string;
-  actual: number;
-  expected: number;
+/**
+ * Místo v podkladu je obvyklé rozmezí, karta leží tam, kam se hráč trefil: v něm, vlevo (míň)
+ * nebo vpravo (víc). Vodorovně je velikost odchylky, proto jsou řádky srovnatelné bez ohledu
+ * na to, jestli se čekaly tři karty, nebo tři sta.
+ */
+function gauge(actual: number, expected: number): HTMLElement {
+  const d = deviation(actual, expected);
+  // okraj se nikdy nedosáhne: i obří štěstí má kam růst
+  const place = (v: number) => 50 + (50 * v) / (Math.abs(v) + 2);
+  const label = d >= USUAL ? t.stats.gaugeMore : d <= -USUAL ? t.stats.gaugeLess : t.stats.gaugeUsual;
+  return h(
+    "span",
+    { class: "gauge", role: "img", "aria-label": label, style: `--from: ${place(-USUAL).toFixed(1)}%; --at: ${place(d).toFixed(1)}%` },
+    h("i"),
+  );
 }
 
-function luckRows(sets: SetInfo[], cards: Map<string, Card>, setFilter: string): LuckRow[] {
-  const { opened, collection } = getState();
-  const rows = new Map<string, LuckRow>();
-  const row = (rarity: string) => {
-    let r = rows.get(rarity);
-    if (!r) rows.set(rarity, (r = { rarity, actual: 0, expected: 0 }));
-    return r;
-  };
-  for (const set of sets) {
-    if (setFilter && set.id !== setFilter) continue;
-    const packs = opened[set.id] ?? 0;
-    if (!packs) continue;
-    const pool = new Map<string, number>();
-    for (const c of cards.values()) if (setOfCard(c.id, sets)?.id === set.id) pool.set(c.rarity, (pool.get(c.rarity) ?? 0) + 1);
-    for (const [rarity, perPack] of expectedPerPack(packProfile(set.id), pool)) {
-      if (rarityInfo(rarity).rank >= LUCK_MIN_RANK) row(rarity).expected += perPack * packs;
-    }
-  }
-  // Skutečně vytažené: všechny kusy ve sbírce (karty se z ní nikdy neodebírají).
-  for (const [key, n] of Object.entries(collection)) {
-    const card = cards.get(key.slice(0, key.lastIndexOf("|")));
-    if (!card || rarityInfo(card.rarity).rank < LUCK_MIN_RANK) continue;
-    if (setFilter && setOfCard(card.id, sets)?.id !== setFilter) continue;
-    row(card.rarity).actual += n;
-  }
-  return [...rows.values()]
-    .filter((r) => r.actual > 0 || r.expected >= 0.05)
-    .sort((a, b) => rarityInfo(b.rarity).rank - rarityInfo(a.rarity).rank || b.expected - a.expected);
-}
+const luckCount = (actual: number, expected: number) =>
+  h("span", { class: "luck__count" }, h("span", { class: "luck__have" }, actual), " ", h("span", { class: "t-note" }, t.stats.expected(expectedText(expected))));
 
-interface Verdict {
-  text: string;
-  tone: string;
-  /** Kolikrát víc (méně) vzácných karet, než odpovídá šancím. */
-  ratio?: string;
-}
-
-function verdict(rows: LuckRow[]): Verdict {
-  // Souhrn jen ze vzácnějších (od Illustration Rare), Double Rare padá skoro v každém pátém balíčku.
-  const rare = rows.filter((r) => rarityInfo(r.rarity).rank >= 6);
-  const actual = rare.reduce((n, r) => n + r.actual, 0);
-  const expected = rare.reduce((n, r) => n + r.expected, 0);
-  if (expected < 3) return { text: t.stats.tooFew, tone: "neutral" };
-  const ratio = actual / expected;
-  const times = num.format(ratio);
-  if (ratio >= 1.3) return { text: t.stats.lucky(actual, num.format(expected)), tone: "good", ratio: times };
-  if (ratio <= 0.77) return { text: t.stats.unlucky(actual, num.format(expected)), tone: "bad", ratio: times };
-  return { text: t.stats.normal(actual, num.format(expected)), tone: "neutral", ratio: times };
-}
+const luckRow = (r: LuckRow, measured: boolean) =>
+  h(
+    "li",
+    { class: "luck__row" },
+    rarityMark(r.rarity, r.actual > 0),
+    h("span", { class: "luck__rarity" }, r.rarity),
+    luckCount(r.actual, r.expected),
+    measured ? gauge(r.actual, r.expected) : null,
+  );
 
 function luckSection(sets: SetInfo[], cards: Map<string, Card>): HTMLElement {
   const opened = getState().opened;
   const openedSets = sets.filter((s) => opened[s.id]);
-  const body = h("div");
+  const verdict = h("p", { class: "luck__verdict t-hero", role: "status" });
+  const total = h("div", { class: "luck__total" });
+  const list = h("ul", { class: "luck__rows" });
+  // rarity, u kterých počty zatím nic neříkají: stranou a bez měření
+  const early = h("ul", { class: "luck__rows luck__rows--early" });
+  const earlyHead = h("h3", null, t.stats.early);
+  const note = h("p", { class: "t-note luck__note" });
+  const detail = h("div", { class: "luck__detail" }, h("h2", null, t.stats.luckTitle), list, earlyHead, early, note);
   const select = h(
     "select",
     { "aria-label": t.stats.setFilter },
     h("option", { value: "" }, t.stats.allSets),
-    ...openedSets.map((s) => h("option", { value: s.id }, `${s.name} (${opened[s.id]}×)`)),
+    ...openedSets.map((s) => h("option", { value: s.id }, `${s.name} (${opened[s.id]})`)),
   );
   const render = () => {
-    const rows = luckRows(sets, cards, select.value);
-    // sady, u kterých očekávaný počet nestojí na měření
-    const estimated = openedSets.filter((s) => packProfile(s.id).basis && (!select.value || s.id === select.value)).map((s) => s.name);
-    const v: Verdict = rows.length ? verdict(rows) : { text: t.stats.noneOpened, tone: "neutral" };
-    body.replaceChildren(
-      h("div", { class: `luck__verdict luck__verdict--${v.tone}` }, v.ratio ? h("strong", null, `${v.ratio}×`) : null, h("p", null, v.text)),
-      rows.length
-        ? h(
-            "table",
-            { class: "luck__table" },
-            h("thead", null, h("tr", null, h("th", { colspan: "2" }, t.stats.rarity), h("th", null, t.stats.have), h("th", null, t.stats.expected))),
-            h(
-              "tbody",
-              null,
-              ...rows.map((r) => {
-                const ratio = r.expected > 0 ? r.actual / r.expected : r.actual > 0 ? Infinity : 1;
-                const info = rarityInfo(r.rarity);
-                return h(
-                  "tr",
-                  null,
-                  h("td", null, h("span", { class: "rarity", style: `--rc: ${info.color}` }, info.short)),
-                  h("td", null, r.rarity, luckBar(ratio, Math.abs(r.actual - r.expected) >= 1)),
-                  h("td", null, h("strong", null, String(r.actual))),
-                  h("td", { class: "muted" }, expectedText(r.expected)),
-                );
-              }),
-            ),
-          )
-        : "",
-      rows.length ? h("p", { class: "muted small" }, t.stats.expectedNote, estimated.length ? ` ${t.stats.estimatedSets(estimated.join(", "))}` : "") : "",
+    const picked = openedSets.filter((s) => !select.value || s.id === select.value);
+    const rows = luckRows(getState(), sets, cards, select.value);
+    const sum = luckSummary(
+      rows,
+      picked.reduce((n, s) => n + opened[s.id], 0),
     );
+    const expected = Math.round(sum.expected);
+    verdict.textContent =
+      sum.mood === "none"
+        ? t.stats.noneOpened
+        : sum.mood === "early"
+          ? t.stats.luck.early(sum.packsLeft > 10 ? Math.ceil(sum.packsLeft / 5) * 5 : sum.packsLeft)
+          : t.stats.luck[sum.mood](sum.actual, expected);
+    total.hidden = sum.mood === "none" || sum.mood === "early";
+    if (!total.hidden)
+      total.replaceChildren(
+        gauge(sum.actual, sum.expected),
+        h("p", { class: "luck__legend t-note", "aria-hidden": "true" }, h("span", null, t.stats.less), h("span", null, t.stats.usual), h("span", null, t.stats.more)),
+      );
+    detail.classList.toggle("luck__detail--bare", rows.length === 0);
+    const [measured, unsure] = [false, true].map((e) => rows.filter((r) => tooEarly(r.actual, r.expected) === e));
+    list.replaceChildren(...measured.map((r) => luckRow(r, true)));
+    early.replaceChildren(...unsure.map((r) => luckRow(r, false)));
+    earlyHead.hidden = unsure.length === 0;
+    // sady, u kterých očekávaný počet nestojí na měření
+    const estimated = picked.filter((s) => packProfile(s.id).basis).map((s) => s.name);
+    note.textContent = [
+      measured.length || !total.hidden ? t.stats.gaugeNote : "",
+      unsure.length ? t.stats.earlyNote : "",
+      t.stats.expectedNote,
+      estimated.length ? t.stats.estimatedSets(estimated.join(", ")) : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
   };
   select.addEventListener("change", render);
   render();
   return h(
     "section",
-    { class: "stats-section" },
-    h("div", { class: "section-head" }, h("h2", null, t.stats.luckTitle), h("label", { class: "field" }, select)),
-    body,
-  );
-}
-
-/** Pruh poměru skutečnost / očekávání: od středu (přesně podle šancí) doprava štěstí, doleva smůla. Rozdíl menší než jedna karta (`notable`) se nebarví. */
-function luckBar(ratio: number, notable: boolean): HTMLElement {
-  const clamped = Math.min(2, Math.max(0, Number.isFinite(ratio) ? ratio : 2));
-  const tone = !notable ? "neutral" : ratio >= 1.3 ? "good" : ratio <= 0.77 ? "bad" : "neutral";
-  return h(
-    "div",
-    { class: `luck__bar luck__bar--${tone}`, title: Number.isFinite(ratio) ? `${num.format(ratio)}×` : "∞" },
-    h("i", { style: `left: ${Math.min(1, clamped) * 50}%; width: ${Math.abs(clamped - 1) * 50}%` }),
+    { class: "luck", "aria-label": t.stats.luckTitle },
+    h("div", { class: "luck__lead" }, verdict, total, openedSets.length > 1 ? h("label", { class: "field luck__filter" }, select) : null),
+    detail,
   );
 }
 
 // --- Síň slávy ------------------------------------------------------------------
 
+/** Jeden god pack: obal a hodnota, všechny jeho karty a trhací pruh, kterým se otevře znovu. */
+function hallPack(r: PullRecord, set: SetInfo | undefined, cards: Map<string, Card>): { el: HTMLElement; showValue: (total: PriceTotal) => void } {
+  const value = pricePair();
+  const pulled = r.cards
+    .flatMap((ref) => {
+      const card = cards.get(ref.id);
+      return card ? [{ card, variant: ref.variant as Variant }] : [];
+    })
+    .sort((a, b) => rarityInfo(b.card.rarity).rank - rarityInfo(a.card.rarity).rank);
+  const tear = tearStrip({ label: t.stats.replay, onopen: () => (location.hash = `#/replay/${r.at}`) });
+  tear.el.classList.add("hall__replay");
+  tear.el.setAttribute("aria-label", `${t.stats.replay}, ${set?.name ?? r.setId}`);
+  const el = h(
+    "article",
+    { class: "hall__pack themed", style: setStyle(r.setId) },
+    h("div", { class: "hall__wrap", "aria-hidden": "true" }, set ? packThumb(set) : null),
+    h(
+      "div",
+      { class: "hall__about" },
+      h("h3", { class: "t-hero" }, set?.name ?? r.setId),
+      h("p", { class: "t-note" }, t.stats.pulledAt(dateFmt.format(r.at))),
+      value.el,
+    ),
+    h(
+      "div",
+      { class: "hall__cards" },
+      ...pulled.map(({ card, variant }) =>
+        h(
+          "button",
+          {
+            class: "hall__card",
+            type: "button",
+            onclick: () => set && openCardModal(card, set),
+            "aria-label": `${cardNumber(card)}, ${card.name}, ${card.rarity}`,
+          },
+          cardEl(card, variant),
+          h("span", { class: "hall__number" }, num(cardNumber(card)), rarityMark(card.rarity)),
+        ),
+      ),
+    ),
+    tear.el,
+  );
+  return { el, showValue: value.show };
+}
+
 function hallSection(sets: SetInfo[], cards: Map<string, Card>): HTMLElement {
   const hall = getState().hallOfFame;
   const list = h("div", { class: "hall" });
-  const sort = h(
-    "select",
-    { "aria-label": t.stats.sort },
-    h("option", { value: "new" }, t.stats.newest),
-    h("option", { value: "value" }, t.stats.mostValuable),
-  );
   let prices: Awaited<ReturnType<typeof loadSetPrices>> = {};
-
-  const pulled = (r: PullRecord) =>
-    r.cards
-      .flatMap((ref) => {
-        const card = cards.get(ref.id);
-        return card ? [{ card, variant: ref.variant as Variant }] : [];
-      })
-      .sort((a, b) => rarityInfo(b.card.rarity).rank - rarityInfo(a.card.rarity).rank);
   const valueOf = (r: PullRecord) => {
     const total: PriceTotal = {};
     for (const ref of r.cards) addPrice(total, variantPrice(prices[ref.id], ref.variant));
@@ -179,67 +183,46 @@ function hallSection(sets: SetInfo[], cards: Map<string, Card>): HTMLElement {
   // Každý balíček se vytvoří jednou; řazení jen přeskládá hotové prvky a načtené ceny
   // doplní hodnotu. (Dřív se po načtení cen celý seznam vytvořil znovu: karty problikly
   // a klepnutí v tu chvíli mohlo trefit odkaz, který už na stránce nebyl.)
-  const values = new Map<PullRecord, HTMLElement>();
-  const packEls = new Map(
-    hall.map((r) => {
-      const set = sets.find((s) => s.id === r.setId);
-      const value = h("span", { class: "hall__value" });
-      values.set(r, value);
-      const el = h(
-        "article",
-        { class: "hall__pack themed", style: setStyle(r.setId) },
-        h(
-          "div",
-          { class: "hall__head" },
-          h("span", { class: "hall__god" }, "GOD PACK"),
-          h("h3", null, set?.name ?? r.setId),
-          h("span", { class: "muted small" }, dateFmt.format(r.at)),
-          value,
-        ),
-        h(
-          "div",
-          { class: "hall__cards" },
-          ...pulled(r).map((p) =>
-            h(
-              "button",
-              { class: "hall__card", onclick: () => set && openCardModal(p.card, set), title: `${p.card.name} – ${p.card.rarity}` },
-              cardEl(p.card, p.variant),
-              h("span", { class: "rarity", style: `--rc: ${rarityInfo(p.card.rarity).color}` }, rarityInfo(p.card.rarity).short),
-            ),
-          ),
-        ),
-        h("a", { class: "btn btn--primary hall__replay", href: `#/replay/${r.at}` }, icon("play"), t.stats.replay),
-      );
-      return [r, el] as const;
-    }),
-  );
-
+  const packs = hall.map((r) => ({ r, ...hallPack(r, sets.find((s) => s.id === r.setId), cards) }));
+  let order: "new" | "value" = "new";
   const render = () => {
-    const entries = [...hall];
-    if (sort.value === "value") entries.sort((a, b) => amount(valueOf(b)) - amount(valueOf(a)));
-    list.replaceChildren(...entries.map((r) => packEls.get(r)!));
-    if (entries.length === 0) list.append(emptyState("trophy", t.stats.hallEmpty));
+    const entries = [...packs];
+    if (order === "value") entries.sort((a, b) => amount(valueOf(b.r)) - amount(valueOf(a.r)));
+    list.replaceChildren(...entries.map((p) => p.el));
+    if (entries.length === 0) list.append(emptyState("packs", t.stats.hallEmpty));
   };
-  sort.addEventListener("change", render);
   render();
   if (hall.length) {
     loadSetPrices([...new Set(hall.flatMap((r) => r.cards.map((c) => setIdOfCard(c.id))))]).then((p) => {
       prices = p;
-      for (const [r, el] of values) el.textContent = formatTotal(valueOf(r));
-      if (sort.value === "value") render();
+      for (const { r, showValue } of packs) showValue(valueOf(r));
+      if (order === "value") render();
     });
   }
 
   return h(
     "section",
-    { class: "stats-section" },
+    { class: "hall-section" },
     h(
       "div",
-      { class: "section-head" },
-      h("h2", null, t.stats.hallTitle, hall.length ? h("span", { class: "muted" }, ` · ${hall.length}`) : null),
-      hall.length > 1 ? h("label", { class: "field" }, sort) : null,
+      { class: "hall__head" },
+      h("h2", null, t.stats.hallTitle),
+      hall.length ? h("p", { class: "t-note" }, t.stats.hallIntro) : null,
+      hall.length > 1
+        ? segment(
+            t.stats.sort,
+            [
+              { value: "new", label: t.stats.newest },
+              { value: "value", label: t.stats.mostValuable },
+            ],
+            order,
+            (next) => {
+              order = next;
+              render();
+            },
+          )
+        : null,
     ),
-    hall.length ? h("p", { class: "muted small" }, t.stats.hallIntro) : null,
     list,
   );
 }
@@ -257,12 +240,8 @@ export async function renderStats(root: HTMLElement) {
   addToHall(state.history.filter((r) => r.god));
 
   root.append(
-    h(
-      "section",
-      { class: "view-head" },
-      backLink("#/album", t.stats.back),
-      h("h1", null, t.stats.title),
-    ),
+    backLink("#/album", t.stats.back),
+    h("h1", { class: "visually-hidden" }, t.stats.title),
     luckSection(sets, cards),
     hallSection(sets, cards),
   );
