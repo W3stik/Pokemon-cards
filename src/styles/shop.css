@@ -59,6 +59,11 @@
   color: var(--soft);
 }
 
+/* sada, ze které ještě nic není: číslo ustoupí těm rozpracovaným */
+.score--none .num {
+  color: var(--gap);
+}
+
 /* odkaz uvnitř textu s plnou dotykovou výškou */
 .link {
   display: inline-flex;
@@ -106,7 +111,7 @@
 }
 
 .set-row {
-  --pitch: 4.4px;
+  --pitch: 3.4px;
   display: grid;
   grid-template-columns: 84px minmax(0, 1fr) auto;
   grid-template-rows: auto auto auto;
@@ -148,6 +153,11 @@
   grid-column: 2 / -1;
 }
 
+/* nadzvednutý roh pruhu nesmí ležet přes mapu */
+.set-row > .set-map + .tear {
+  margin-top: 6px;
+}
+
 .set-row--newest {
   display: none;
 }
@@ -163,7 +173,7 @@
   .shop__offer {
     --gutter: 0px;
     position: sticky;
-    top: calc(var(--topbar-h) + 8px);
+    top: calc(var(--topbar-h) + var(--banner-h) + 8px);
   }
 
   .shop__offer .tear__body {
@@ -244,52 +254,113 @@
 
 /* --- Šance a ceny ------------------------------------------------------------------ */
 
-.odds__table,
+/* tabulka cen v detailu karty */
 .prices {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--fs-md);
+  font-size: 0.95rem;
 }
 
-.odds__table th,
-.odds__table td,
-.prices th,
-.prices td {
+.prices :is(th, td) {
   padding: 10px 6px;
-  border-bottom: 1px solid var(--border);
   text-align: left;
 }
 
-.odds__table td:nth-child(n + 2),
-.odds__table th:nth-child(n + 2),
-.prices td {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.prices th {
+  color: var(--soft);
+  font-weight: 500;
 }
 
-.odds__table td:nth-child(n + 2) {
+.prices td {
+  text-align: right;
+}
+
+.odds > :is(p, h2) {
+  max-width: 62ch;
+}
+
+.odds > h2:not(:first-child),
+.odds__sources h2 {
+  margin: 32px 0 10px;
+}
+
+.odds__table {
+  width: 100%;
+  margin: 20px 0 24px;
+  border-collapse: collapse;
+}
+
+.odds__table th {
+  padding: 0 0 8px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: left;
+  vertical-align: bottom;
   white-space: nowrap;
 }
 
-.prices th {
-  font-weight: 500;
-  color: var(--muted);
+.odds__table td {
+  padding: 7px 0;
+}
+
+.odds__table :is(th, td):nth-child(n + 2) {
+  padding-left: 16px;
+  text-align: right;
+}
+
+.odds__table td:nth-child(2) {
+  font-weight: 800;
+  font-stretch: 80%;
+  white-space: nowrap;
+}
+
+.odds__table td:nth-child(3) {
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+/* značky v pevném sloupci, ať jména rarit začínají pod sebou */
+.odds__rarity {
+  display: flex;
+  align-items: center;
+}
+
+.odds__marks {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  min-width: 48px;
 }
 
 .odds__slots {
-  padding-left: 22px;
-  line-height: 1.6;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.odds__note {
-  padding: 14px 16px;
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  font-size: var(--fs-sm);
+.odds__slots li {
+  display: flex;
+}
+
+.odds__slots b {
+  flex: none;
+  width: 48px;
+  font-weight: 800;
+  font-stretch: 80%;
 }
 
 .odds__sources ul {
-  padding-left: 18px;
-  line-height: 1.7;
-  font-size: var(--fs-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.odds__sources a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
 }

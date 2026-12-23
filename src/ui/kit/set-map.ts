@@ -18,15 +18,16 @@ const PITCH = 10;
 const W = 7.4;
 const H = (W * 88) / 63;
 const ROW = H + PITCH - W;
-const ROWS = 5;
+const DEFAULT_ROWS = 5;
 /** Mezera mezi základní sadou a kartami navíc (tajné, galerie). */
 const GAP = 0.7;
 
 /**
  * Mapa sady. Rozteč sloupců dává CSS proměnná `--pitch` (výchozí 6px), takže délka mapy
- * ukazuje i velikost sady; do užšího místa se zmenší.
+ * ukazuje i velikost sady; do užšího místa se zmenší. V seznamech sad použij `rows: 3`: pět řad
+ * vysokých jako písmeno se v malém čte jako nápis z bodů.
  */
-export function setMap(set: Pick<SetInfo, "total" | "printedTotal">, state: MapState = { owned: new Set() }) {
+export function setMap(set: Pick<SetInfo, "total" | "printedTotal">, state: MapState = { owned: new Set() }, { rows: ROWS = DEFAULT_ROWS } = {}) {
   const base = Math.min(set.printedTotal, set.total);
   const baseCols = Math.ceil(base / ROWS);
   const cols = set.total > base ? baseCols + GAP + Math.ceil((set.total - base) / ROWS) : baseCols;

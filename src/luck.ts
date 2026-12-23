@@ -42,3 +42,42 @@ export function luckRows(state: GameState, sets: SetInfo[], cards: Map<string, C
     .filter((r) => r.actual > 0 || r.expected >= 0.05)
     .sort((a, b) => rarityInfo(b.rarity).rank - rarityInfo(a.rarity).rank || b.expected - a.expected);
 }
+
+/** Tohle rozmezí odchylky je obvyklá náhoda (padne do něj zhruba osm hráčů z deseti). */
+export const USUAL = 1.28;
+/** Od tohoto očekávaného počtu něco znamená i to, že nepadla žádná karta. */
+const ENOUGH = 3;
+
+/**
+ * O kolik se skutečnost liší od očekávání, měřeno velikostí běžné náhody (Freemanova–Tukeyova
+ * odchylka počtu): 0 = přesně podle šancí, nad USUAL je to víc, pod −USUAL míň než obvykle.
+ * Poměr skutečnost / očekávání se nehodí: 0 karet proti čekaným 0,2 by vypadalo jako naprostá smůla.
+ */
+export const deviation = (actual: number, expected: number) => Math.sqrt(actual) + Math.sqrt(actual + 1) - Math.sqrt(4 * expected + 1);
+
+/** Dat je tak málo, že o štěstí nic neříkají. */
+export const tooEarly = (actual: number, expected: number) => expected < ENOUGH && (actual < 2 || Math.abs(deviation(actual, expected)) < USUAL);
+
+export interface LuckSummary {
+  mood: "none" | "early" | "unlucky" | "usual" | "lucky" | "veryLucky" | "veryUnlucky";
+  actual: number;
+  expected: number;
+  /** Kolik balíčků ještě chybí, než půjde štěstí posoudit (jen `early`; 0 = nejde odhadnout). */
+  packsLeft: number;
+}
+
+/**
+ * Souhrn štěstí z vzácnějších karet (od Illustration Rare; Double Rare padá skoro v každém pátém
+ * balíčku). U sad, které nic vzácnějšího nemají (Base Set), ze všech řádků měřáku.
+ */
+export function luckSummary(rows: LuckRow[], packs: number): LuckSummary {
+  const rare = rows.filter((r) => rarityInfo(r.rarity).rank >= 6);
+  const counted = rare.length ? rare : rows;
+  const actual = counted.reduce((n, r) => n + r.actual, 0);
+  const expected = counted.reduce((n, r) => n + r.expected, 0);
+  if (!packs) return { mood: "none", actual, expected, packsLeft: 0 };
+  if (expected < ENOUGH) return { mood: "early", actual, expected, packsLeft: expected ? Math.ceil((ENOUGH / expected - 1) * packs) : 0 };
+  const d = deviation(actual, expected);
+  const mood = d >= 2.5 ? "veryLucky" : d >= USUAL ? "lucky" : d <= -2.5 ? "veryUnlucky" : d <= -USUAL ? "unlucky" : "usual";
+  return { mood, actual, expected, packsLeft: 0 };
+}

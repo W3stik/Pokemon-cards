@@ -1,191 +1,213 @@
 /* --- Statistiky: měřák štěstí a Síň slávy ------------------------------------ */
 
-.stats-section {
-  margin-top: 28px;
+.luck {
+  display: grid;
+  gap: 32px;
 }
 
-.section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 46px;
-  margin-bottom: 12px;
-}
-
-.section-head h2 {
-  margin: 0;
-}
-
-.section-head .field {
-  max-width: 190px;
-}
-
-/* Verdikt: násobek očekávání jako hlavní číslo, vedle vysvětlení */
 .luck__verdict {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 18px 20px;
-  border-radius: var(--radius);
-  background: var(--surface);
+  max-width: 24ch;
+  margin: 4px 0 22px;
+  text-wrap: balance;
 }
 
-.luck__verdict strong {
-  font-size: 2.75rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.04em;
-  line-height: 1;
+/* Místo v podkladu = obvyklé rozmezí, karta = kam se hráč trefil (gauge ve views/stats.ts) */
+.gauge {
+  --card: 11px;
+  position: relative;
+  display: block;
+  height: calc(var(--card) * 88 / 63 + 6px);
 }
 
-.luck__verdict p {
-  margin: 0;
-  font-size: var(--fs-md);
-  text-wrap: pretty;
+.gauge::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--from);
+  border-radius: 3px;
+  background: var(--hole);
 }
 
-.luck__verdict--good {
-  background: color-mix(in srgb, var(--good) 14%, var(--bg));
+.gauge i {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: calc(var(--at) - var(--card) / 2);
+  width: var(--card);
+  border-radius: 2px;
+  background: var(--ink);
+  box-shadow: var(--lie);
 }
 
-.luck__verdict--good strong {
-  color: var(--good);
+.luck__total .gauge {
+  --card: 28px;
 }
 
-.luck__verdict--bad {
-  background: color-mix(in srgb, var(--danger) 13%, var(--bg));
+.luck__legend {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 6px 0 0;
+  text-align: center;
 }
 
-.luck__verdict--bad strong {
-  color: var(--danger);
-}
-
-.luck__table {
-  width: 100%;
-  margin-top: 14px;
-  border-collapse: collapse;
-  font-size: var(--fs-md);
-  font-variant-numeric: tabular-nums;
-}
-
-.luck__table th {
-  padding: 6px 0;
-  color: var(--muted);
-  font-size: var(--fs-sm);
-  font-weight: 500;
+.luck__legend :first-child {
   text-align: left;
 }
 
-.luck__table td {
-  padding: 10px 0;
-}
-
-.luck__table td:first-child {
-  width: 48px;
-}
-
-.luck__table :is(td:nth-child(n + 3), th:nth-child(n + 2)) {
-  width: 1%;
-  padding-left: 18px;
+.luck__legend :last-child {
   text-align: right;
+}
+
+.luck__filter {
+  max-width: 320px;
+  margin-top: 24px;
+}
+
+.luck__detail--bare {
+  display: none;
+}
+
+.luck__rows {
+  display: grid;
+  gap: 20px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.luck__row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.luck__row .mark {
+  justify-self: start;
+  font-size: 1.05rem;
+}
+
+.luck__row .gauge {
+  grid-column: 2 / -1;
+}
+
+.luck__count {
   white-space: nowrap;
 }
 
-/* pruh: střed = přesně podle šancí */
-.luck__bar {
-  position: relative;
-  height: 6px;
-  margin-top: 7px;
-  border-radius: 3px;
-  background: rgb(255 255 255 / 0.08);
+.luck__have {
+  font-size: 1.44rem;
+  font-weight: 900;
+  font-stretch: 72%;
+  line-height: 1;
 }
 
-.luck__bar::after {
-  content: "";
-  position: absolute;
-  left: calc(50% - 1px);
-  top: -3px;
-  bottom: -3px;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--muted);
+.luck__rarity {
+  font-weight: 650;
 }
 
-.luck__bar i {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 3px;
-  background: var(--muted);
+/* málo dat: žádné měření, jen počty a slova */
+.luck__rows--early {
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--soft);
 }
 
-.luck__bar--good i {
-  background: var(--good);
+.luck__rows--early :is(.luck__rarity, .luck__have) {
+  font-size: 0.95rem;
+  font-weight: 500;
 }
 
-.luck__bar--bad i {
-  background: var(--danger);
+.luck__rows:empty {
+  display: none;
+}
+
+.luck__rows + h3 {
+  margin-top: 32px;
+}
+
+.luck__rows:empty + h3 {
+  margin-top: 12px;
+}
+
+.luck__note {
+  max-width: 68ch;
+  margin: 26px 0 0;
 }
 
 /* --- Síň slávy --- */
 
-.hall {
-  display: grid;
-  gap: 16px;
-}
-
-.hall__pack {
-  padding: 20px 16px 16px;
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(80% 220px at 50% 0, color-mix(in srgb, var(--set-2) 24%, transparent), transparent),
-    linear-gradient(color-mix(in srgb, var(--set-1) 60%, var(--bg)), var(--surface) 320px);
+.hall-section {
+  margin-top: 48px;
 }
 
 .hall__head {
   display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  gap: 2px 12px;
-  margin-bottom: 16px;
+  justify-items: start;
+  gap: 4px;
+  margin-bottom: 20px;
 }
 
-.hall__head h3 {
-  grid-column: 1 / -1;
+.hall__head :is(h2, p) {
+  max-width: 62ch;
   margin: 0;
-  font-size: var(--fs-xl);
-  letter-spacing: -0.015em;
 }
 
-.hall__god {
-  grid-column: 1 / -1;
-  justify-self: start;
-  background: linear-gradient(90deg, #ffd65a, #ff8ce6);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  font-size: var(--fs-sm);
-  font-weight: 750;
+.hall__head .segment {
+  margin-top: 12px;
 }
 
-.hall__value {
-  grid-area: 3 / 2;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+/* Každý god pack je pruh stránky v barvách své sady, od kraje ke kraji */
+.hall {
+  display: grid;
+  gap: 12px;
+  margin-inline: calc(var(--gutter) * -1);
+}
+
+.hall__pack {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 22px 18px;
+  padding: 22px var(--gutter) 0;
+  background: var(--ground);
+  color: var(--ink);
+  /* dlouhá síň: co není vidět, se nekreslí */
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 520px;
+}
+
+.hall__wrap {
+  rotate: -2deg;
+}
+
+.hall__about {
+  align-self: center;
+}
+
+.hall__about h3 {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.hall__about p {
+  margin: 0 0 10px;
+}
+
+.hall__about .price-pair {
+  gap: 4px 20px;
+}
+
+.hall__about .t-fig {
+  font-size: 1.2rem;
 }
 
 .hall__cards {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 10px 8px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px 8px;
 }
 
 .hall__card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
   padding: 0;
   border: 0;
   background: none;
@@ -194,17 +216,102 @@
   cursor: pointer;
 }
 
-.hall__replay {
-  width: 100%;
-  margin-top: 16px;
+.hall__number {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  height: 22px;
+  margin-top: 4px;
 }
 
-@media (min-width: 641px) {
-  .hall__cards {
-    grid-template-columns: repeat(10, 1fr);
+.hall__number .num {
+  font-size: 1.15rem;
+}
+
+.hall__number .mark {
+  font-size: 0.8rem;
+}
+
+.hall__pack > .tear {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  width: auto;
+  margin: 0 calc(var(--gutter) * -1);
+}
+
+@media (min-width: 900px) {
+  .luck {
+    grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
+    gap: 72px;
   }
 
-  .hall__replay {
-    width: auto;
+  .luck__verdict {
+    font-size: 2.75rem;
+  }
+
+  .luck__detail h2 {
+    margin-top: 10px;
+  }
+
+  .luck__row {
+    grid-template-columns: 40px 210px minmax(0, 1fr) 132px;
+  }
+
+  .luck__rows--early {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 48px;
+  }
+
+  .luck__rows--early .luck__row {
+    grid-template-columns: 40px minmax(0, 1fr) 112px;
+  }
+
+  .luck__row .gauge {
+    grid-area: 1 / 3;
+  }
+
+  .luck__rows:not(.luck__rows--early) .luck__count {
+    grid-column: 4;
+  }
+
+  .luck__count {
+    display: grid;
+    grid-template-columns: 1fr 86px;
+    align-items: baseline;
+    gap: 8px;
+    text-align: right;
+  }
+
+  .luck__count .t-note {
+    text-align: left;
+  }
+
+  /* obal, jméno a pruh vlevo, karty vpravo */
+  .hall {
+    margin-inline: 0;
+  }
+
+  .hall__pack {
+    grid-template-columns: 150px 218px minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    gap: 0 24px;
+    padding: 28px var(--gutter) 0;
+    contain-intrinsic-block-size: auto 500px;
+  }
+
+  .hall__about {
+    align-self: start;
+  }
+
+  .hall__cards {
+    grid-area: 1 / 3 / span 2;
+    gap: 16px 14px;
+    padding-bottom: 28px;
+  }
+
+  .hall__pack > .tear {
+    grid-area: 2 / 1 / auto / span 2;
+    margin: 24px 0 0 calc(var(--gutter) * -1);
   }
 }

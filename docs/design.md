@@ -45,6 +45,7 @@ Zaoblení: `--r-card` (jen karta a její místo), `--r-ctl` (ovládání), `--r-
 
 Telefon od 360 px, okraj `--gutter`. Od 900 px je navigace vlevo a obsah má využít šířku: dva sloupce, víc
 karet v řadě, ne jen roztažený telefon. Výšky lišt ber z `--topbar-h` a `--tabbar-h` (na počítači 0).
+Hlášky (`toast`) leží v horní liště vedle přepínače režimu a okna začínají až pod ní, proto nic nezakryjí.
 Dotyková plocha je aspoň 44 px. Každý pohyb musí obstát i s omezením pohybu v systému.
 
 ## Díly (`import { … } from "../ui/kit"`)
@@ -55,7 +56,7 @@ Dotyková plocha je aspoň 44 px. Každý pohyb musí obstát i s omezením pohy
 | Dlaždice | `cardTile(card, { count, variant, fresh, price, large, onclick })` | do `.card-grid`; `count: 0` = chybí; `isLarge(card)` = vzácná |
 | Vzácnost | `rarityMark(rarity, owned)` | velikost podle písma; nová rarita potřebuje kresbu v `rarity.ts` |
 | Skóre | `score(159, 295)` | velikost dává `font-size` |
-| Mapa sady | `setMap(set, { owned, fresh })` → `{ el, update }` | rozteč dává `--pitch`; pořadí karet z `ownedPositions(setId)` nebo `positions(setId, has)` |
+| Mapa sady | `setMap(set, { owned, fresh })` → `{ el, update }` | rozteč dává `--pitch`; pořadí karet z `ownedPositions(setId)` nebo `positions(setId, has)`; v seznamu sad `setMap(set, stav, { rows: 3 })` a u sady bez karet žádná mapa |
 | Ceny | `pricePair()` → `{ el, show }` | hodnoty doplň do hotového prvku, nepřekresluj |
 | Přepínač | `segment(label, options, value, onchange)` | 2–4 volby |
 | Spojená tlačítka | `buttonGroup(label, …)` | spřízněné akce |

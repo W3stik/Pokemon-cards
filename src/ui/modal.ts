@@ -41,6 +41,8 @@ export function openModal(content: Node, extraClass = "", style?: string): () =>
   overlay.addEventListener("click", (e) => e.target === overlay && close());
   document.addEventListener("keydown", onKey);
   window.addEventListener("hashchange", close);
+  // hláška patřila k obrazovce pod oknem
+  document.querySelectorAll(".toast").forEach((el) => el.remove());
   document.body.append(overlay);
   closeBtn.focus();
   return close;
