@@ -40,7 +40,15 @@ self.addEventListener("install", (event) => {
       // by se mohla uložit stará stránka odkazující na soubory, které už na webu nejsou.
       const fresh = (path) => new Request(local(path), { cache: "reload" });
       await cache.addAll(
-        ["./", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", ...BUILD.assets].map(fresh),
+        [
+          "./",
+          "manifest.webmanifest",
+          "icons/icon.svg",
+          "icons/icon-192.png",
+          "fonts/archivo-latin.woff2",
+          "fonts/archivo-latin-ext.woff2",
+          ...BUILD.assets,
+        ].map(fresh),
       );
       // Data všech sad, aby šlo otevírat balíčky i bez připojení: seznam sad vždy čerstvý,
       // soubory sad jen ty, které v mezipaměti ještě nejsou (nové sady).

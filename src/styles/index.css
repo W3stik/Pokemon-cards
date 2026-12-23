@@ -2,6 +2,7 @@
  * Styly aplikace rozdělené podle oblastí. Pořadí importů je pořadí kaskády:
  * pozdější soubory přepisují dřívější (responsive.css musí zůstat poslední).
  */
+@import "./fonts.css";
 @import "./base.css";
 @import "./layout.css";
 @import "./controls.css";

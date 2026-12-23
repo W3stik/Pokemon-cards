@@ -33,7 +33,13 @@
   --topbar-h: 56px;
   --tabbar-h: 64px;
   --card-ratio: 63 / 88;
+  /* šířka obsahu na počítači a sloupec navigace vedle něj (layout.css) */
+  --page: 1280px;
+  --side: 0px;
+  font-family: "Archivo", "Archivo Arial", "Archivo Roboto", system-ui, sans-serif;
   font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
 }
 
 /* Starší názvy pro obrazovky, které ještě nejsou přestavěné. V novém kódu je nepoužívej.
@@ -102,32 +108,76 @@ a {
   outline-offset: 2px;
 }
 
+/* --- Písmo: šest rolí -----------------------------------------------------------
+   h1, .t-hero   jméno sady nebo obrazovky, úzké a těžké
+   h2, .t-head   nadpis části
+   h3, .t-name   jméno karty, sady, řádku
+   .t-fig        částka nebo jiný údaj
+   (bez třídy)   běžný text
+   .t-note       vedlejší text
+   Vedle nich .num = číslice jako hlavní hlas aplikace (velikost dává místo použití). */
 h1,
 h2,
 h3 {
   margin: 0 0 8px;
-  font-family: "Segoe UI Variable Display", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  line-height: 1.15;
   text-wrap: balance;
 }
 
-h1 {
-  /* aby se název sady a štítky vedle něj na telefonu vešly do řádku */
-  font-size: clamp(1.5rem, 7vw, var(--fs-2xl));
-  font-weight: 750;
-  letter-spacing: -0.025em;
+h1,
+.t-hero {
+  font-size: 2.125rem;
+  font-weight: 880;
+  font-stretch: 72%;
+  line-height: 1.06;
+  word-spacing: 0.08em;
 }
 
-h2 {
-  font-size: var(--fs-xl);
-  font-weight: 700;
-  letter-spacing: -0.015em;
+h2,
+.t-head {
+  font-size: 1.25rem;
+  font-weight: 750;
+  font-stretch: 90%;
+  line-height: 1.2;
+}
+
+h3,
+.t-name {
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.25;
 }
 
 h3 {
-  font-size: var(--fs-md);
-  font-weight: 650;
   margin-top: 20px;
+}
+
+.t-fig {
+  font-size: 1.44rem;
+  font-weight: 800;
+  font-stretch: 78%;
+  line-height: 1.15;
+}
+
+.t-note {
+  color: var(--soft);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+/* Číslo vyplní své místo: čím víc číslic, tím užší písmo (num() v ui/kit). */
+.num {
+  font-weight: 900;
+  font-stretch: 62%;
+  line-height: 0.8;
+  letter-spacing: -0.01em;
+}
+
+.num--1 {
+  font-stretch: 125%;
+}
+
+.num--2 {
+  font-stretch: 96%;
 }
 
 .muted {
@@ -156,4 +206,19 @@ img {
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* jen pro čtečky */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+[hidden] {
+  display: none !important;
 }
