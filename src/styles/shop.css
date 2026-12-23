@@ -1,4 +1,4 @@
-/* --- Obchod a inventář: nabídka sady, seznam sad, náhled balíčku, šance -------- */
+/* --- Obchod: nabídka sady, seznam sad, náhled balíčku, šance -------- */
 
 /* --- Obchod: nabídka jedné sady a seznam ostatních -------------------------------- */
 
@@ -117,7 +117,8 @@
   grid-template-rows: auto auto auto;
   align-content: start;
   gap: 8px 16px;
-  min-height: 108px;
+  /* výška obalu (šířka 84 px ÷ PACK_RATIO), ať se obaly pod sebou nepřekrývají */
+  min-height: 154px;
 }
 
 .set-row__pack {
@@ -199,7 +200,7 @@
   }
 }
 
-/* --- Lehký náhled balíčku (obchod, inventář, regál) ----------------------------- */
+/* --- Lehký náhled balíčku (obchod, zásoba, regál) ----------------------------- */
 
 .packthumb {
   position: relative;
@@ -250,37 +251,6 @@
   mix-blend-mode: overlay;
   opacity: calc(0.35 + var(--o, 0) * 0.65);
   pointer-events: none;
-}
-
-/* --- Zásoba neotevřených balíčků (Moje balíčky) ---------------------------------- */
-
-.inventory {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 24px 14px;
-}
-
-.inventory__item {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 4px;
-  color: var(--text);
-  text-decoration: none;
-  text-align: center;
-}
-
-.inventory__item .packthumb {
-  width: min(82%, calc(82% * var(--ratio, 0.547) / 0.547));
-  margin-bottom: 12px;
-}
-
-.inventory__item .chip {
-  min-height: 0;
-  padding: 0;
-  background: none;
-  color: var(--muted);
-  font-size: var(--fs-md);
 }
 
 /* --- Šance a ceny ------------------------------------------------------------------ */

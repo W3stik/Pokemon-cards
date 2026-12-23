@@ -1,24 +1,26 @@
 // Otevírání balíčků: výběr sady, 3D balíček a jeho roztržení, pak balík karet
 // (openPile.ts) a přehled (openSummary.ts). Přehrávání god packu ze Síně slávy.
-import { loadCards, loadPools, loadSets } from "../data";
+import { loadCards, loadPools, loadSets, setIdOfCard } from "../data";
 import { t } from "../i18n";
 import { packProfile, rarityInfo } from "../odds";
 import { fromSealed, hintLevel, isGodPack, openPack } from "../pack";
+import { type CardPrice, loadSetPrices } from "../prices";
 import { getState, nextSealed, recordOpening, recordOpenings } from "../store";
 import type { Card, PulledCard, SetInfo } from "../types";
 import { animationEnd, append, clear, h, prefersReducedMotion, sleep } from "../ui/dom";
 import { CARD_BACK_URL, preload } from "../ui/holo";
 import { groupBySeries } from "../ui/eras";
-import { packRatio, packThumb, prefetchPackArt } from "../ui/pack";
+import { num, tearStrip } from "../ui/kit";
+import { packArtUrl, packRatio, packThumb, prefetchPackArt } from "../ui/pack";
 import { createPackLight, type PackLight } from "../ui/packLight";
 import { createPackModel, type PackModel, preparePack } from "../ui/packModel";
 import { emptyState } from "../ui/parts";
 import { sfxCharge, sfxGodPack, sfxHit, sfxRip, sfxTear, unlockAudio } from "../ui/sfx";
 import { setStyle, setTheme } from "../ui/theme";
 import { cssPack } from "./openCssPack";
-import { gatherPile } from "./openFinale";
+import { gatherPile, type Origins } from "./openFinale";
 import { showPile } from "./openPile";
-import { showSummary } from "./openSummary";
+import { showSummary, warmSummary } from "./openSummary";
 
 /** Nejdéle takhle dlouho čekají karty na své obrázky (na pomalé síti se dočtou až v balíku). */
 const IMAGES_LIMIT = 2600;
@@ -30,7 +32,7 @@ async function renderInventory(root: HTMLElement) {
   const sets = await loadSets();
   const packs = getState().packs;
   const owned = sets.filter((s) => packs[s.id]);
-  root.append(h("section", { class: "view-head" }, h("h1", null, t.open.inventoryTitle)));
+  root.append(h("h1", null, t.open.inventoryTitle));
   if (owned.length === 0) {
     root.append(
       emptyState("packs", t.open.noPacks, h("a", { class: "btn btn--primary", href: "#/shop" }, t.common.toShop)),
@@ -40,23 +42,32 @@ async function renderInventory(root: HTMLElement) {
   owned.forEach((s) => prefetchPackArt(s.id));
   // Balíčky podle éry (sady jsou od nejnovější).
   for (const { series, items } of groupBySeries(owned, (s) => s.series)) {
-    root.append(
-      h("h2", { class: "era-heading" }, series, h("span", { class: "muted" }, ` · ${items.reduce((n, s) => n + packs[s.id], 0)}×`)),
-      h(
-        "div",
-        { class: "inventory" },
-        ...items.map((s) =>
-          h(
-            "a",
-            { class: "inventory__item themed", style: setStyle(s.id), href: `#/open/${s.id}` },
-            packThumb(s),
-            h("strong", null, s.name),
-            h("span", { class: "chip" }, `${packs[s.id]}×`),
-          ),
-        ),
-      ),
-    );
+    root.append(h("h2", null, series), h("ul", { class: "own-list" }, ...items.map((s) => ownPacks(s, packs[s.id]))));
   }
+}
+
+/** Balíčky jedné sady: hromádka na podkladu, jejich počet a trhací pruh v barvě sady. */
+function ownPacks(set: SetInfo, count: number): HTMLElement {
+  // Pod prvním balíčkem vykukují další (nejvýš dva), aby byla hromádka vidět i bez čísla.
+  const under = Array.from({ length: Math.min(count - 1, 2) }, () => {
+    const img = h("img", { class: "own__under", src: packArtUrl(set.id) ?? "", alt: "", loading: "lazy", decoding: "async", draggable: "false" });
+    img.addEventListener("error", () => img.remove());
+    return img;
+  });
+  const open = () => {
+    unlockAudio();
+    location.hash = `#/open/${set.id}`;
+  };
+  const tear = tearStrip({ label: t.kit.open, small: true, onopen: open });
+  tear.el.setAttribute("aria-label", `${t.kit.openPack}, ${set.name}, ${t.kit.atHome(count)}`);
+  return h(
+    "li",
+    { class: "own themed", style: setStyle(set.id) },
+    // stejná cesta jako trhací pruh pod ním, klávesnice a čtečka ji nepotřebují dvakrát
+    h("a", { class: "own__pile", href: `#/open/${set.id}`, tabindex: "-1", "aria-hidden": "true" }, ...under, packThumb(set)),
+    h("div", { class: "own__about" }, num(count), h("h3", null, set.name)),
+    tear.el,
+  );
 }
 
 export async function renderOpen(root: HTMLElement, setId?: string) {
@@ -70,7 +81,7 @@ export async function renderOpen(root: HTMLElement, setId?: string) {
     return;
   }
   const [pools, cards] = await Promise.all([loadPools(set.id), loadCards(set.id)]);
-  new OpeningStage(root, set, pools, new Map(cards.map((c) => [c.id, c]))).showPack();
+  new OpeningStage(root, set, pools, new Map(cards.map((c) => [c.id, c])), cards).showPack();
 }
 
 /**
@@ -89,21 +100,25 @@ export async function renderReplay(root: HTMLElement, at?: string) {
   setTheme(set.id);
   // Karty balíčku jsou v souboru jeho sady, i ty z podsad (Classic Collection má id
   // me55c-…, ale soubor me55c.json neexistuje – podle id karty se načítat nedá).
-  const byId = new Map((await loadCards(set.id)).map((c): [string, Card] => [c.id, c]));
+  const cards = await loadCards(set.id);
+  const byId = new Map(cards.map((c): [string, Card] => [c.id, c]));
   const replay = fromSealed(record, byId);
   if (!replay) {
     root.append(h("p", { class: "empty" }, t.open.replayLoadFailed));
     return;
   }
-  new OpeningStage(root, set, await loadPools(set.id), byId, replay).showPack();
+  new OpeningStage(root, set, await loadPools(set.id), byId, cards, replay).showPack();
 }
 
 class OpeningStage {
   private stage = h("div", { class: "stage" });
   private controls = h("div", { class: "stage__controls" });
-  private remaining = h("span", { class: "chip" });
+  private remaining = h("p", { class: "open-head__left" });
   /** Hodnota odhalených karet během otevírání (v horním řádku, na pevném místě). */
-  private value = h("span", { class: "chip pile-value hidden" });
+  private value = h("div", { class: "pile-value hidden" });
+  private head = h("section", { class: "open-head" });
+  /** Tma, ve které se balíček otevírá: světlo z trhliny a odhalení na ni potřebují dopadat. */
+  private night = h("div", { class: "night" });
   /** Obsah dalšího balíčku, vylosovaný dopředu, aby se obrázky karet stáhly ještě před roztržením. */
   private pending: PulledCard[] | null = null;
   /** 3D model balíčku (WebGL) – jeden pro celou obrazovku; null = WebGL není, undefined = zatím nezkoušeno. */
@@ -118,6 +133,8 @@ class OpeningStage {
     private set: SetInfo,
     private pools: Map<string, Card[]>,
     private byId: Map<string, Card>,
+    /** Karty sady v pořadí seznamu. */
+    private list: Card[],
     /** Přehrávání god packu ze Síně slávy: pevné karty, nic se nezapisuje. */
     private replay: PulledCard[] | null = null,
   ) {
@@ -133,29 +150,24 @@ class OpeningStage {
       if (this.keys?.(e)) e.preventDefault();
     };
     document.addEventListener("keydown", onKey);
-    root.append(
-      h(
-        "section",
-        { class: "view-head view-head--row view-head--open" },
-        h("h1", null, set.name),
-        h("div", { class: "row" }, this.value, this.remaining),
-      ),
-      this.stage,
-      this.controls,
-    );
+    this.head.append(h("div", null, h("h1", null, set.name), this.remaining), this.value);
+    root.append(this.night, this.head, this.stage, this.controls);
   }
 
   private left = () => (this.replay ? 1 : (getState().packs[this.set.id] ?? 0));
 
   private updateRemaining() {
-    this.remaining.textContent = this.replay ? t.open.replaying : t.open.remaining(this.left());
+    this.remaining.textContent = this.replay ? t.open.replaying : t.kit.left(this.left());
+    this.remaining.classList.toggle("hidden", this.left() === 0);
   }
 
   showPack() {
-    // Hodnota má v horním řádku místo od začátku: kdyby přibyla až s kartami, řádek by se
-    // zalomil a celá scéna by při otevření poskočila.
-    this.value.replaceChildren(h("span", null, t.open.packValue), h("strong", null, "–"));
+    // Hodnota má v horním řádku místo od začátku: kdyby přibyla až s kartami, celá scéna by
+    // při otevření poskočila.
+    this.value.replaceChildren(h("span", null, t.open.packValue), h("strong", { class: "t-fig" }, "–"));
     this.value.classList.toggle("hidden", this.left() === 0);
+    this.head.classList.remove("open-head--summary");
+    this.night.classList.toggle("night--off", this.left() === 0);
     this.updateRemaining();
     clear(this.stage);
     clear(this.controls);
@@ -243,6 +255,9 @@ class OpeningStage {
    * obrázky jeho karet. Do sbírky se zapíše až při roztržení (draw).
    */
   private prepare() {
+    // ceny rozhodují o nejlepší kartě přehledu, ať jsou stažené včas
+    void loadSetPrices([this.set.id]);
+    warmSummary();
     if (this.replay) {
       preload([...this.replay.map((c) => c.card.img), CARD_BACK_URL]);
       return;
@@ -294,13 +309,8 @@ class OpeningStage {
         stage: this.stage,
         controls: this.controls,
         setKeys: (fn) => (this.keys = fn),
-        done: async () => {
-          // karty z balíku přejedou na svá místa v přehledu
-          const land = gatherPile(this.stage, cards);
-          // ceny bývají stažené už z odhalování; na pomalé síti se na ně nečeká
-          await Promise.race([this.summary(cards, fresh), sleep(0)]);
-          land();
-        },
+        // karty z balíku přejedou na svá místa v přehledu
+        done: () => void this.summary(cards, fresh, gatherPile(this.stage, cards)),
         value: this.value,
         pack: model && { el: model.el, ratio: packRatio(this.set.id), drop: () => model.drop(), light },
       },
@@ -324,32 +334,36 @@ class OpeningStage {
     const all = packs.flat();
     const fresh = new Set(freshSets.flatMap((f) => [...f]));
     const godPacks = packs.filter(isGodPack).length;
-    this.summary(all, fresh, count, godPacks);
+    void this.summary(all, fresh, new Map(), count, godPacks);
     // Fanfára podle nejvzácnější karty ze všech otevřených balíčků (god pack má nejsilnější).
     const best = Math.max(-1, ...all.filter((c) => rarityInfo(c.card.rarity).hit).map((c) => rarityInfo(c.card.rarity).rank));
     if (godPacks) sfxGodPack();
     else if (best >= 0) sfxHit(best);
   }
 
-  private summary(cards: PulledCard[], fresh: Set<string>, packs = 1, godPacks = packs === 1 && isGodPack(cards) ? 1 : 0) {
+  private async summary(cards: PulledCard[], fresh: Set<string>, origins: Origins, packs = 1, godPacks = packs === 1 && isGodPack(cards) ? 1 : 0) {
+    const loading: Promise<Record<string, CardPrice>> = loadSetPrices([...new Set(cards.map((c) => setIdOfCard(c.card.id)))]).catch(() => ({}));
+    // ceny bývají stažené už z odhalování; na pomalé síti se na ně nečeká a doplní se později
+    const prices = await Promise.race([loading, sleep(0).then(() => null)]);
+    if (!this.root.isConnected) return;
     this.value.classList.add("hidden");
-    this.updateRemaining();
-    return showSummary(
+    this.remaining.classList.add("hidden");
+    this.head.classList.add("open-head--summary");
+    this.night.classList.add("night--off");
+    await showSummary(
       {
         stage: this.stage,
         controls: this.controls,
         set: this.set,
+        list: this.list,
         replay: Boolean(this.replay),
         left: this.left,
         next: () => this.showPack(),
         setKeys: (fn) => (this.keys = fn),
       },
-      cards,
-      fresh,
-      packs,
-      godPacks,
+      { cards, fresh, packs, godPacks, prices, loading, origins },
     );
-    // Další balíček se připraví (a jeho karty stáhnou), zatímco hráč prohlíží přehled.
-    this.prepare();
+    // Další balíček se připraví (a jeho karty stáhnou), až je zápis dohraný a hráč si přehled prohlíží.
+    if (this.root.isConnected) this.prepare();
   }
 }

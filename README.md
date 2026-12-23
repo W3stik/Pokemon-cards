@@ -34,9 +34,11 @@ a karty Pokémon TCG, šance na tah podle reálných měření a tržní ceny ka
 - **Holo efekty**: lesk podle rarity (holo, duhový, zlatý, Black White) a reverse holo včetně vzorů
   Poké Ball / Master Ball. Reaguje na myš, prst i náklon telefonu.
   Velká karta má povrch podle skutečné fólie své sady a rarity, v klidu vypadá jako čistý tisk.
-- **Album**: přehled všech sad s procentem kompletnosti. Album sady zobrazuje všechny karty
-  (chybějící zašedle), počet kusů (×N), provedení (RH, PB, MB) a cenu. Filtry Vše / Mám / Chybí / Duplikáty,
-  filtr rarity, hledání a řazení podle čísla, rarity, jména, ceny nebo počtu kusů.
+- **Album**: přehled všech sad se skóre a mapkou, která ukazuje, co máš. V albu sady má každá karta své místo,
+  chybějící je díra s jejím číslem. Filtry (mám / chybí / duplikáty, rarita), hledání podle jména i čísla a řazení.
+- **Směna duplikátů**: chybějící kartu dostaneš za přebytečné kusy. Duplikáty se počítají za polovinu tržní
+  ceny a poslední kus ti vždycky zůstane.
+- **Vitrína**: stránka s devíti místy pro oblíbené karty z balíčků i skutečné.
 - **3D prohlížeč karty** (z alba i z přehledu otevřeného balíčku): karta s lícem, oficiálním rubem a hranou,
   kterou otáčíš tažením do všech stran, švihem ji roztočíš, dvojklikem / „Otočit“ obrátíš na rub; lesk
   se mění podle natočení a na telefonu karta reaguje i na náklon. Jde zobrazit přes celou obrazovku.
@@ -51,7 +53,9 @@ a karty Pokémon TCG, šance na tah podle reálných měření a tržní ceny ka
   (zná asi 20 100 anglických karet ze 157 sad; data skeneru, zhruba 12 MB, se stáhnou při prvním otevření).
   Vše běží v telefonu, fotky se nikam neposílají. Karty se stejným obrázkem ve více sadách a nejisté
   karty nabídne k výběru. Normální / reverse holo z fotky poznat nejde, proto je na obrazovce přepínač.
-  Album ukazuje ceny z Cardmarketu a TCGplayeru a celkovou hodnotu; ukládá se k účtu jako zbytek sbírky.
+  Album ukazuje ceny z Cardmarketu a TCGplayeru, celkovou hodnotu a pohyb cen proti průměru za 30 dní; ukládá
+  se k účtu jako zbytek sbírky. Kartu jde přidat i ručně podle jména nebo čísla. Přepínač Sady ukáže, co ti
+  ve které sadě chybí, a seznam chybějících zkopíruje.
 - **Účet jménem a heslem**: aplikace začíná přihlašovací obrazovkou (přihlášení / nový účet), bez účtu
   se dál nejde. Sbírka se ukládá k účtu a sama se synchronizuje mezi zařízeními (v prohlížeči zůstává
   kopie, takže hra jede i offline). V sekci Více jde změnit heslo, odhlásit se i smazat účet. Když se na

@@ -1,46 +1,5 @@
 /* --- Telefon a omezený pohyb (musí být poslední) ------------------------------ */
 
-@media (max-width: 640px) {
-  .card-detail {
-    grid-template-columns: 1fr;
-    gap: 20px;
-  }
-
-  .inventory {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  /* Na telefonu by přilepený panel filtrů zabíral čtvrtinu obrazovky: odscrolluje se
-     s albem a výběry jsou v jednom řádku. */
-  .toolbar {
-    position: static;
-  }
-
-  .toolbar:not(.toolbar--short) .field--grow {
-    flex-basis: 100%;
-  }
-
-  .toolbar--short .field--grow {
-    flex: 1.6 1 0;
-  }
-
-  /* hledání vysvětlí nápověda v poli, popisek zůstane jen pro čtečky */
-  .toolbar:not(.toolbar--short) .field--grow span {
-    position: absolute;
-    clip-path: inset(50%);
-  }
-
-  .toolbar .field:not(.field--grow) {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .toolbar .field select {
-    padding-left: 12px;
-    font-size: var(--fs-sm);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

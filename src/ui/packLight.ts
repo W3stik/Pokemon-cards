@@ -26,7 +26,7 @@ const layer = (color: string, core: string, edge = color) =>
   });
 
 export function createPackLight(host: HTMLElement): PackLight {
-  const base = layer("var(--tint)", "color-mix(in srgb, var(--tint) 45%, white)");
+  const base = layer("var(--key)", "color-mix(in srgb, var(--key) 45%, white)");
   const el = h("div", { class: "pile__light", style: "opacity: 0" }, base);
   host.prepend(el);
   const light: PackLight = {
