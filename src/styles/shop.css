@@ -84,7 +84,12 @@
 
 /* pod zavírací tlačítko v rohu */
 .modal__box--offer .offer__about {
-  align-self: end;
+  align-self: start;
+  padding-top: 46px;
+}
+
+.modal__box--offer .t-hero {
+  font-size: 1.85rem;
 }
 
 .modal__box--offer .offer__open {
