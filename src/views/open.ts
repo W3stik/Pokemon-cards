@@ -20,7 +20,7 @@ import { setStyle, setTheme } from "../ui/theme";
 import { cssPack } from "./openCssPack";
 import { gatherPile, type Origins } from "./openFinale";
 import { showPile } from "./openPile";
-import { showSummary } from "./openSummary";
+import { showSummary, warmSummary } from "./openSummary";
 
 /** Nejdéle takhle dlouho čekají karty na své obrázky (na pomalé síti se dočtou až v balíku). */
 const IMAGES_LIMIT = 2600;
@@ -257,6 +257,7 @@ class OpeningStage {
   private prepare() {
     // ceny rozhodují o nejlepší kartě přehledu, ať jsou stažené včas
     void loadSetPrices([this.set.id]);
+    warmSummary();
     if (this.replay) {
       preload([...this.replay.map((c) => c.card.img), CARD_BACK_URL]);
       return;

@@ -121,7 +121,12 @@ export function playFinale(parts: FinaleParts, origins: Origins): { done: Promis
   const appear = (el: Element, duration: number, delay = 0) => play(el, [{ opacity: 0 }, { opacity: 1 }], duration, delay, "ease-out");
 
   // nejdřív změřit, pak měnit
-  const seen = (place: HTMLElement) => ({ place, card: place.querySelector<HTMLElement>(".pcard")!, box: place.querySelector(".pcard")!.getBoundingClientRect() });
+  // Měří se místo, ne karta v něm: karta je stejně široká, ale uvnitř `content-visibility` by si
+  // každé čtení vynutilo vlastní layout (na pomalém telefonu desítky ms před prvním snímkem).
+  const seen = (place: HTMLElement) => {
+    const { left, top, width } = place.getBoundingClientRect();
+    return { place, card: place.querySelector<HTMLElement>(".pcard")!, box: new DOMRect(left, top, width, (width * 88) / 63) };
+  };
   const visible = ({ box }: { box: DOMRect }) => box.top < innerHeight && box.bottom > 0;
   const target = seen(best);
   const falling = drops.map(seen).filter(visible).slice(0, MAX_DROPS);

@@ -18,6 +18,10 @@
   font-size: 4.1rem;
 }
 
+.summary__head .score {
+  flex: none;
+}
+
 .summary__facts {
   display: grid;
   justify-items: end;
@@ -163,7 +167,7 @@
   margin-top: 6px;
 }
 
-.summary__worth .t-fig {
+.summary__worth .t-fig:not([hidden]) {
   min-height: 1.15em;
   color: var(--ink);
   font-size: 1.6rem;
@@ -286,6 +290,15 @@
 
   .summary__rest > .segment {
     width: max-content;
+  }
+}
+
+/* Dlouhý seznam karet se posouvá, skóre a nejlepší karta zůstanou vedle něj (když se vejdou
+   i nad dolní lištu). */
+@media (min-width: 900px) and (min-height: 820px) {
+  .summary--many .summary__lead {
+    position: sticky;
+    top: calc(var(--topbar-h) + 12px);
   }
 }
 

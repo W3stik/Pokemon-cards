@@ -6,7 +6,7 @@ import { rarityInfo, VARIANT_LABEL } from "../odds";
 import { addPrice, type CardPrice, formatEur, formatUsd, type PriceTotal, sortValue, variantPrice } from "../prices";
 import { collectionKey, getState } from "../store";
 import type { Card, PulledCard, SetInfo } from "../types";
-import { clear, h, prefersReducedMotion } from "../ui/dom";
+import { clear, h, prefersReducedMotion, whenIdle } from "../ui/dom";
 import { cardEl } from "../ui/holo";
 import { num, numberSlot, rarityMark, score, segment, setMap, tearStrip } from "../ui/kit";
 import { unlockAudio } from "../ui/sfx";
@@ -181,13 +181,16 @@ export function showSummary(ctx: SummaryContext, opened: Opened): Promise<void> 
 
   // --- Hodnota -----------------------------------------------------------------------------------
   const eur = h("b", { class: "t-fig summary__value" }, "…");
-  const usd = h("span");
+  // řádek drží místo, ať se přehled neposune, až ceny dorazí
+  const usd = h("span", null, "\u00a0");
   const showPrices = () => {
     const sum: PriceTotal = {};
     for (const pulled of cards) addPrice(sum, variantPrice(prices[pulled.card.id], pulled.variant));
     eur.textContent = sum.eur !== undefined ? formatEur(sum.eur) : sum.usd !== undefined ? formatUsd(sum.usd) : "";
     usd.textContent = sum.eur === undefined && sum.usd === undefined ? t.prices.unavailable : sum.eur !== undefined && sum.usd !== undefined ? `TCGplayer ${formatUsd(sum.usd)}` : "";
     for (const [el, e] of priceEls) el.textContent = priceText(e);
+    // místo pro cenu se drží, jen dokud může přijít
+    bestPrice.hidden = !bestPrice.textContent;
   };
 
   // --- Nejlepší karta a pás s čísly sousedů --------------------------------------------------
@@ -207,6 +210,7 @@ export function showSummary(ctx: SummaryContext, opened: Opened): Promise<void> 
     : [...Array.from({ length: REEL_ROWS }, (_, i) => around(best.at - REEL_ROWS + i)), hit, around(best.at + 1)];
   const reel = h("div", { class: `reel__band${down ? " reel__band--down" : ""}` }, ...rows);
   const bestPrice = priceEl(best, "t-fig");
+  if (!opened.prices) bestPrice.textContent = "…";
   const note = words(best.fresh && t.kit.fresh, variantName(best), (!best.fresh || packs > 1) && copies(best));
   const about = h(
     "div",
@@ -218,6 +222,7 @@ export function showSummary(ctx: SummaryContext, opened: Opened): Promise<void> 
   const bestCard = button(best, "summary__best-card", cardEl(card, variant));
 
   const title = godPacks ? (packs > 1 ? t.summary.godInPacks(godPacks) : t.summary.godPack) : null;
+  const news = fresh.size ? h("em", null, t.summary.fresh(fresh.size)) : t.summary.nothingNew;
   const root = h(
     "div",
     { class: `summary${packs > 1 ? " summary--many" : ""}` },
@@ -234,13 +239,9 @@ export function showSummary(ctx: SummaryContext, opened: Opened): Promise<void> 
           { class: "summary__facts" },
           eur,
           usd,
-          h(
-            "span",
-            null,
-            packs > 1 ? t.summary.packs(packs, cards.length) : t.common.cards(cards.length),
-            ctx.replay ? "" : ", ",
-            ctx.replay ? null : fresh.size ? h("em", null, t.summary.fresh(fresh.size)) : t.summary.nothingNew,
-          ),
+          ...(packs > 1
+            ? [h("span", null, t.summary.packs(packs, cards.length)), h("span", null, news)]
+            : [h("span", null, t.common.cards(cards.length), ctx.replay ? "" : ", ", ctx.replay ? null : news)]),
         ),
       ),
       map.el,
@@ -252,9 +253,6 @@ export function showSummary(ctx: SummaryContext, opened: Opened): Promise<void> 
   reuseImages(root, origins);
   if (opened.prices) showPrices();
   ctx.stage.append(root);
-
-  // tlačítka otevírání jsou pod balíčkem: po klepnutí na ně by přehled začínal pod horní lištou
-  window.scrollTo({ top: 0 });
 
   let skip = () => false;
   const next = () => {
@@ -288,7 +286,12 @@ export function showSummary(ctx: SummaryContext, opened: Opened): Promise<void> 
     });
   }
 
+  // tlačítka otevírání jsou pod balíčkem: po klepnutí na ně by přehled začínal pod horní lištou
+  const toTop = () => {
+    if (scrollY > 0) window.scrollTo({ top: 0 });
+  };
   if (prefersReducedMotion()) {
+    toTop();
     ctx.stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
     void sharpen(bestCard, card);
     return Promise.resolve();
@@ -301,6 +304,7 @@ export function showSummary(ctx: SummaryContext, opened: Opened): Promise<void> 
     const e = byKey.get(el.dataset.key!)!;
     if (e.fresh) el.querySelector(".summary__spot")!.prepend(numberSlot(cardNumber(e.pulled.card)));
   });
+  toTop();
   const finale = playFinale(
     {
       root,
@@ -326,6 +330,44 @@ export function showSummary(ctx: SummaryContext, opened: Opened): Promise<void> 
     root.querySelectorAll(".summary__spot > .slot").forEach((slot) => slot.remove());
     return sharpen(bestCard, card);
   });
+}
+
+let warmed = false;
+
+/**
+ * Připraví písmo přehledu, dokud je klid. Každá šířka a tučnost Archiva je pro prohlížeč nové písmo
+ * a poprvé ho zdrží: bez přípravy to na pomalém telefonu natáhlo první snímek přehledu o třetinu.
+ */
+export function warmSummary() {
+  if (warmed) return;
+  warmed = true;
+  void document.fonts.ready.then(() =>
+    whenIdle(() => {
+      const numbers = () => ["7", "47", "470", "GG47", "GG047"].map((n) => num(n));
+      const text = (cls: string) => h("b", { class: cls }, "nová 1,20 €");
+      const sample = h(
+        "div",
+        { class: "summary", "aria-hidden": "true", style: "position:absolute;top:0;width:100%;height:0;overflow:hidden;contain:strict;visibility:hidden" },
+        h("div", { class: "summary__head" }, score(470, 470), h("div", { class: "summary__facts" }, text("t-fig summary__value"), h("span", null, "10 karet", h("em", null, "4 nové")))),
+        h(
+          "div",
+          { class: "summary__best" },
+          h(
+            "div",
+            null,
+            h("div", { class: "reel__row" }, ...numbers()),
+            h("div", { class: "reel__row reel__hit" }, num("470")),
+            h("div", { class: "summary__about" }, h("h2", null, "Pikachu"), h("p", null, "Rare"), h("p", { class: "summary__worth" }, text("t-fig"))),
+          ),
+        ),
+        h("div", { class: "tile" }, numberSlot("470"), h("span", { class: "tile__row" }, ...numbers()), h("span", { class: "tile__sub" }, "nová", text("tile__price"))),
+        h("div", { class: "summary__count" }, h("b", null, "470"), h("span", null, "2 ks")),
+      );
+      document.body.append(sample);
+      void sample.offsetHeight;
+      sample.remove();
+    }),
+  );
 }
 
 /** Velká karta je z malého obrázku měkká: vymění se za velký, až je připravený. */
