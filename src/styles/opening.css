@@ -21,10 +21,82 @@
   }
 }
 
-/* Jméno sady je při otevírání vždy na vlastním řádku: hodnota balíčku roste a řádek by se
-   uprostřed odhalování zalomil a posunul celou scénu. */
-.view-head--open h1 {
-  flex-basis: 100%;
+/* Jméno sady a hodnota odhalených karet. Hodnota má pevnou šířku: roste a řádek by se uprostřed
+   odhalování zalomil a posunul celou scénu. */
+.open-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.25rem;
+  align-items: start;
+  gap: 0 12px;
+  min-height: 62px;
+  margin-bottom: 10px;
+}
+
+.open-head h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 7.2vw, 1.8rem);
+}
+
+.open-head__left {
+  margin: 4px 0 0;
+  color: var(--soft);
+}
+
+.pile-value {
+  display: grid;
+  justify-items: end;
+  color: var(--soft);
+  text-align: right;
+}
+
+.pile-value span {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.pile-value strong {
+  color: var(--ink);
+  transform-origin: 100% 50%;
+}
+
+/* v přehledu je jméno sady jen nadpis nad skóre */
+.open-head--summary {
+  min-height: 0;
+  margin-bottom: 4px;
+}
+
+.open-head--summary h1 {
+  font-size: 1.25rem;
+  font-weight: 750;
+  font-stretch: 90%;
+  line-height: 1.2;
+}
+
+/* Tma při otevírání: světla z trhliny a odhalení jsou laděná na skoro černý podklad, na barvě sady
+   by zešedla. S přehledem se rozplyne (jen průhlednost, nic se nepřekresluje). */
+body {
+  --night: color-mix(in srgb, var(--hole) 42%, #0b0d13);
+}
+
+.night {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--night);
+  transition: opacity 0.5s ease-out;
+  pointer-events: none;
+}
+
+.night--off {
+  opacity: 0;
+}
+
+body:has(.night) .topbar {
+  transition: background-color 0.5s ease-out;
+}
+
+body:has(.night:not(.night--off)) .topbar {
+  background: var(--night);
 }
 
 /* Rozptýlené světlo v barvě sady za balíčkem i kartami: scéna není nikdy úplně tmavá. */
@@ -38,10 +110,10 @@
   pointer-events: none;
   background: radial-gradient(
     closest-side,
-    color-mix(in srgb, var(--tint) 22%, transparent),
-    color-mix(in srgb, var(--tint) 14%, transparent) 34%,
-    color-mix(in srgb, var(--tint) 6%, transparent) 62%,
-    color-mix(in srgb, var(--tint) 2%, transparent) 82%,
+    color-mix(in srgb, var(--key) 22%, transparent),
+    color-mix(in srgb, var(--key) 14%, transparent) 34%,
+    color-mix(in srgb, var(--key) 6%, transparent) 62%,
+    color-mix(in srgb, var(--key) 2%, transparent) 82%,
     transparent
   );
   animation: ambient 7s ease-in-out infinite alternate;
@@ -59,29 +131,44 @@
 }
 
 .stage__hint {
-  color: var(--muted);
-  font-size: 0.9rem;
-  text-align: center;
+  max-width: 40ch;
   margin: 0;
+  color: var(--soft);
+  font-size: 0.95rem;
+  text-align: center;
+  text-wrap: balance;
 }
 
+/* Kolikátá karta je na řadě */
 .stage__counter {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
   margin-top: 44px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+  font-weight: 700;
+  font-stretch: 80%;
+  line-height: 1;
+}
+
+.stage__counter .num {
+  color: var(--ink);
+  font-size: 2.1rem;
+  font-stretch: 62%;
 }
 
 .stage__controls {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
-  margin-top: 18px;
+  gap: 8px;
+  margin-top: 14px;
 }
 
 .pile {
   position: relative;
-  width: min(68vw, 300px);
+  /* na nízkém displeji menší, ať se pod ni vejde počítadlo i tlačítko */
+  width: max(150px, min(68vw, 300px, (100dvh - 410px) * 0.716));
   aspect-ratio: var(--card-ratio);
   margin-top: 8px;
   perspective: 1100px;
@@ -197,19 +284,6 @@
   bottom: auto;
 }
 
-/* hodnota odhalených karet v horním řádku */
-.pile-value {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  color: var(--muted);
-}
-
-.pile-value strong {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-
 /* odhozená karta (odletěla animací) */
 .pile__item.is-gone,
 .pile__item.is-gone .pile__tag {
@@ -233,8 +307,23 @@
   right: 0;
   display: none;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 2px 14px;
+  color: var(--ink);
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+
+.pile__tag b {
+  color: var(--key);
+}
+
+.pile__rarity {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 650;
 }
 
 .pile__item.is-current .pile__tag {

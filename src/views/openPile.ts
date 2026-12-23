@@ -8,11 +8,12 @@ import { setIdOfCard } from "../data";
 import { t } from "../i18n";
 import { rarityInfo, VARIANT_LABEL } from "../odds";
 import { isGodPack } from "../pack";
-import { addPrice, formatTotal, loadSetPrices, type PriceTotal, variantPrice } from "../prices";
+import { addPrice, formatEur, formatUsd, loadSetPrices, type PriceTotal, variantPrice } from "../prices";
 import { collectionKey } from "../store";
 import type { PulledCard } from "../types";
 import { clear, h, prefersReducedMotion, sleep } from "../ui/dom";
 import { cardEl, enableTilt, type TiltControl } from "../ui/holo";
+import { num, rarityMark } from "../ui/kit";
 import { EASE, keyframes, type Path, type Pose, REST, springBack, throwPath } from "../ui/motion";
 import type { PackLight } from "../ui/packLight";
 import {
@@ -78,8 +79,8 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
   const light = ctx.pack?.light;
   const pile = h("div", { class: `pile${fromPack || reduced ? "" : " pile--rise-in"}` }, aura, stack);
   // Hodnota odhalených karet: v horním řádku obrazovky, na pevném místě
-  const valueAmount = h("strong", null, "–");
-  const value = ctx.value ?? h("span", { class: "chip pile-value" });
+  const valueAmount = h("strong", { class: "t-fig" }, "–");
+  const value = ctx.value ?? h("div", { class: "pile-value" });
   value.replaceChildren(h("span", null, t.open.packValue), valueAmount);
   value.classList.remove("hidden");
   stage.append(h("div", { class: "stage__ambient" }), pile, counter, hint);
@@ -106,9 +107,9 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
       h(
         "div",
         { class: "pile__tag" },
-        isNew ? h("span", { class: "badge badge--new" }, t.common.newCard) : null,
-        pulled.variant !== "normal" ? h("span", { class: "badge" }, VARIANT_LABEL[pulled.variant]) : null,
-        info.hit ? h("span", { class: "badge badge--rarity", style: `background: ${info.color}; color: #111` }, pulled.card.rarity) : null,
+        info.hit ? h("span", { class: "pile__rarity" }, rarityMark(pulled.card.rarity), pulled.card.rarity) : null,
+        pulled.variant !== "normal" ? h("span", null, VARIANT_LABEL[pulled.variant]) : null,
+        isNew ? h("b", null, t.kit.fresh) : null,
       ),
     );
     // závoj je uvnitř karty, aby se nakláněl s ní
@@ -152,7 +153,7 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
       foil?.off();
       foil = enableTilt(cardOf(index), { enabled: () => !dragging && !busy });
     }
-    counter.textContent = `${Math.min(index + 1, n)} / ${n}`;
+    counter.replaceChildren(num(Math.min(index + 1, n)), " ", h("span", null, t.kit.of(n)));
     // napětí: zpoza horní karty prosvítá barva vzácné karty, která je pod ní (vzácná horní
     // karta má vlastní halo, tam se ukáže až při tahu)
     const next = infos[index + 1];
@@ -174,12 +175,12 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
     if (!prices) return;
     const sum: PriceTotal = {};
     for (let i = 0; i <= Math.min(shown, n - 1); i++) addPrice(sum, variantPrice(prices[cards[i].card.id], cards[i].variant));
-    valueAmount.textContent = shown < 0 ? "–" : formatTotal(sum);
+    valueAmount.textContent = shown < 0 ? "–" : sum.eur === undefined && sum.usd !== undefined ? formatUsd(sum.usd) : formatEur(sum.eur);
     if (!pop || reduced) return;
     // dražší karta (aspoň 2 €/$): hodnota poskočí výrazněji
     const card = variantPrice(prices[cards[shown].card.id], cards[shown].variant);
     const big = (card.eur ?? card.usd ?? 0) >= 2;
-    value.animate([{ transform: `scale(${big ? 1.14 : 1.05})`, color: big ? "var(--accent)" : "inherit" }, { transform: "scale(1)" }], {
+    valueAmount.animate([{ transform: `scale(${big ? 1.3 : 1.08})` }, { transform: "scale(1)" }], {
       duration: big ? 600 : 280,
       easing: EASE.out,
     });

@@ -1,128 +1,302 @@
-/* --- Přehled po otevření --------------------------------------------------------- */
-
-.summary--god .summary__head h2,
-.summary__god {
-  background: linear-gradient(90deg, #ffd65a, #ff8ce6, #7fd8ff, #ffd65a);
-  background-size: 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: god-text 4s linear infinite;
-}
-
-.summary--god .summary__head h2 {
-  font-size: clamp(1.35rem, 6.2vw, var(--fs-2xl));
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.summary__god {
-  margin: 0;
-  font-weight: 800;
-  font-size: 1.1rem;
-}
-
-@keyframes god-text {
-  to {
-    background-position: 300% 0;
-  }
-}
+/* --- Přehled po otevření: zápis karet do seznamu sady ---------------------------- */
 
 .summary {
+  --pitch: 7px;
   width: 100%;
 }
 
+/* Skóre sady a co v balíčku bylo */
 .summary__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.summary__head .score {
+  font-size: 4.1rem;
+}
+
+.summary__facts {
   display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: end;
-  gap: 2px 16px;
-}
-
-.summary__head > * {
-  grid-column: 1;
-  margin: 0;
-}
-
-.summary__head > .value {
-  grid-area: 1 / 2 / span 2;
-  align-self: center;
+  justify-items: end;
+  color: var(--soft);
+  font-size: 0.875rem;
+  line-height: 1.35;
   text-align: right;
 }
 
-.summary__head .summary__note {
-  grid-row: 3;
-  grid-column: 1 / -1;
-  margin-top: 6px;
-}
-
-/* hodnota s popiskem jen na širším displeji, na telefonu mluví sama */
-.summary__head .value__label {
+.summary__facts > :empty {
   display: none;
 }
 
-/* Nejlepší karta balíčku: velká vedle svého jména, v záři své rarity */
-.summary__best {
-  display: grid;
-  grid-template-columns: minmax(0, 168px) minmax(0, 1fr);
-  align-items: center;
-  gap: 20px;
-  margin: 18px 0 20px;
-  padding: 18px;
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(70% 90% at 24% 50%, color-mix(in srgb, var(--rc) 40%, transparent), transparent),
-    var(--surface);
+.summary__facts em {
+  color: var(--key);
+  font-style: normal;
+  font-weight: 700;
 }
 
-.summary__best-card {
+.summary__value {
+  color: var(--ink);
+}
+
+.summary__god {
+  margin: 0 0 10px;
+}
+
+.summary--many .summary__god {
+  font-size: 1.6rem;
+}
+
+/* Nejlepší karta vedle svého čísla */
+.summary__best {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52%;
+  gap: 14px;
+  margin: 12px 0 14px;
+}
+
+.summary__best > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  container-type: inline-size;
+}
+
+.summary__best-card,
+.summary__known {
+  display: block;
   padding: 0;
   border: 0;
-  border-radius: 8px;
   background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
-.summary__best-info {
-  display: grid;
-  justify-items: start;
-  gap: 4px;
+.summary__best-card {
+  align-self: start;
+  border-radius: var(--r-card);
 }
 
-.summary__best-info h3 {
-  margin: 0;
-  font-size: clamp(1.25rem, 5.6vw, 1.75rem);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+/* Pás s čísly: vidět je číslo karty a jeho sousedé. Výška řádku je i v openSummary.ts. */
+.reel {
+  height: 154px;
+  margin-top: -6px;
+  overflow: hidden;
 }
 
-.summary__best-price {
-  font-size: var(--fs-lg);
-  font-variant-numeric: tabular-nums;
+/* devět řádků nad číslem karty, z nich je vidět poslední */
+.reel__band {
+  margin-top: -320px;
 }
 
-.summary__best-info .row {
-  gap: 6px;
-  margin-top: 8px;
+.reel__band--down {
+  margin-top: 0;
 }
 
-.summary__filter {
+.reel__row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: 8px;
+  height: 40px;
+  color: var(--gap);
   white-space: nowrap;
 }
 
-.summary__grid,
+.reel__row .num {
+  font-size: 2.2rem;
+  font-stretch: 62%;
+}
+
+.reel__row .mark {
+  font-size: 1.25rem;
+}
+
+.reel__row.is-owned {
+  color: var(--ink);
+}
+
+.reel__hit {
+  height: 74px;
+  color: var(--ink);
+}
+
+.reel__hit.is-new {
+  color: var(--key);
+}
+
+.reel__hit .num {
+  font-size: min(64cqw, 5.6rem);
+  transform-origin: 0 50%;
+}
+
+.reel__hit .num--4 {
+  font-size: min(50cqw, 5rem);
+}
+
+.reel__hit .num--5 {
+  font-size: min(42cqw, 4.6rem);
+}
+
+.summary__about h2 {
+  margin: 0;
+  overflow-wrap: break-word;
+  text-wrap: wrap;
+}
+
+.summary__about p {
+  margin: 4px 0 0;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.summary__about .summary__worth {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin-top: 6px;
+}
+
+.summary__worth .t-fig {
+  min-height: 1.15em;
+  color: var(--ink);
+  font-size: 1.6rem;
+}
+
+/* Ostatní karty: nové a vzácné velké, ty, co už hráč měl, malé kolem nich. Velká zabere tři
+   řádky malých, takže mřížka nemá díry ani s jednou novou kartou. */
+.summary__cards {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-flow: dense;
+  align-items: start;
+  gap: 10px 8px;
+}
+
+.summary__place {
+  grid-area: span 3 / span 2;
+}
+
+.summary__place,
+.summary__known {
+  /* otevření celého boxu má přes dvě stě karet: mimo obrazovku se nekreslí */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 210px;
+  overflow-clip-margin: 12px;
+}
+
+.summary__known {
+  contain-intrinsic-size: auto 58px;
+}
+
+.summary__spot {
+  position: relative;
+  display: block;
+}
+
+/* místo s číslem, na které karta teprve dopadne */
+.summary__spot > .slot {
+  position: absolute;
+  inset: 0;
+  padding-top: 26%;
+}
+
+.summary__spot > .slot .num {
+  color: var(--gap);
+}
+
+.summary__place .tile__sub {
+  line-height: 1.4;
+}
+
+.summary__pic {
+  display: block;
+  aspect-ratio: 63 / 45;
+  overflow: hidden;
+  border-radius: 4.6% / 6.5%;
+}
+
+.summary__count {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 4px;
+  margin-top: 3px;
+  color: var(--soft);
+  font-size: 0.75rem;
+  font-stretch: 86%;
+  line-height: 1.35;
+}
+
+.summary__count b {
+  color: var(--ink);
+  font-weight: 750;
+}
+
+.summary__rest > .segment {
+  margin-bottom: 14px;
+}
+
+/* Během zápisu letí karty přes sousedy; ořez místa by je schoval. */
+.summary .is-landing {
+  position: relative;
+  z-index: 2;
+  content-visibility: visible;
+}
+
+.summary .summary__best-card.is-landing,
+.summary .is-last {
+  z-index: 3;
+}
+
+.is-last .summary__pic {
+  overflow: visible;
+}
+
+/* Počítač: vlevo sada a nejlepší karta, vpravo ostatní karty */
+@media (min-width: 900px) {
+  .summary {
+    display: grid;
+    grid-template-columns: minmax(380px, 460px) minmax(0, 1fr);
+    align-items: start;
+    gap: 56px;
+  }
+
+  .summary__best {
+    grid-template-columns: minmax(0, 1fr) 57.5%;
+    gap: 24px;
+    margin-top: 24px;
+  }
+
+  .summary__cards {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 14px 12px;
+  }
+
+  .summary__cards--few {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 18px 16px;
+  }
+
+  .summary__rest > .segment {
+    width: max-content;
+  }
+}
+
+/* --- Mřížka alba (s přestavbou alba zmizí) ---------------------------------------- */
+
 .album-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(30%, 140px), 1fr));
   gap: 16px 10px;
 }
 
-.summary__item,
 .album-tile {
   position: relative;
   /* Karty mimo obrazovku se nevykreslují (velké sady mají stovky karet). */
@@ -143,16 +317,6 @@
   animation: deal var(--dur-slow) var(--ease-out) backwards;
 }
 
-.summary__item:nth-child(2) { animation-delay: 0.03s; }
-.summary__item:nth-child(3) { animation-delay: 0.06s; }
-.summary__item:nth-child(4) { animation-delay: 0.09s; }
-.summary__item:nth-child(5) { animation-delay: 0.12s; }
-.summary__item:nth-child(6) { animation-delay: 0.15s; }
-.summary__item:nth-child(7) { animation-delay: 0.18s; }
-.summary__item:nth-child(8) { animation-delay: 0.21s; }
-.summary__item:nth-child(9) { animation-delay: 0.24s; }
-.summary__item:nth-child(10) { animation-delay: 0.27s; }
-
 @keyframes deal {
   from {
     opacity: 0;
@@ -160,7 +324,7 @@
   }
 }
 
-/* --- Popisky karet (přehled, album, Moje karty) ---------------------------------- */
+/* --- Popisky karet (album, Moje karty) ---------------------------------- */
 
 /* rarita jako text ve své barvě */
 .rarity {

@@ -368,7 +368,8 @@
 /* 3D model balíčku (WebGL) při otevírání */
 .packgl {
   position: relative;
-  width: min(76vw, 330px);
+  /* na nízkém displeji menší: tlačítka pod balíčkem nesmí skončit za dolní lištou */
+  width: max(150px, min(76vw, 330px, (100dvh - var(--topbar-h) - var(--tabbar-h) - 236px) * 0.62));
   aspect-ratio: 0.62;
   cursor: grab;
   touch-action: none;
@@ -406,7 +407,7 @@
 .pack3d--big {
   /* tenčí obal: z boku méně viditelná mezera mezi přední a zadní stranou */
   --depth: 6px;
-  width: min(60vw, 270px);
+  width: max(130px, min(60vw, 270px, (100dvh - var(--topbar-h) - var(--tabbar-h) - 250px) * 0.52));
   font-size: 18px;
   cursor: grab;
   touch-action: none;
