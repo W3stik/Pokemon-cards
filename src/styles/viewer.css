@@ -122,14 +122,9 @@
   padding: 6px 12px;
 }
 
-.card3d-hint {
-  margin: 8px 0 0;
-  text-align: center;
-  font-size: 0.8rem;
-}
-
 /* Celoobrazovkový prohlížeč */
 .viewer {
+  color: var(--ink);
   position: fixed;
   inset: 0;
   z-index: 70;
@@ -147,7 +142,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(900px 600px at 50% 40%, color-mix(in srgb, var(--set-1, #252c48) 55%, #1b2034), #07080c 75%);
+  background: var(--ground);
 }
 
 .viewer::before,
@@ -156,10 +151,24 @@
 }
 
 .viewer .card3d {
-  width: min(78vw, calc((100dvh - 190px) * 0.716), 520px);
+  width: min(78vw, calc((100dvh - 250px) * 0.716), 520px);
 }
 
 .viewer__title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin: 0 0 18px;
-  text-align: center;
+}
+
+.viewer__title .num {
+  font-size: 2.6rem;
+}
+
+.viewer > .t-note {
+  margin: 26px 0 0;
+}
+
+.viewer .card3d-controls {
+  margin-top: 6px;
 }

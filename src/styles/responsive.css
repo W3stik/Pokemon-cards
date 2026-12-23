@@ -6,16 +6,6 @@
     gap: 20px;
   }
 
-  .card-detail__card {
-    max-width: 250px;
-  }
-
-  .card-detail__hint,
-  .card-detail__tools {
-    margin-inline: -24px;
-  }
-
-  .album-sets,
   .inventory {
     grid-template-columns: 1fr 1fr;
   }

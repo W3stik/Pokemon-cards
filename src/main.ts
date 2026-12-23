@@ -15,7 +15,9 @@ import { renderPick } from "./views/pick";
 import { renderScan } from "./views/scan";
 import { renderSettings } from "./views/settings";
 import { renderShop } from "./views/shop";
+import { renderShowcase } from "./views/showcase";
 import { renderStats } from "./views/stats";
+import { renderTrade } from "./views/trade";
 import { initSync } from "./sync";
 
 const view = document.getElementById("view")!;
@@ -29,6 +31,8 @@ const routes: Record<string, (root: HTMLElement, arg?: string) => void | Promise
   pick: renderPick,
   stats: renderStats,
   replay: renderReplay,
+  trade: renderTrade,
+  showcase: renderShowcase,
   scan: renderScan,
   cards: renderCards,
 };
@@ -37,7 +41,7 @@ const routes: Record<string, (root: HTMLElement, arg?: string) => void | Promise
 // své záložky; Více je společné. Režim se pamatuje a řídí se i otevřenou adresou.
 type Mode = "packs" | "real";
 const MODE_KEY = "pokemon-packs:mode";
-const MODE_OF: Record<string, Mode> = { scan: "real", cards: "real", shop: "packs", open: "packs", album: "packs", pick: "packs", stats: "packs", replay: "packs" };
+const MODE_OF: Record<string, Mode> = { scan: "real", cards: "real", shop: "packs", open: "packs", album: "packs", pick: "packs", stats: "packs", replay: "packs", trade: "packs" };
 const HOME: Record<Mode, string> = { packs: "shop", real: "cards" };
 let mode: Mode = "packs";
 try {
@@ -57,7 +61,7 @@ function setMode(next: Mode) {
 }
 
 /** Podstránky, které v navigaci patří pod jinou záložku. */
-const TAB_OF: Record<string, string> = { pick: "shop", stats: "album", replay: "album" };
+const TAB_OF: Record<string, string> = { pick: "shop", stats: "album", replay: "album", trade: "album" };
 
 let renderId = 0;
 
@@ -89,13 +93,15 @@ async function route() {
   document.body.classList.toggle("scanning", name === "scan");
 
   document.querySelectorAll<HTMLAnchorElement>(".tabbar a").forEach((a) => {
-    const active = a.dataset.route === (TAB_OF[name] ?? name);
+    // vitrína je v obou režimech, patří pod album toho, ve kterém hráč právě je
+    const tab = name === "showcase" ? (mode === "real" ? "cards" : "album") : (TAB_OF[name] ?? name);
+    const active = a.dataset.route === tab;
     a.classList.toggle("active", active);
     if (active) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
 
-  // regál, otevírání a přehrávání mají barvy sady hned; obchod a album sady si je nastaví samy
+  // regál, otevírání a přehrávání mají barvy sady hned; obchod, alba, směna a vitrína si je nastaví samy
   const replayed = name === "replay" ? getState().hallOfFame.find((r) => String(r.at) === arg)?.setId : undefined;
   setTheme(name === "pick" || name === "open" ? arg : replayed);
 

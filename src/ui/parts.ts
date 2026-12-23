@@ -7,6 +7,10 @@ import { numberSlot } from "./kit/cards";
 
 export const backLink = (href: string, label: string) => h("a", { class: "back", href }, icon("back"), label);
 
+/** Nadpis podstránky v jednom řádku se šipkou zpět, vpravo případně tlačítko. */
+export const titleRow = (href: string, backLabel: string, title: string, ...end: (Node | null)[]) =>
+  h("header", { class: "title-row" }, h("a", { class: "title-row__back", href, "aria-label": backLabel }, icon("back")), h("h1", null, title), ...end);
+
 /** Ukazatel postupu 0–1 (jen obrázek, číslo je vždy vedle něj v textu). */
 export const progress = (value: number) =>
   h("div", { class: "progress", "aria-hidden": "true" }, h("div", { class: "progress__bar", style: `width: ${Math.min(1, value) * 100}%` }));

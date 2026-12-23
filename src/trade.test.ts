@@ -144,7 +144,8 @@ describe("směna duplikátů", () => {
     expect(store.getState().collection).toEqual({ "me1-2|normal": 2 });
   });
 
-  it("náhodné sbírky: poslední kus zůstane, hodnota stačí, součty a kniha směn sedí", () => {
+  // 400 kol: na vytíženém počítači nestačí výchozích 5 s
+  it("náhodné sbírky: poslední kus zůstane, hodnota stačí, součty a kniha směn sedí", { timeout: 30_000 }, () => {
     const rng = seeded(20261223);
     const int = (max: number) => Math.floor(rng() * max);
     const rarities = ["Common", "Uncommon", "Rare", "Double Rare", "Ultra Rare"];

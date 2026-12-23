@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 const storage = new Map<string, string>();
 globalThis.localStorage = {
@@ -34,5 +34,14 @@ describe("karty pro vitrínu", () => {
     expect(page[8]).toMatchObject({ from: "real", name: "Charizard", real: { id: "base1-4" } });
     expect((await showcase.showcaseChoices("game")).map((c) => c.id).sort()).toEqual(["me55c-4", "sv8-1"]);
     expect(await showcase.showcaseChoices("real")).toEqual([]);
+  });
+
+  it("sbírka s vitrínou se načte i při dalším spuštění", async () => {
+    store.importState(JSON.stringify({ version: 1, collection: { "sv8-57|normal": 1 } }));
+    store.setShowcase(4, { from: "game", id: "sv8-57", variant: "normal" });
+    vi.resetModules();
+    const again = await import("./store");
+    expect(again.getState().collection).toEqual({ "sv8-57|normal": 1 });
+    expect(again.getState().showcase).toHaveLength(1);
   });
 });

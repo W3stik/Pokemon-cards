@@ -1,0 +1,367 @@
+/* --- Směna duplikátů (views/trade.ts) ------------------------------------------------ */
+
+.trade__wanted {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  align-items: end;
+  gap: 16px;
+  margin-top: 6px;
+}
+
+.trade__wanted h2 {
+  margin: 0;
+  font-size: 1.85rem;
+  overflow-wrap: anywhere;
+}
+
+.trade__wanted p {
+  margin: 0;
+}
+
+.trade__rarity {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 4px 0 8px !important;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+
+/* Místo po kartě se zespodu plní tím, kolik nabídka pokryje */
+.trade__place {
+  --fill: 0;
+  position: relative;
+}
+
+.trade__fill {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(calc((1 - var(--fill)) * 100%) 0 0);
+  transition: clip-path 0.5s var(--ease-out);
+}
+
+.trade__fill .pcard__inner {
+  box-shadow: none;
+}
+
+.trade__note {
+  margin: 14px 0 0;
+}
+
+.trade__short {
+  margin: 20px 0 0;
+  font-weight: 600;
+}
+
+.trade__stop {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  margin-top: 28px;
+}
+
+.trade__stop p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.trade__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin: 16px 0 4px;
+}
+
+.trade__head h2 {
+  margin: 0;
+}
+
+/* Skupina rarity: rozbalit jde celý popis, tlačítko dá všechny kusy najednou */
+.trade__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.trade__row > .btn {
+  flex: none;
+  min-width: 92px;
+  padding-inline: 12px;
+}
+
+.trade__open {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.trade__open .mark {
+  max-width: 28px;
+  font-size: 1.1rem;
+}
+
+.trade__open > span > span {
+  display: block;
+}
+
+.trade__open b {
+  margin-left: 6px;
+  color: var(--ink);
+}
+
+.trade__open .icon {
+  color: var(--soft);
+  transition: rotate var(--dur) var(--ease-out);
+}
+
+.trade__open[aria-expanded="true"] .icon {
+  rotate: 180deg;
+}
+
+.trade__cards {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.trade__card {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 44px 30px 44px;
+  align-items: center;
+  gap: 4px;
+  height: 68px;
+  content-visibility: auto;
+  contain-intrinsic-height: 68px;
+}
+
+.trade__card .pcard__inner {
+  box-shadow: none;
+}
+
+.trade__card > div:nth-child(2) {
+  padding: 0 6px 0 8px;
+}
+
+.trade__card > div:nth-child(2) > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.trade__card .t-name {
+  font-size: 0.9375rem;
+  line-height: 1.15;
+}
+
+.trade__card .t-note {
+  font-size: 0.75rem;
+}
+
+.trade__card > .num {
+  color: var(--gap);
+  font-size: 1.3rem;
+  font-stretch: 75%;
+  text-align: center;
+}
+
+.trade__card.is-given > .num {
+  color: var(--ink);
+}
+
+/* Lišta: ukazatel přes celou šířku, součet a dvě tlačítka */
+.trade__bar {
+  display: block;
+}
+
+.trade__meter {
+  height: 6px;
+  margin: -8px calc(var(--gutter) * -1) 8px;
+  background: var(--raise);
+}
+
+.trade__meter span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.5s var(--ease-out);
+}
+
+.trade__sum {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+
+.trade__sum b {
+  flex: none;
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-stretch: 80%;
+}
+
+.trade__sum span {
+  text-align: right;
+}
+
+.trade__sum .is-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.trade__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.trade__actions .btn {
+  flex: 1 1 0;
+  padding-inline: 8px;
+}
+
+/* --- Potvrzení --- */
+.trade-ask h2 {
+  padding-right: 48px;
+}
+
+.trade-ask ul {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trade-ask li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: baseline;
+  padding: 6px 0;
+}
+
+.trade-ask li b {
+  font-weight: 800;
+  font-stretch: 78%;
+}
+
+.trade-ask li .t-note {
+  grid-column: 2;
+}
+
+.trade-ask .mark {
+  color: var(--soft);
+}
+
+/* --- Příchod karty --- */
+.arrival__stage {
+  min-height: 0;
+  padding: 28px 0 0;
+}
+
+.arrival__stage .pile {
+  /* karta, nadpis, mapa i tlačítka se vejdou na jednu obrazovku */
+  width: min(270px, calc((100dvh - 460px) * 0.716));
+  cursor: default;
+}
+
+.arrival__stage .pile > .slot {
+  position: absolute;
+  inset: 0;
+}
+
+.arrival__text {
+  position: relative;
+  margin-top: 34px;
+}
+
+.arrival h1:focus {
+  outline: 0;
+}
+
+.arrival__score {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 20px;
+}
+
+.arrival__score .score {
+  font-size: 3.4rem;
+}
+
+@media (min-width: 900px) {
+  .trade {
+    display: grid !important;
+    grid-template-columns: 340px minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    align-items: start;
+    gap: 0 64px;
+  }
+
+  .trade__side {
+    position: sticky;
+    top: calc(var(--topbar-h) + var(--banner-h) + 8px);
+  }
+
+  .trade__wanted {
+    grid-template-columns: 170px minmax(0, 1fr);
+  }
+
+  .trade__head {
+    margin-top: 0;
+  }
+
+  .trade__bar {
+    grid-column: 2;
+    margin-inline: 0;
+    padding: 8px 16px 12px;
+  }
+
+  .trade__meter {
+    margin-inline: -16px;
+  }
+
+  .trade__sum {
+    justify-content: start;
+  }
+
+  .trade__actions {
+    max-width: 420px;
+  }
+
+  .trade__bar .trade__sum {
+    float: left;
+    margin-top: 12px;
+  }
+
+  .trade__bar .trade__actions {
+    margin-left: auto;
+  }
+
+  .arrival {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 48px;
+    min-height: calc(100vh - 160px);
+  }
+
+  .arrival__stage .pile {
+    width: min(100%, calc((100vh - 240px) * 0.716), 380px);
+  }
+}

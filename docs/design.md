@@ -63,6 +63,7 @@ Dotyková plocha je aspoň 44 px. Každý pohyb musí obstát i s omezením pohy
 | Filtry | `filterButton({ groups, active, result, reset })` → `{ el, update }` | jedno tlačítko, volby v okně |
 | Hlavní akce | `actionBar(…)` | poslední prvek obrazovky, přímo v `root` |
 | Trhací pruh | `tearStrip({ label, note, onopen, small })` → `{ el, update }` | nad pruhem nech aspoň 20 px |
+| Nadpis podstránky | `titleRow(href, "Zpět na…", nadpis, …konec)` z `ui/parts` | jeden řádek se šipkou zpět |
 | Prázdno | `emptyState("album" \| "cards" \| "packs", text, akce)` z `ui/parts` | díry na karty nebo na balíček |
 
 ```ts

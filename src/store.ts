@@ -288,7 +288,10 @@ export function subscribe(fn: () => void): () => void {
   return () => listeners.delete(fn);
 }
 
-export const collectionKey = (cardId: string, variant: Variant) => `${cardId}|${variant}`;
+// Funkce, ne konstanta: potřebuje ji už načtení uloženého stavu výš v tomto souboru.
+export function collectionKey(cardId: string, variant: Variant): string {
+  return `${cardId}|${variant}`;
+}
 
 export function addPacks(setId: string, count: number) {
   mutate((s) => {
