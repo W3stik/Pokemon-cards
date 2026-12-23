@@ -100,8 +100,11 @@ function dropSpecks(figure: Float32Array, w: number, h: number, share: number) {
   }
 }
 
-/** `pixels` = obrázek karty zmenšený na MAP_W × MAP_H (RGBA). */
-export function analyse(pixels: Uint8ClampedArray, layout: Layout): Uint8Array<ArrayBuffer> {
+/**
+ * Rozbor po krocích: celý trvá na telefonu desítky ms, mezi kroky se proto stihne snímek.
+ * `pixels` = obrázek karty zmenšený na MAP_W × MAP_H (RGBA).
+ */
+export function* analysis(pixels: Uint8ClampedArray, layout: Layout): Generator<void, Uint8Array<ArrayBuffer>, void> {
   const n = MAP_W * MAP_H;
   const luma = new Float32Array(n);
   const rgb = [0, 1, 2].map(() => new Float32Array(n));
@@ -119,6 +122,7 @@ export function analyse(pixels: Uint8ClampedArray, layout: Layout): Uint8Array<A
     }
   const busy = blur(edges, MAP_W, MAP_H, 1);
   const height = blur(luma, MAP_W, MAP_H, 3);
+  yield;
 
   // postava: jen v okně ilustrace, u karet přes celou plochu v horní části nad texty
   const [x0, y0, x1, y1] = layout.window ?? [0.05, 0.1, 0.95, 0.72];
@@ -132,8 +136,9 @@ export function analyse(pixels: Uint8ClampedArray, layout: Layout): Uint8Array<A
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) part[y * w + x] = channel[(top + y) * MAP_W + left + x];
     const d = barrier(blur(part, w, h, 1), w, h);
     for (let i = 0; i < total.length; i++) total[i] += d[i];
+    yield;
   }
-  const peak = [...total].sort((a, b) => a - b)[Math.floor(total.length * 0.93)] || 1;
+  const peak = total.slice().sort()[Math.floor(total.length * 0.93)] || 1;
   // postava bývá uprostřed: u krajů výřezu se odhad tlumí
   const figure = new Float32Array(w * h);
   for (let y = 0; y < h; y++)
@@ -154,4 +159,13 @@ export function analyse(pixels: Uint8ClampedArray, layout: Layout): Uint8Array<A
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) out[((top + y) * MAP_W + left + x) * 4 + 1] = Math.round(255 * smooth(0.15, 0.75, subject[y * w + x]));
   return out;
+}
+
+/** Rozbor najednou. */
+export function analyse(pixels: Uint8ClampedArray, layout: Layout): Uint8Array<ArrayBuffer> {
+  const steps = analysis(pixels, layout);
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value;
+  }
 }

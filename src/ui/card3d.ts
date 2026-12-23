@@ -108,10 +108,13 @@ export function card3dViewer(card: Card, variant: Variant, opts: { missing?: boo
     const lx = Math.sin((x * Math.PI) / 180);
     const mx = 50 - ly * 60;
     const my = 50 + lx * 60;
-    front.style.setProperty("--mx", `${mx}%`);
-    front.style.setProperty("--my", `${my}%`);
-    front.style.setProperty("--pos", `${mx}% ${my}%`);
-    front.style.setProperty("--o", String(clamp(Math.hypot(lx, ly) * 2.2, 0.15, 1)));
+    // schované vrstvy pod kreslenou kartou by se přepočítávaly zbytečně
+    if (!el.classList.contains("is-foil")) {
+      front.style.setProperty("--mx", `${mx}%`);
+      front.style.setProperty("--my", `${my}%`);
+      front.style.setProperty("--pos", `${mx}% ${my}%`);
+      front.style.setProperty("--o", String(clamp(Math.hypot(lx, ly) * 2.2, 0.15, 1)));
+    }
     // Stejné světlo klouže i po rubu, ten je v prostoru otočený zády.
     el.style.setProperty("--back-light", `${50 + ly * 90}% ${my - 32}%`);
     // Stín pod kartou se při náklonu zužuje a ke spodní hraně, která jde k divákovi, sílí.

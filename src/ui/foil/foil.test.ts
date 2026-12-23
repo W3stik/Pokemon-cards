@@ -124,6 +124,9 @@ describe("kreslení", () => {
     expect(nextLevel(1, 40)).toBe(2);
     expect(nextLevel(2, 40)).toBe(2);
     expect(nextLevel(2, 90)).toBeNull();
+    // menší plátno pomohlo jen málo nebo vůbec: brzdí něco jiného, ostrost se vrátí
+    expect(nextLevel(1, 25, 26)).toBe(0);
+    expect(nextLevel(1, 18, 30)).toBe(1);
   });
 });
 

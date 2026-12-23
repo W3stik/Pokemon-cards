@@ -4,7 +4,7 @@
 // Kreslí se, jen když se změní natočení, a chvíli po zavření poslední karty se vše uvolní.
 import type { Card, Variant } from "../../types";
 import { prefersReducedMotion } from "../dom";
-import { analyse, MAP_H, MAP_W } from "./analyse";
+import { analysis, MAP_H, MAP_W } from "./analyse";
 import { finishOf, layoutOf, type Finish } from "./finish";
 import { drawStamp } from "./pattern";
 import { BODY_MARGIN, type CardTexture, createRenderer, type Renderer } from "./renderer";
@@ -30,6 +30,8 @@ interface View extends FoilOptions {
   rx: number;
   ry: number;
   picture: Picture | null;
+  /** Rozbor obrázku; velký i malý mají společný. */
+  map: Promise<Uint8Array<ArrayBuffer> | null> | null;
   seen: boolean;
   born: number;
 }
@@ -57,10 +59,12 @@ const LEVELS = [
 ] as const;
 
 /**
- * Další stupeň podle průměrné doby snímku: null = i nejnižší je na zařízení moc, karta se vrátí
+ * Další stupeň podle průměrné doby snímku (`before` = doba na předchozím stupni): null = i nejnižší je na zařízení moc, karta se vrátí
  * k CSS. Při 60 Hz trvá snímek 16,7 ms, takže 24 ms znamená, že se jich třetina ztrácí.
  */
-export function nextLevel(level: number, frameMs: number): number | null {
+export function nextLevel(level: number, frameMs: number, before = Infinity): number | null {
+  // menší plátno nepomohlo: brzdí procesor, ne kreslení, takže se ostrost vrátí
+  if (level > 0 && frameMs > 0.85 * before && frameMs < 70) return level - 1;
   if (level === LEVELS.length - 1) return frameMs > 70 ? null : level;
   return frameMs > 24 ? level + 1 : level;
 }
@@ -93,6 +97,9 @@ let sizes: ResizeObserver | null = null;
 let lastDraw = 0;
 let frames = 0;
 let spent = 0;
+/** Doba snímku před posledním ubráním kvality; `settled` = další ubírání by nepomohlo. */
+let before = Infinity;
+let settled = false;
 
 function setup(): boolean {
   if (renderer) return true;
@@ -235,10 +242,16 @@ function measure() {
   }
   spent += gap;
   if (++frames < 24) return;
-  const next = nextLevel(level, spent / frames);
+  const average = spent / frames;
+  const next = nextLevel(level, average, before);
   frames = spent = 0;
   if (next === null) return giveUp();
-  if (next === level) return;
+  if (settled || next === level) {
+    before = Infinity;
+    return;
+  }
+  settled = next < level;
+  before = settled ? Infinity : average;
   level = next;
   if (shown) {
     fit(shown);
@@ -286,7 +299,11 @@ async function read(url: string): Promise<ImageBitmap | HTMLImageElement> {
 
 let sampler: CanvasRenderingContext2D | null = null;
 
-function mapOf(image: CanvasImageSource, card: Card) {
+/** Pauza na snímek, ať se dlouhá příprava neprojeví škubnutím. */
+const breathe = () => new Promise((resolve) => setTimeout(resolve, 12));
+
+/** Rozbor obrázku po krocích; null, když o něj mezitím nikdo nestojí. */
+async function mapOf(image: CanvasImageSource, card: Card, wanted: () => boolean) {
   if (!sampler) {
     const small = document.createElement("canvas");
     small.width = MAP_W;
@@ -295,17 +312,22 @@ function mapOf(image: CanvasImageSource, card: Card) {
   }
   sampler!.clearRect(0, 0, MAP_W, MAP_H);
   sampler!.drawImage(image, 0, 0, MAP_W, MAP_H);
-  return analyse(sampler!.getImageData(0, 0, MAP_W, MAP_H).data, layoutOf(card));
+  const steps = analysis(sampler!.getImageData(0, 0, MAP_W, MAP_H).data, layoutOf(card));
+  for (;;) {
+    await breathe();
+    if (!wanted()) return null;
+    const { done, value } = steps.next();
+    if (done) return value;
+  }
 }
 
 /** Nahraje obrázek karty do grafické karty (nebo vymění malý za velký). */
-function keep(card: Card, image: ImageBitmap | HTMLImageElement, large: boolean) {
+function keep(card: Card, image: ImageBitmap | HTMLImageElement, map: Uint8Array<ArrayBuffer>, large: boolean) {
   if (!renderer) return;
   const old = pictures.get(card.id);
   if (old && (old.large || !large)) return;
   const width = "naturalWidth" in image ? image.naturalWidth : image.width;
   const height = "naturalHeight" in image ? image.naturalHeight : image.height;
-  const map = old?.map ?? mapOf(image, card);
   const picture: Picture = { texture: renderer.upload(image, width, height, map), map, large };
   if (old) drop(old);
   pictures.delete(card.id);
@@ -337,9 +359,15 @@ async function load(view: View) {
   }
   if (view.picture?.large) return;
   const wanted = () => views.includes(view);
-  const put = (image: ImageBitmap | HTMLImageElement, large: boolean) => {
-    if (wanted()) {
-      keep(card, image, large);
+  const put = async (image: ImageBitmap | HTMLImageElement, large: boolean) => {
+    view.map ??= pictures.has(card.id) ? Promise.resolve(pictures.get(card.id)!.map) : mapOf(image, card, wanted);
+    const map = await view.map;
+    if (view.finish.stamp && renderer && wanted()) {
+      stampOf(view);
+      await breathe();
+    }
+    if (map && wanted()) {
+      keep(card, image, map, large);
       draw();
     }
     if ("close" in image) image.close();
@@ -347,14 +375,15 @@ async function load(view: View) {
   let done = false;
   const large = read(card.imgLarge).then((image) => {
     done = true;
-    put(image, true);
+    return put(image, true);
   });
   const small = view.picture
     ? Promise.resolve()
     : read(card.img).then(async (image) => {
         // velký bývá hned za ním a karta by zbytečně zaostřovala
         await Promise.race([large.catch(() => undefined), new Promise((r) => setTimeout(r, LARGE_WAIT))]);
-        if (!done) put(image, false);
+        if (!done) await put(image, false);
+        else if ("close" in image) image.close();
       });
   // když nejde přečíst ani jeden, karta zůstane na CSS
   await Promise.allSettled([small, large]);
@@ -398,6 +427,7 @@ export function drawFoil(host: HTMLElement, card: Card, variant: Variant, option
     rx: 0,
     ry: 0,
     picture: null,
+    map: null,
     seen: false,
     born: performance.now(),
   };
