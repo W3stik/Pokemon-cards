@@ -4,6 +4,8 @@
 const n = (count: number, one: string, few: string, many: string) =>
   `${count} ${count === 1 ? one : count >= 2 && count <= 4 ? few : many}`;
 const cards = (count: number) => n(count, "karta", "karty", "karet");
+/** „padla 1“, „padly 3“, „padlo 12“, „nepadla žádná“ (karta). */
+const fell = (count: number) => (count === 0 ? "nepadla žádná" : `${count === 1 ? "padla" : count <= 4 ? "padly" : "padlo"} ${count}`);
 /** „z 295“, ale „ze 188“ (ze sta osmdesáti osmi) a „ze 4“, „ze 30“, „ze 14“. */
 const fromPrep = (total: number) => ((total >= 100 && total < 200) || /^([3467]|1[3467]$)/.test(String(total)) ? "ze" : "z");
 
@@ -156,27 +158,39 @@ export const cs = {
     luckTitle: "Měřák štěstí",
     setFilter: "Sada",
     allSets: "Všechny sady",
-    tooFew: "Zatím málo otevřených balíčků, aby to o štěstí něco řeklo.",
-    lucky: (actual: number, expected: string) =>
-      `Máš štěstí! Vzácných karet (IR a výš) máš ${actual}, podle šancí by jich mělo být ${expected}.`,
-    unlucky: (actual: number, expected: string) =>
-      `Zatím smůla: vzácných karet (IR a výš) máš ${actual}, podle šancí by jich mělo být ${expected}.`,
-    normal: (actual: number, expected: string) =>
-      `V normálu: vzácných karet (IR a výš) máš ${actual}, podle šancí by jich mělo být ${expected}.`,
-    rarity: "Rarita",
-    have: "Máš",
-    expected: "Očekáváno",
+    luck: {
+      veryLucky: (actual: number, expected: number) => `Máš obrovské štěstí. Místo ${expected} vzácných karet ti ${fell(actual)}.`,
+      lucky: (actual: number, expected: number) => `Máš štěstí. Místo ${expected} vzácných karet ti ${fell(actual)}.`,
+      usual: (actual: number, expected: number) =>
+        `Štěstí máš tak akorát. Vzácných karet ti ${fell(actual)}, ${actual === expected ? "přesně podle šancí" : `podle šancí jich mělo být ${expected}`}.`,
+      unlucky: (actual: number, expected: number) => `Zatím máš smůlu. Místo ${expected} vzácných karet ti ${fell(actual)}.`,
+      veryUnlucky: (actual: number, expected: number) => `Máš pořádnou smůlu. Místo ${expected} vzácných karet ti ${fell(actual)}.`,
+      early: (packs: number) => `O štěstí je zatím brzy mluvit.${packs ? ` Otevři ještě asi ${n(packs, "balíček", "balíčky", "balíčků")}.` : ""}`,
+    },
+    total: "Vzácné karty celkem",
+    expected: (count: string) => `čeká se ${count}`,
+    early: "Zatím brzy soudit",
+    less: "míň",
+    usual: "obvykle",
+    more: "víc",
+    gaugeLess: "Míň, než je obvyklé",
+    gaugeUsual: "V obvyklém rozmezí",
+    gaugeMore: "Víc, než je obvyklé",
     noneOpened: "Zatím jsi neotevřel žádný balíček.",
     estimatedSets: (names: string) => `Jen odhad, ne měření: ${names}.`,
-    expectedNote: "Očekávaný počet = otevřené balíčky × šance z okna „Šance a zdroje“. Při malém počtu balíčků je náhoda velká.",
+    gaugeNote: "Tmavé místo je rozmezí, kam se náhodou vejde většina hráčů.",
+    earlyNote: "Kde se čekají méně než tři karty, tam je na závěry brzy.",
+    expectedNote:
+      "Očekávaný počet jsou otevřené balíčky krát šance z okna „Šance a zdroje“, do celkového součtu se počítají karty od Illustration Rare výš.",
     hallTitle: "Síň slávy",
     hallIntro:
-      "Tvoje god packy, uložené natrvalo (i v záloze). Každý můžeš znovu otevřít – projde celé roztržení a odhalení, jen se karty do sbírky už nepřidají.",
+      "God packy, které ti padly. Zůstanou tu natrvalo, i v záloze. Každý si můžeš otevřít znovu, karty se už do sbírky nepřidají.",
     hallEmpty:
-      "Zatím žádný god pack. Padá v Ascended Heroes zhruba jednou za 500 balíčků; každý se tu uloží natrvalo a půjde kdykoli znovu otevřít.",
+      "Místo pro první god pack. Padá v Ascended Heroes zhruba jednou za 500 balíčků, zůstane tu natrvalo a půjde kdykoli otevřít znovu.",
     sort: "Řadit",
     newest: "Nejnovější",
     mostValuable: "Nejcennější",
+    pulledAt: (date: string) => `God pack, ${date}`,
     replay: "Otevřít znovu",
   },
   card: {

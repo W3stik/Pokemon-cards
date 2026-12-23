@@ -3,6 +3,7 @@ import type { Messages } from "./cs";
 
 const n = (count: number, one: string, other: string) => `${count} ${count === 1 ? one : other}`;
 const cards = (count: number) => n(count, "card", "cards");
+const hits = (count: number) => (count === 0 ? "no rare cards" : n(count, "rare card", "rare cards"));
 
 export const en: Messages = {
   app: {
@@ -152,24 +153,38 @@ export const en: Messages = {
     luckTitle: "Luck meter",
     setFilter: "Set",
     allSets: "All sets",
-    tooFew: "Not enough packs opened yet to say anything about your luck.",
-    lucky: (actual, expected) => `Lucky you! You have ${actual} hits (IR and up); by the odds it should be ${expected}.`,
-    unlucky: (actual, expected) => `Bad luck so far: you have ${actual} hits (IR and up); by the odds it should be ${expected}.`,
-    normal: (actual, expected) => `About average: you have ${actual} hits (IR and up); by the odds it should be ${expected}.`,
-    rarity: "Rarity",
-    have: "Yours",
-    expected: "Expected",
+    luck: {
+      veryLucky: (actual, expected) => `You're incredibly lucky. You pulled ${hits(actual)} where ${expected} would be expected.`,
+      lucky: (actual, expected) => `You're lucky. You pulled ${hits(actual)} where ${expected} would be expected.`,
+      usual: (actual, expected) => `Your luck is about average. You pulled ${hits(actual)}, ${actual === expected ? "exactly as expected" : `${expected} would be expected`}.`,
+      unlucky: (actual, expected) => `Bad luck so far. You pulled ${hits(actual)} where ${expected} would be expected.`,
+      veryUnlucky: (actual, expected) => `You've had really bad luck. You pulled ${hits(actual)} where ${expected} would be expected.`,
+      early: (packs) => `It's too early to talk about luck.${packs ? ` Open about ${n(packs, "more pack", "more packs")}.` : ""}`,
+    },
+    total: "All rare cards",
+    expected: (count) => `${count} expected`,
+    early: "Too early to say",
+    less: "fewer",
+    usual: "usual",
+    more: "more",
+    gaugeLess: "Fewer than usual",
+    gaugeUsual: "Within the usual range",
+    gaugeMore: "More than usual",
     noneOpened: "You haven't opened any packs yet.",
     estimatedSets: (names) => `Estimated rather than measured odds: ${names}.`,
-    expectedNote: "Expected count = packs opened × the odds from “Odds & sources”. With few packs, chance plays a big role.",
+    gaugeNote: "The dark slot is the range most players land in by chance.",
+    earlyNote: "Where fewer than three cards are expected, it's too early to judge.",
+    expectedNote:
+      "The expected count is packs opened times the odds from “Odds & sources”; the total counts cards from Illustration Rare up.",
     hallTitle: "Hall of Fame",
     hallIntro:
-      "Your god packs, saved for good (backups included). You can open each one again – the whole tear and reveal plays out, but no cards are added to your collection.",
+      "The god packs you pulled. They stay here for good, backups included. You can open each one again; no cards are added to your collection.",
     hallEmpty:
-      "No god pack yet. In Ascended Heroes one turns up roughly once in 500 packs; each one is saved here for good and can be opened again any time.",
+      "The place for your first god pack. In Ascended Heroes one turns up roughly once in 500 packs. It stays here for good and can be opened again any time.",
     sort: "Sort",
     newest: "Newest",
     mostValuable: "Most valuable",
+    pulledAt: (date) => `God pack, ${date}`,
     replay: "Open again",
   },
   card: {
