@@ -13,11 +13,13 @@ export const SPARE_RATE = 0.5;
 /**
  * Nejvyšší uznaná cena v EUR podle pořadí rarity (RARITIES.rank). Trend z Cardmarketu je občas
  * nesmysl (Common Quaxly ze Surging Sparks za 13 €); stropy jsou nad skutečnými cenami
- * všech sad z října 2026. Podle pořadí, ne jména, aby platily i pro rarity nových sad.
+ * všech sad z prosince 2026. Podle pořadí, ne jména, aby platily i pro rarity nových sad.
  */
-const CAP_BY_RANK = [3, 3, 5, 60, 20, 300, 600, 600, 1500, 2500, 1500];
+const CAP_BY_RANK = [3, 3, 15, 60, 80, 300, 1500, 1500, 4000, 4000, 4000];
 /** Reverse holo běžných karet bývá několikrát dražší než normální provedení. */
 const REVERSE_CAP = 3;
+/** Staré sady (Base až e-Card): i běžné karty tam opravdu stojí desítky eur, strop se jich netýká. */
+const OLD_PRINT = /^(base|gym|neo|ecard)\d/;
 
 /** Karty a ceny, se kterými se počítá (`loadMarket`). */
 export interface Market {
@@ -57,7 +59,7 @@ export function tradeCents(card: Card, variant: Variant, price: CardPrice | unde
   const eur = variantPrice(price, variant).eur;
   if (eur === undefined || !(eur > 0)) return null;
   const rank = Math.min(CAP_BY_RANK.length - 1, Math.max(0, rarityInfo(card.rarity).rank));
-  const cap = CAP_BY_RANK[rank] * (variant === "normal" ? 1 : REVERSE_CAP);
+  const cap = OLD_PRINT.test(card.id) ? Infinity : CAP_BY_RANK[rank] * (variant === "normal" ? 1 : REVERSE_CAP);
   return Math.max(1, Math.round(Math.min(eur, cap) * 100));
 }
 

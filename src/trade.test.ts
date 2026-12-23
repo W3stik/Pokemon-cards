@@ -46,6 +46,7 @@ describe("cena pro směnu", () => {
   it("nesmyslná cena běžné karty narazí na strop, drahá vzácná ne", () => {
     expect(trade.tradeCents(card("a", "Common"), "normal", eur(13.26))).toBe(300);
     expect(trade.tradeCents(card("a", "Common"), "reverse", eur(0.1, 8.25))).toBe(825);
+    expect(trade.tradeCents(card("base1-26", "Common"), "normal", eur(13.22))).toBe(1322);
     expect(trade.tradeCents(card("a", "Special Illustration Rare"), "normal", eur(1073.36))).toBe(107336);
     expect(trade.tradeCents(card("a", "Common"), "normal", { source: "tcgdex", usd: 5 })).toBeNull();
     expect(trade.tradeCents(card("a", "Common"), "normal", undefined)).toBeNull();
