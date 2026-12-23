@@ -1,7 +1,7 @@
 // Přepne obrázky karet v public/data na WebP z TCGdex: náhled (low, 245×337) má ~17 kB
 // místo ~50 kB PNG ze Scrydexu, velký (high, 600×825) ~70 kB místo ~550 kB.
 // Každý soubor se před použitím ověří; kde TCGdex obrázek nemá, zůstane původní.
-// Spouští se po `npm run data` (je jeho součástí), samostatně: npm run images
+// Spouští se po `npm run data` (je jeho součástí), samostatně: npm run images [-- id sady…]
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,7 +21,8 @@ async function exists(url) {
   return false;
 }
 
-const sets = JSON.parse(await readFile(join(DATA, "sets.json"), "utf8"));
+const only = process.argv.slice(2);
+const sets = JSON.parse(await readFile(join(DATA, "sets.json"), "utf8")).filter((s) => !only.length || only.includes(s.id));
 const tcgdexSets = await getJson(`${API}/sets`);
 
 for (const set of sets) {

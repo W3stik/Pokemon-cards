@@ -85,14 +85,18 @@ let full: Promise<{ index: ScanIndex; db: CardDb }> | null = null;
 export function loadScanDb(onProgress: (done: number) => void = () => {}): Promise<{ index: ScanIndex; db: CardDb }> {
   full ??= (async () => {
     const idx = await loadScanIndex();
-    const { count, atlases, atlasCols, atlasRows } = idx.file;
+    const { atlases, atlasCols, atlasRows } = idx.file;
+    let count = idx.file.count;
     const perAtlas = atlasCols * atlasRows;
     let done = 0;
     const step = () => onProgress(++done / (atlases + 1));
     const fpsLoad = fetch(`${BASE}fps.bin`).then(async (res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const fps = new Int8Array(await res.arrayBuffer());
-      if (fps.length !== count * FP_LEN) throw new Error("fps.bin");
+      // Nové sady se přidávají na konec (scripts/build-scan-db.mjs). Service worker obnovuje soubory
+      // jednotlivě, takže vedle nového seznamu mohou být ještě staré otisky: pak nové karty počkají.
+      if (!fps.length || fps.length % FP_LEN) throw new Error("fps.bin");
+      count = Math.min(count, fps.length / FP_LEN);
       step();
       return fps;
     });

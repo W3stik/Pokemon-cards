@@ -41,6 +41,7 @@ export const cs = {
     newest: "Nejnovější sada",
     tenPacks: "10 balíčků",
     boosterBox: "Booster box (36)",
+    packs36: "36 balíčků",
     added: (count: number, name: string) => `+${count} × ${name} (zdarma)`,
     odds: "Šance a zdroje",
     openCount: (count: number) => `Otevřít ${count}×`,
@@ -48,8 +49,13 @@ export const cs = {
   odds: {
     title: (name: string) => `Šance – ${name}`,
     intro: "Šance na balíček. Pokémon je oficiálně nezveřejňuje, jde o měření z tisíců otevřených balíčků (TCGplayer) a komunitní statistiky.",
+    basisIntro: {
+      estimate: "Šance na balíček jsou odhad: pro tuhle sadu zatím není dost velké měření.",
+      traditional: "Šance na balíček jsou tradičně uváděné hodnoty, ne měření z otevřených balíčků.",
+    },
     rarity: "Rarita",
     chance: "Šance",
+    basisChance: "Šance (odhad)",
     perPack: "Na balíček",
     almostEvery: "téměř každý",
     composition: (count: number) => `Složení balíčku (${cards(count)})`,
@@ -144,6 +150,7 @@ export const cs = {
     have: "Máš",
     expected: "Očekáváno",
     noneOpened: "Zatím jsi neotevřel žádný balíček.",
+    estimatedSets: (names: string) => `Jen odhad, ne měření: ${names}.`,
     expectedNote: "Očekávaný počet = otevřené balíčky × šance z okna „Šance a zdroje“. Při malém počtu balíčků je náhoda velká.",
     hallTitle: "Síň slávy",
     hallIntro:

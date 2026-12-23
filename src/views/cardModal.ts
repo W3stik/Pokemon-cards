@@ -1,6 +1,6 @@
 import { cardNumber, setIdOfCard } from "../data";
 import { locale, t } from "../i18n";
-import { rarityInfo, VARIANT_LABEL } from "../odds";
+import { hasReverse, packProfile, rarityInfo, VARIANT_LABEL } from "../odds";
 import { type CardPrice, formatEur, formatUsd, loadSetPrices, tcgdexPrice } from "../prices";
 import { countsFor, getState } from "../store";
 import type { Card, SetInfo, Variant } from "../types";
@@ -14,14 +14,15 @@ import { setStyle } from "../ui/theme";
 const dayFmt = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
 const dateFmt = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
 
-function priceBlock(price: CardPrice | undefined): HTMLElement {
+function priceBlock(price: CardPrice | undefined, reverse: boolean): HTMLElement {
   if (!price || (price.eur === undefined && price.usd === undefined)) {
     return h("p", { class: "muted" }, t.card.noPrice);
   }
-  // sloupec pro reverse holo jen když jeho cenu trh uvádí
-  const hasReverse = price.eurReverse !== undefined || price.usdReverse !== undefined;
+  // Sloupec pro reverse holo, jen když jeho cenu trh uvádí a karta v tomhle provedení existuje
+  // (Cardmarket má „holo“ cenu i u karet Base Set, kde žádné reverse nebylo).
+  const showReverse = reverse && (price.eurReverse !== undefined || price.usdReverse !== undefined);
   const row = (label: string, normal: string, reverse: string) =>
-    h("tr", null, h("th", null, label), h("td", null, normal), hasReverse ? h("td", null, reverse) : null);
+    h("tr", null, h("th", null, label), h("td", null, normal), showReverse ? h("td", null, reverse) : null);
   const updated = price.updated ? new Date(price.updated) : null;
   return h(
     "div",
@@ -29,7 +30,7 @@ function priceBlock(price: CardPrice | undefined): HTMLElement {
     h(
       "table",
       { class: "prices" },
-      hasReverse ? h("thead", null, h("tr", null, h("td"), h("th", null, VARIANT_LABEL.normal), h("th", null, "Reverse"))) : null,
+      showReverse ? h("thead", null, h("tr", null, h("td"), h("th", null, VARIANT_LABEL.normal), h("th", null, "Reverse"))) : null,
       h(
         "tbody",
         null,
@@ -166,14 +167,14 @@ export function openCardModal(card: Card, set: SetInfo) {
   openModal(content, "modal__box--card themed", setStyle(set.id));
 
   // Nejdřív ukážeme uložené ceny, pak je zkusíme nahradit živými z TCGdex.
+  const reverse = hasReverse(packProfile(set.id), card.rarity);
   loadSetPrices([setIdOfCard(card.id)])
     .then(async (prices) => {
       const stored = prices[card.id];
-      if (stored) priceSlot.replaceChildren(priceBlock(stored));
-      const subsetName = card.prefix ? `${set.name}: ${card.rarity}` : set.name;
-      const live = await tcgdexPrice(card, subsetName);
+      if (stored) priceSlot.replaceChildren(priceBlock(stored, reverse));
+      const live = await tcgdexPrice(card, set.name);
       const hasValue = (p?: CardPrice) => p && (p.eur !== undefined || p.usd !== undefined);
-      priceSlot.replaceChildren(priceBlock(hasValue(live) ? { ...stored, ...live } : stored));
+      priceSlot.replaceChildren(priceBlock(hasValue(live) ? { ...stored, ...live } : stored, reverse));
     })
-    .catch(() => priceSlot.replaceChildren(priceBlock(undefined)));
+    .catch(() => priceSlot.replaceChildren(priceBlock(undefined, reverse)));
 }

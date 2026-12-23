@@ -40,6 +40,7 @@ export const en: Messages = {
     newest: "Newest set",
     tenPacks: "10 packs",
     boosterBox: "Booster box (36)",
+    packs36: "36 packs",
     added: (count, name) => `+${count} × ${name} (free)`,
     odds: "Odds & sources",
     openCount: (count) => `Open ${count}×`,
@@ -47,8 +48,13 @@ export const en: Messages = {
   odds: {
     title: (name) => `Odds – ${name}`,
     intro: "Odds per pack. Pokémon doesn't publish them officially; these are measurements from thousands of opened packs (TCGplayer) and community statistics.",
+    basisIntro: {
+      estimate: "The odds per pack are an estimate: there's no large enough measurement for this set yet.",
+      traditional: "The odds per pack are traditionally quoted figures, not measurements from opened packs.",
+    },
     rarity: "Rarity",
     chance: "Odds",
+    basisChance: "Odds (estimate)",
     perPack: "Per pack",
     almostEvery: "almost every",
     composition: (count) => `Pack contents (${cards(count)})`,
@@ -139,6 +145,7 @@ export const en: Messages = {
     have: "Yours",
     expected: "Expected",
     noneOpened: "You haven't opened any packs yet.",
+    estimatedSets: (names) => `Estimated rather than measured odds: ${names}.`,
     expectedNote: "Expected count = packs opened × the odds from “Odds & sources”. With few packs, chance plays a big role.",
     hallTitle: "Hall of Fame",
     hallIntro:

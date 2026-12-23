@@ -47,6 +47,35 @@ export const RARITIES: Record<string, RarityInfo> = {
   "Rare Rainbow": { rank: 8, short: "RR+", color: "#ff9ef0", shine: "sir", hit: true },
   "Alternate Art VMAX": { rank: 9, short: "AA+", color: "#3ff0d0", shine: "sir", hit: true },
   "Rare Secret": { rank: 9, short: "SEC", color: "#ffcf3f", shine: "gold", hit: true },
+  "Rare Holo VSTAR": { rank: 5, short: "VSTAR", color: "#ffe08a", shine: "ex", hit: true },
+  "Radiant Rare": { rank: 5, short: "RAD", color: "#ffb35c", shine: "cosmos", hit: true },
+  "Amazing Rare": { rank: 5, short: "AR", color: "#ff8fd0", shine: "cosmos", hit: true },
+  // Podsady Sword & Shield: vlastní rarity (scripts/fetch-data.mjs), protože padají místo
+  // reverse holo a jinak často než V, VMAX… hlavní sady. Rank podle toho, jak vzácně padají.
+  "Trainer Gallery": { rank: 5, short: "TG", color: "#7fd8c8", shine: "illus", hit: true },
+  "Trainer Gallery V": { rank: 6, short: "TG V", color: "#7fb2ff", shine: "etched", hit: true },
+  "Trainer Gallery VMAX": { rank: 7, short: "TG VMX", color: "#ff7a7a", shine: "etched", hit: true },
+  "Trainer Gallery Supporter": { rank: 7, short: "TG FA", color: "#c9d4e0", shine: "etched", hit: true },
+  "Trainer Gallery Gold": { rank: 9, short: "TG SEC", color: "#ffcf3f", shine: "gold", hit: true },
+  "Galarian Gallery": { rank: 4, short: "GG", color: "#8fe0b0", shine: "illus", hit: true },
+  "Galarian Gallery V": { rank: 6, short: "GG V", color: "#7fb2ff", shine: "etched", hit: true },
+  "Galarian Gallery VSTAR": { rank: 7, short: "GG VST", color: "#ffe08a", shine: "sir", hit: true },
+  "Galarian Gallery VMAX": { rank: 8, short: "GG VMX", color: "#ff7a7a", shine: "sir", hit: true },
+  "Galarian Gallery Supporter": { rank: 7, short: "GG FA", color: "#c9d4e0", shine: "etched", hit: true },
+  "Galarian Gallery Gold": { rank: 9, short: "GG SEC", color: "#ffcf3f", shine: "gold", hit: true },
+  "Shiny Vault": { rank: 4, short: "SV", color: "#b8a6ff", shine: "illus", hit: true },
+  "Shiny Vault V": { rank: 6, short: "SV V", color: "#d9b8ff", shine: "etched", hit: true },
+  "Shiny Vault VMAX": { rank: 7, short: "SV VMX", color: "#ff9ef0", shine: "etched", hit: true },
+  "Shiny Vault Gold": { rank: 9, short: "SV SEC", color: "#ffcf3f", shine: "gold", hit: true },
+  // Starší éry. „Holo Rare“ je holo karta tam, kde je to opravdový zásah (Base Set 1:3,
+  // Evolutions 1:10), na rozdíl od „Rare Holo“ v éře Sword & Shield. Rank 5 dá odhalení se
+  // září jako u Double Rare, ale náznak na obalu ani souhrn měřáku štěstí (od ranku 6) nemění:
+  // u karty v každém třetím balíčku by ztratily smysl.
+  "Basic Energy": { rank: 0, short: "E", color: "#8f98a3", shine: "none", hit: false },
+  "Holo Rare": { rank: 5, short: "HOLO", color: "#f2d25c", shine: "cosmos", hit: true },
+  "Rare Holo EX": { rank: 4, short: "EX", color: "#7fb2ff", shine: "ex", hit: true },
+  "Rare BREAK": { rank: 5, short: "BREAK", color: "#e8b93c", shine: "gold", hit: true },
+  "Retro Secret Rare": { rank: 5, short: "RET", color: "#ff9d6e", shine: "cosmos", hit: true },
 };
 
 export const rarityInfo = (rarity: string): RarityInfo =>
@@ -94,6 +123,18 @@ export interface PackProfile {
   colors: [string, string];
   slots: Slot[];
   godPack?: GodPack;
+  /**
+   * Relativní váha konkrétních karet (id → váha), když karty téže rarity nepadají stejně často.
+   * Karta bez váhy má 1; bez `weights` je šance v raritě pro všechny stejná.
+   */
+  weights?: Record<string, number>;
+  /**
+   * Na čem šance stojí, když to není měření: odhad podle jiných sad, nebo tradičně uváděné
+   * hodnoty. Obchod i měřák štěstí to u takové sady vypisují.
+   */
+  basis?: "estimate" | "traditional";
+  /** false = sada se neprodávala v booster boxech po 36 (obchod nenabízí „Box 36“). */
+  box?: boolean;
   /** Poznámka k šancím v obou jazycích (zobrazí se v okně „Šance a zdroje“). */
   note?: Text;
   sources: Source[];
@@ -122,6 +163,9 @@ const fixedSlot = (label: string, count: number, rarities: string[]): Slot => ({
   hits: [],
   base: { rarities, variant: "normal" },
 });
+
+/** Skupina stejně častých karet se společnou šancí `p` (pro PackProfile.weights). */
+const weightGroup = (p: number, ids: string[]): Record<string, number> => Object.fromEntries(ids.map((id) => [id, p / ids.length]));
 
 const reverse = (label = "Reverse holo"): Slot => ({
   label,
@@ -204,6 +248,45 @@ const tcgtalk = (slug: string, name: string): Source => ({
   url: `https://tcgtalk.com/guides/${slug}-pack-opening-value-guide`,
 });
 
+const SIM_WIKI = "https://github.com/Pepper0ni/TTS-PTCG-Pack-Simulator/wiki/Pull-rate-and-card-order-Information";
+/** Souhrn měření (TCGplayer a hromadné otevírání na YouTube) s počty balíčků u každé sady. */
+const simWiki = (packs: string): Source => ({
+  label: tx({
+    cs: `Pack Simulator wiki – souhrn měření (${packs} balíčků)`,
+    en: `Pack Simulator wiki – collected measurements (${packs.replace(/\u00a0/g, ",")} packs)`,
+  }),
+  url: SIM_WIKI,
+});
+const ELITE_FOURUM: Source = { label: "Elite Fourum – pull rates in Sun & Moon / Sword & Shield sets", url: "https://www.elitefourum.com/t/pull-rates-in-sun-moon-sword-shield-sets/25220" };
+const ELITE_FOURUM_TCGP: Source = { label: "Elite Fourum – Lost Origin, Silver Tempest, Fusion Strike (data TCGplayer)", url: "https://www.elitefourum.com/t/lost-origin-silver-tempest-fusion-strike-and-more-pull-rates/38824" };
+
+const outcome = (rarities: string | string[], p: number): Outcome => ({ rarities: [rarities].flat(), variant: "normal", p });
+
+/** Podíl balíčků Sword & Shield, kde je ve vzácném slotu aspoň holo (bílý kód v balíčku). */
+const SWSH_HOLO_OR_BETTER = 0.4;
+
+/**
+ * Balíček éry Sword & Shield: 5 Common, 3 Uncommon, reverse holo (místo něj karty podsad
+ * a Radiant / Amazing Rare) a vzácný slot. Základní energie se nesbírá. Obyčejná holo karta
+ * se zvlášť neměří: je to zbytek do 40 % balíčků s bílým kódem.
+ */
+const swshSlots = (rare: Outcome[], inReverse: Outcome[] = [], reverseLabel = "Reverse holo"): Slot[] => [
+  commons(5),
+  uncommons(3),
+  {
+    label: reverseLabel,
+    count: 1,
+    hits: inReverse,
+    base: { rarities: ["Common", "Uncommon", "Rare", "Rare Holo"], variant: "reverse" },
+  },
+  {
+    label: "Rare",
+    count: 1,
+    hits: [...rare, outcome("Rare Holo", SWSH_HOLO_OR_BETTER - rare.reduce((n, o) => n + (o.p ?? 0), 0))],
+    base: { rarities: ["Rare"], variant: "normal" },
+  },
+];
+
 const blackWhite = (colors: [string, string]): PackProfile => ({
   colors,
   slots: [
@@ -250,6 +333,19 @@ const blackWhite = (colors: [string, string]): PackProfile => ({
 });
 
 export const PACKS: Record<string, PackProfile> = {
+  me6: {
+    colors: ["#0b2f2a", "#35d08a"],
+    slots: standardSlots(megaEvolutionRates()),
+    basis: "estimate",
+    note: {
+      cs: "Delta Reign vyšla v listopadu 2026 a větší měření zatím není. Použity jsou průměrné šance předchozích sad Mega Evolution; vzorek 252 balíčků (TCGTalk) jim zhruba odpovídá, na SIR a Mega Hyper Rare je ale moc malý.",
+      en: "Delta Reign came out in November 2026 and there's no large measurement yet. The average odds of the earlier Mega Evolution sets are used; a sample of 252 packs (TCGTalk) roughly agrees, but it's too small for SIR and Mega Hyper Rare.",
+    },
+    sources: [
+      { label: tx({ cs: "TCGTalk – Delta Reign pull rates (252 balíčků)", en: "TCGTalk – Delta Reign pull rates (252 packs)" }), url: "https://tcgtalk.com/guides/delta-reign-pull-rates" },
+      { label: "TCGplayer – Phantasmal Flames Pull Rates", url: `${TCGPLAYER}Pok%C3%A9mon-TCG-Phantasmal-Flames-Pull-Rates/9abae60d-b7fb-448f-874e-176f78d6a6ca/` },
+    ],
+  },
   sv10: {
     colors: ["#1b1b2f", "#b3122e"],
     slots: standardSlots({
@@ -575,6 +671,178 @@ export const PACKS: Record<string, PackProfile> = {
   },
 
   // --- Sword & Shield --------------------------------------------------------
+  // Šance „1/x“ jsou ze souhrnu Pack Simulator wiki (největší dostupné vzorky, u každé rarity
+  // jiný počet balíčků). Kde má TCGplayer vlastní tabulku, liší se o desetiny procenta.
+  swsh12pt5: {
+    colors: ["#16243f", "#e8c15a"],
+    slots: swshSlots(
+      [
+        outcome("Rare Secret", 1 / 109.4),
+        // Full art trenéři 1:63,4 (5 karet) a texturované energie 1:42,15 (8 karet) mají ve zdroji
+        // stejnou raritu; při losování z obou naráz vyjde každá skupina skoro přesně.
+        outcome("Rare Ultra", 1 / 63.4 + 1 / 42.15),
+        outcome("Rare Holo VMAX", 1 / 39.88),
+        outcome("Rare Holo VSTAR", 1 / 26.66),
+        outcome("Rare Holo V", 1 / 8.32),
+      ],
+      [
+        outcome("Galarian Gallery Gold", 1 / 122.78),
+        outcome("Galarian Gallery VMAX", 1 / 101),
+        outcome("Galarian Gallery Supporter", 1 / 34),
+        outcome("Galarian Gallery VSTAR", 1 / 34),
+        outcome("Galarian Gallery V", 1 / 32.1),
+        outcome("Radiant Rare", 1 / 25.1),
+        outcome("Galarian Gallery", 1 / 4.62),
+      ],
+      "Reverse holo / Galarian Gallery / Radiant",
+    ),
+    box: false,
+    note: {
+      cs: "Karty Galarian Gallery (GG01–GG70) padají místo reverse holo, dohromady zhruba v každém třetím balíčku. Vzorek se podle rarity liší (634 až 14 120 balíčků), nejméně jisté jsou nejvzácnější karty; Pikachu 160 je podle Card Shop Live (1 000 balíčků) častější, 1:67. Šance na obyčejnou holo kartu je dopočítaná. Sada se neprodávala v booster boxech.",
+      en: "Galarian Gallery cards (GG01–GG70) take the reverse holo slot, together in about every third pack. The sample varies by rarity (634 to 14,120 packs) and the rarest cards are the least certain; Card Shop Live (1,000 packs) found Pikachu 160 more often, 1:67. The odds of a regular holo are derived. The set wasn't sold in booster boxes.",
+    },
+    sources: [
+      simWiki("634–14\u00a0120"),
+      { label: tx({ cs: "Card Shop Live – Crown Zenith hit rates (1 000 balíčků)", en: "Card Shop Live – Crown Zenith hit rates (1,000 packs)" }), url: "https://cardshoplive.com/pages/hit-rates-for-pokemon-crown-zenith" },
+    ],
+  },
+  swsh12: {
+    colors: ["#1c2540", "#b9c7e6"],
+    slots: swshSlots(
+      [
+        outcome("Alternate Art", 1 / 160.7),
+        outcome("Rare Secret", 1 / 101.1),
+        outcome("Rare Rainbow", 1 / 83),
+        outcome("Rare Ultra", 1 / 39 + 1 / 105),
+        outcome("Rare Holo VMAX", 1 / 142),
+        outcome("Rare Holo VSTAR", 1 / 33.1),
+        outcome("Rare Holo V", 1 / 8.43),
+      ],
+      [
+        outcome("Trainer Gallery Gold", 1 / 114.6),
+        outcome("Trainer Gallery VMAX", 1 / 146.66),
+        outcome("Trainer Gallery Supporter", 1 / 75.5),
+        outcome("Trainer Gallery V", 1 / 83.2),
+        outcome("Radiant Rare", 1 / 21.6),
+        outcome("Trainer Gallery", 1 / 12.1),
+      ],
+      "Reverse holo / Trainer Gallery / Radiant",
+    ),
+    note: {
+      cs: "Karty Trainer Gallery (TG01–TG30) a Radiant padají místo reverse holo. Alt arty jsou čtyři (Unown V, Skuntank V, Regidrago V, Lugia V), takže konkrétní Lugia V padne zhruba jednou za 640 balíčků. Šance na obyčejnou holo kartu je dopočítaná.",
+      en: "Trainer Gallery cards (TG01–TG30) and Radiants take the reverse holo slot. There are four alt arts (Unown V, Skuntank V, Regidrago V, Lugia V), so Lugia V in particular turns up about once in 640 packs. The odds of a regular holo are derived.",
+    },
+    sources: [simWiki("3\u00a0166–17\u00a0930"), ELITE_FOURUM_TCGP],
+  },
+  swsh11: {
+    colors: ["#1a1238", "#b06cf0"],
+    slots: swshSlots(
+      [
+        outcome("Alternate Art", 1 / 251.6),
+        outcome("Rare Secret", 1 / 118.4),
+        outcome("Rare Rainbow", 1 / 71.45),
+        outcome("Rare Ultra", 1 / 29.2),
+        outcome("Rare Holo VMAX", 1 / 158.5),
+        outcome("Rare Holo VSTAR", 1 / 25.1),
+        outcome("Rare Holo V", 1 / 8.5),
+      ],
+      [
+        outcome("Trainer Gallery Gold", 1 / 122.3),
+        outcome(["Trainer Gallery VMAX", "Trainer Gallery Supporter"], 1 / 56),
+        outcome("Trainer Gallery V", 1 / 73.23),
+        outcome("Radiant Rare", 1 / 20.1),
+        outcome("Trainer Gallery", 1 / 11.88),
+      ],
+      "Reverse holo / Trainer Gallery / Radiant",
+    ),
+    note: {
+      cs: "Karty Trainer Gallery (TG01–TG30) a Radiant padají místo reverse holo. Alt arty jsou čtyři (Rotom V, Aerodactyl V, Galarian Perrserker V, Giratina V): použit je větší vzorek 1:252, TCGplayer uvádí 1:201. Konkrétní Giratina V tak padne zhruba jednou za 1 000 balíčků. Šance na obyčejnou holo kartu je dopočítaná.",
+      en: "Trainer Gallery cards (TG01–TG30) and Radiants take the reverse holo slot. There are four alt arts (Rotom V, Aerodactyl V, Galarian Perrserker V, Giratina V): the larger sample, 1:252, is used; TCGplayer reports 1:201. Giratina V in particular turns up about once in 1,000 packs. The odds of a regular holo are derived.",
+    },
+    sources: [simWiki("26\u00a0293–36\u00a0229"), ELITE_FOURUM_TCGP],
+  },
+  swsh9: {
+    colors: ["#1b2350", "#f6cf5a"],
+    slots: swshSlots(
+      [
+        outcome("Alternate Art", 1 / 144),
+        outcome("Rare Secret", 1 / 133.3),
+        outcome("Rare Rainbow", 1 / 68.2),
+        outcome("Rare Ultra", 1 / 28.45),
+        outcome("Rare Holo VMAX", 1 / 82),
+        outcome("Rare Holo VSTAR", 1 / 58.4),
+        outcome("Rare Holo V", 1 / 7),
+      ],
+      [
+        outcome("Trainer Gallery Gold", 1 / 221.5),
+        outcome(["Trainer Gallery VMAX", "Trainer Gallery Supporter"], 1 / 92),
+        outcome("Trainer Gallery V", 1 / 112.8),
+        outcome("Trainer Gallery", 1 / 17.5),
+      ],
+      "Reverse holo / Trainer Gallery",
+    ),
+    note: {
+      cs: "Karty Trainer Gallery (TG01–TG30) padají místo reverse holo. Alt arty jsou čtyři (Charizard V, Lumineon V, Honchkrow V, Arceus V), takže konkrétní Charizard V padne zhruba jednou za 580 balíčků. Šance na obyčejnou holo kartu je dopočítaná.",
+      en: "Trainer Gallery cards (TG01–TG30) take the reverse holo slot. There are four alt arts (Charizard V, Lumineon V, Honchkrow V, Arceus V), so Charizard V in particular turns up about once in 580 packs. The odds of a regular holo are derived.",
+    },
+    sources: [simWiki("5\u00a0982–8\u00a0934"), ELITE_FOURUM],
+  },
+  swsh8: {
+    colors: ["#2a0f3d", "#f05fa8"],
+    slots: swshSlots([
+      outcome("Alternate Art VMAX", 1 / 271),
+      outcome("Alternate Art", 1 / 131),
+      outcome("Rare Secret", 1 / 124),
+      outcome("Rare Rainbow", 1 / 125),
+      outcome("Rare Ultra", 1 / 61 + 1 / 70),
+      outcome("Rare Holo VMAX", 1 / 29),
+      outcome("Rare Holo V", 1 / 8),
+    ]),
+    note: {
+      cs: "Sada má 284 karet. Alt arty: pět V (Celebi, Mew, Sandaconda, Genesect, Greedent) dohromady 1:131 a čtyři VMAX (Inteleon, Mew, Espeon, Gengar) dohromady 1:271, takže konkrétní Gengar VMAX padne zhruba jednou za 1 100 balíčků. Šance na obyčejnou holo kartu je dopočítaná.",
+      en: "The set has 284 cards. Alt arts: five Vs (Celebi, Mew, Sandaconda, Genesect, Greedent) together 1:131 and four VMAX (Inteleon, Mew, Espeon, Gengar) together 1:271, so Gengar VMAX in particular turns up about once in 1,100 packs. The odds of a regular holo are derived.",
+    },
+    sources: [simWiki("7\u00a0344–12\u00a0405"), ELITE_FOURUM_TCGP],
+  },
+  cel25: {
+    colors: ["#1d1d22", "#f2c230"],
+    slots: [
+      fixedSlot("Rare (foil)", 2, ["Rare"]),
+      {
+        label: "Holo / V / VMAX",
+        count: 1,
+        hits: [
+          outcome("Rare Secret", 1 / 147),
+          outcome("Rare Ultra", 1 / 24.5),
+          outcome("Rare Holo VMAX", 1 / 13),
+          outcome("Rare Holo V", 1 / 4),
+        ],
+        // Pikachu 5 má v měření 1:9, ostatní čtyři holo karty vyjdou podobně (1:8 každá).
+        base: { rarities: ["Rare Holo"], variant: "normal" },
+      },
+      {
+        label: "Classic Collection",
+        count: 1,
+        hits: [outcome("Classic Collection", 1 / 18.25 + 1 / 15.3 + 1 / 64 + 1 / 9.3 + 1 / 6.25)],
+        base: { rarities: ["Rare"], variant: "normal" },
+      },
+    ],
+    // Reprinty nejsou stejně časté. Měření (9 163 balíčků) je dělí do pěti skupin; váha karty je
+    // šance skupiny dělená počtem jejích karet.
+    weights: {
+      ...weightGroup(1 / 6.25, ["cel25c-8_A", "cel25c-15_A4", "cel25c-15_A3", "cel25c-9_A", "cel25c-73_A", "cel25c-15_A2"]),
+      ...weightGroup(1 / 9.3, ["cel25c-86_A", "cel25c-20_A", "cel25c-2_A", "cel25c-24_A", "cel25c-15_A1"]),
+      ...weightGroup(1 / 15.3, ["cel25c-107_A", "cel25c-113_A", "cel25c-109_A", "cel25c-114_A", "cel25c-93_A", "cel25c-88_A"]),
+      ...weightGroup(1 / 64, ["cel25c-145_A"]),
+      ...weightGroup(1 / 18.25, ["cel25c-17_A", "cel25c-4_A", "cel25c-54_A", "cel25c-97_A", "cel25c-76_A", "cel25c-66_A", "cel25c-60_A"]),
+    },
+    box: false,
+    note: {
+      cs: "Výroční sada: jen 4 karty, všechny lesklé. Reprinty Classic Collection nejsou stejně časté: Charizard, Umbreon ★, Shining Magikarp, Mewtwo-EX, Xerneas-EX, M Rayquaza-EX a Tapu Lele-GX padnou každý zhruba jednou za 128 balíčků, nejběžnější (např. Dark Gyarados) jednou za 38. Reprinty podle 9 163 balíčků. Sada se neprodávala v booster boxech.",
+      en: "An anniversary set: only 4 cards, all of them foil. Classic Collection reprints aren't equally common: Charizard, Umbreon ★, Shining Magikarp, Mewtwo-EX, Xerneas-EX, M Rayquaza-EX and Tapu Lele-GX each turn up about once in 128 packs, the most common ones (e.g. Dark Gyarados) once in 38. Reprints are based on 9,163 packs. The set wasn't sold in booster boxes.",
+    },
+    sources: [simWiki("9\u00a0163"), ELITE_FOURUM],
+  },
   swsh7: {
     colors: ["#0d2a4a", "#4fc3f7"],
     slots: [
@@ -610,6 +878,92 @@ export const PACKS: Record<string, PackProfile> = {
       { label: "Card Codex – Evolving Skies pull rates", url: "https://cardcodex.com/pokemon/sword-shield/evolving-skies/evolving-skies-half-booster-box-swsh7/" },
       { label: tx({ cs: "cardtracker.au – alt art V 1,2 % (DripShop)", en: "cardtracker.au – alt art V 1.2% (DripShop)" }), url: "https://cardtracker.au/insights/guides/pokemon-card-pull-rates" },
     ],
+  },
+  swsh45: {
+    colors: ["#2a1440", "#ffd166"],
+    slots: swshSlots(
+      [
+        outcome("Rare Rainbow", 1 / 81.6),
+        // full art trenéři 1:31,6 a full art Alcremie V 1:192,6
+        outcome("Rare Ultra", 1 / 31.6 + 1 / 192.6),
+        outcome("Rare Holo VMAX", 1 / 19.7),
+        outcome("Rare Holo V", 1 / 9),
+      ],
+      [
+        outcome("Shiny Vault Gold", 1 / 98.8),
+        outcome("Shiny Vault VMAX", 1 / 28),
+        // Souhrn má u shiny V překlep „1:1.16“, zjevně 1:16. Druhý zdroj (2 187 balíčků) dává
+        // shiny V a VMAX dohromady 8,96 %, tedy samotné V zhruba 1:19.
+        outcome("Shiny Vault V", 1 / 16),
+        outcome("Amazing Rare", 1 / 17.25),
+        outcome("Shiny Vault", 1 / 4.45),
+      ],
+      "Reverse holo / Shiny Vault / Amazing Rare",
+    ),
+    box: false,
+    note: {
+      cs: "Shiny karty (SV001–SV122) a Amazing Rare padají místo reverse holo. Konkrétní Charizard VMAX (SV107) je jeden ze sedmi shiny VMAX, vychází zhruba na 1:196. U shiny V se zdroje rozcházejí (1:16 až 1:19), použito 1:16. Šance na obyčejnou holo kartu je dopočítaná. Sada se neprodávala v booster boxech.",
+      en: "Shiny cards (SV001–SV122) and Amazing Rares take the reverse holo slot. Charizard VMAX (SV107) is one of seven shiny VMAX, so it works out at roughly 1:196. Sources disagree on shiny Vs (1:16 to 1:19); 1:16 is used. The odds of a regular holo are derived. The set wasn't sold in booster boxes.",
+    },
+    sources: [simWiki("2\u00a0959–5\u00a0146"), ELITE_FOURUM],
+  },
+
+  // --- XY ------------------------------------------------------------------
+  xy12: {
+    colors: ["#1c2a5e", "#ff8a3c"],
+    slots: [
+      commons(5),
+      {
+        // tajné karty padají místo Uncommon: 1:23,2 na každou ze tří, tedy 1:7,7 na balíček
+        label: "Uncommon / Retro Secret Rare",
+        count: 3,
+        hits: [outcome("Retro Secret Rare", 1 / 23.2)],
+        base: { rarities: ["Uncommon"], variant: "normal" },
+      },
+      {
+        label: "Reverse holo / BREAK",
+        count: 1,
+        hits: [outcome("Rare BREAK", 1 / 20.1)],
+        base: { rarities: ["Common", "Uncommon", "Rare", "Holo Rare"], variant: "reverse" },
+      },
+      {
+        label: "Rare",
+        count: 1,
+        hits: [outcome("Rare Ultra", 1 / 15), outcome("Rare Holo EX", 1 / 8.3), outcome("Holo Rare", 1 / 10.1)],
+        base: { rarities: ["Rare"], variant: "normal" },
+      },
+    ],
+    note: {
+      cs: "Šance podle 1 712 balíčků. Tajné karty (109–113) jsou tu nezvykle časté a padají místo Uncommon, obyčejná holo karta je naopak vzácnější než EX. Souhrn uvádí zvlášť „zlaté“ karty 1:15; bereme je jako full arty (100–108), což odpovídá i Card Codexu.",
+      en: "Odds based on 1,712 packs. Secret cards (109–113) are unusually common here and replace an Uncommon, while a regular holo is rarer than an EX. The data lists “gold” cards at 1:15; we take these to be the full arts (100–108), which matches Card Codex.",
+    },
+    sources: [
+      simWiki("1\u00a0712"),
+      { label: "Card Codex – Evolutions", url: "https://cardcodex.com/pokemon/xy/evolutions/evolutions-gengar-ex-box-xy12/" },
+    ],
+  },
+
+  // --- Wizards of the Coast --------------------------------------------------
+  base1: {
+    colors: ["#14264f", "#f4c430"],
+    slots: [
+      // Pořadí a poměr Common / energie se mezi popisy liší (5 + 2, jinde 6 + 1).
+      commons(5),
+      uncommons(3),
+      fixedSlot("Basic Energy", 2, ["Basic Energy"]),
+      {
+        label: "Rare",
+        count: 1,
+        hits: [outcome("Holo Rare", 1 / 3)],
+        base: { rarities: ["Rare"], variant: "normal" },
+      },
+    ],
+    basis: "traditional",
+    note: {
+      cs: "Balíček z roku 1999 má 11 karet, jednu vzácnou a žádné reverse holo. Holo karta v každém třetím balíčku je tradičně uváděná hodnota, ne měření; konkrétní Charizard tak vychází na 1:48. Dvě základní energie v balíčku jsou odhad, některé popisy uvádějí jen jednu. Machamp byl ve skutečnosti jen ve startovním balíčku pro dva hráče, tady padá i z boosteru, aby šla sada dokončit.",
+      en: "The 1999 pack has 11 cards, one rare and no reverse holo. A holo in every third pack is the traditionally quoted figure, not a measurement; Charizard in particular works out at 1:48. Two basic energies per pack is an estimate, some descriptions list only one. Machamp really came only in the 2-player starter set; here it drops from boosters too, so the set can be completed.",
+    },
+    sources: [{ label: tx({ cs: "Pack Simulator wiki – složení starých balíčků", en: "Pack Simulator wiki – contents of old packs" }), url: SIM_WIKI }],
   },
 };
 
@@ -654,6 +1008,10 @@ export function expectedPerPack(profile: PackProfile, poolSizes: Map<string, num
   if (profile.godPack) addSlots(profile.godPack.slots, god);
   return out;
 }
+
+/** Jestli karta téhle rarity v balíčcích sady padá i jako reverse holo (nebo se vzorem). */
+export const hasReverse = (profile: PackProfile, rarity: string): boolean =>
+  profile.slots.some((s) => [s.base, ...s.hits].some((o) => o.variant !== "normal" && o.rarities.includes(rarity)));
 
 /** Celkový počet karet v balíčku. */
 export const packSize = (profile: PackProfile): number =>

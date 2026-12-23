@@ -18,6 +18,14 @@ function poolFor(outcome: Outcome, pools: Map<string, Card[]>): Card[] {
   return outcome.rarities.flatMap((r) => pools.get(r) ?? []);
 }
 
+/** Vylosuje kartu ze skupiny: stejná šance pro všechny, nebo podle vah (PackProfile.weights). */
+function drawCard(pool: Card[], weights: PackProfile["weights"], rng: Rng): Card {
+  if (!weights) return pool[Math.floor(rng() * pool.length)];
+  const weightOf = (card: Card) => weights[card.id] ?? 1;
+  let roll = rng() * pool.reduce((n, card) => n + weightOf(card), 0);
+  return pool.find((card) => (roll -= weightOf(card)) < 0) ?? pool[pool.length - 1];
+}
+
 /**
  * Otevře jeden balíček: v každém slotu nejdřív losuje vzácné výsledky podle
  * jejich šance, jinak padne výchozí rarita. Stejná karta ve stejném provedení
@@ -45,9 +53,9 @@ export function openPack(profile: PackProfile, pools: Map<string, Card[]>, rng: 
 
       const pool = poolFor(outcome, pools);
       if (pool.length === 0) continue;
-      let card = pool[Math.floor(rng() * pool.length)];
+      let card = drawCard(pool, profile.weights, rng);
       for (let tries = 0; seen.has(`${card.id}|${outcome.variant}`) && tries < 20; tries++) {
-        card = pool[Math.floor(rng() * pool.length)];
+        card = drawCard(pool, profile.weights, rng);
       }
       seen.add(`${card.id}|${outcome.variant}`);
       pulled.push({ card, variant: outcome.variant });

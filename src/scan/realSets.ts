@@ -156,10 +156,15 @@ export function searchCards(index: ScanIndex, query: string, limit = 60): { card
 
 // --- Spojení s herními sadami -------------------------------------------------
 
-/** Id karty v TCGdex podle adresy jejího obrázku; null u karet s obrázkem odjinud (Classic Collection). */
+/**
+ * Id karty v TCGdex podle adresy jejího obrázku; null u karet s obrázkem odjinud (Classic Collection).
+ * Galerie (TG03, GG01, SV107) mají obrázky ve složce hlavní sady, ale jsou to vlastní sady (swsh9tg).
+ */
 export function realIdOf(card: Card): string | null {
   const m = /tcgdex\.net\/[^/]+\/[^/]+\/([^/]+)\/([^/]+)\/high\.webp$/.exec(card.imgLarge);
-  return m ? `${m[1]}-${m[2]}` : null;
+  if (!m) return null;
+  const gallery = /^(TG|GG|SV)\d/.exec(m[2])?.[1].toLowerCase() ?? "";
+  return `${m[1]}${gallery}-${m[2]}`;
 }
 
 /**

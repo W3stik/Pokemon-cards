@@ -8,10 +8,12 @@ export function parseTcgdexPricing(pricing) {
   const cm = pricing?.cardmarket ?? {};
   const tp = pricing?.tcgplayer ?? {};
   const market = (k) => num(tp[k]?.marketPrice) ?? num(tp[k]?.midPrice);
+  // Nejstarší sady (Jungle až Neo) mají místo „normal/holofoil“ tisk Unlimited a dražší 1. edici.
+  const vintage = ["unlimited-holofoil", "unlimited", "1st-edition-holofoil", "1st-edition"];
   const out = {
     eur: num(cm.trend) ?? num(cm.avg) ?? num(cm["trend-holo"]) ?? num(cm["avg-holo"]),
     eurReverse: num(cm["trend-holo"]) ?? num(cm["avg-holo"]),
-    usd: market("holofoil") ?? market("normal"),
+    usd: ["holofoil", "normal", ...vintage].map(market).find((v) => v !== undefined),
     usdReverse: market("reverse-holofoil") ?? market("reverseHolofoil"),
   };
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined));

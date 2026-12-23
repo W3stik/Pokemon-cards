@@ -97,6 +97,8 @@ function luckSection(sets: SetInfo[], cards: Map<string, Card>): HTMLElement {
   );
   const render = () => {
     const rows = luckRows(sets, cards, select.value);
+    // sady, u kterých očekávaný počet nestojí na měření
+    const estimated = openedSets.filter((s) => packProfile(s.id).basis && (!select.value || s.id === select.value)).map((s) => s.name);
     const v: Verdict = rows.length ? verdict(rows) : { text: t.stats.noneOpened, tone: "neutral" };
     body.replaceChildren(
       h("div", { class: `luck__verdict luck__verdict--${v.tone}` }, v.ratio ? h("strong", null, `${v.ratio}×`) : null, h("p", null, v.text)),
@@ -123,7 +125,7 @@ function luckSection(sets: SetInfo[], cards: Map<string, Card>): HTMLElement {
             ),
           )
         : "",
-      rows.length ? h("p", { class: "muted small" }, t.stats.expectedNote) : "",
+      rows.length ? h("p", { class: "muted small" }, t.stats.expectedNote, estimated.length ? ` ${t.stats.estimatedSets(estimated.join(", "))}` : "") : "",
     );
   };
   select.addEventListener("change", render);

@@ -1,5 +1,16 @@
 [
  {
+  "id": "me6",
+  "name": "Delta Reign",
+  "series": "Mega Evolution",
+  "code": "DLR",
+  "releaseDate": "2026-11-06",
+  "printedTotal": 103,
+  "total": 141,
+  "logo": "https://images.scrydex.com/pokemon/me6-logo/logo",
+  "symbol": "https://images.scrydex.com/pokemon/me6-symbol/symbol"
+ },
+ {
   "id": "me55",
   "name": "30th Celebration",
   "series": "Mega Evolution",
@@ -253,6 +264,72 @@
   "symbol": "https://images.pokemontcg.io/sv1/symbol.png"
  },
  {
+  "id": "swsh12pt5",
+  "name": "Crown Zenith",
+  "series": "Sword & Shield",
+  "code": "CRZ",
+  "releaseDate": "2023-01-20",
+  "printedTotal": 159,
+  "total": 230,
+  "logo": "https://images.pokemontcg.io/swsh12pt5/logo.png",
+  "symbol": "https://images.pokemontcg.io/swsh12pt5/symbol.png"
+ },
+ {
+  "id": "swsh12",
+  "name": "Silver Tempest",
+  "series": "Sword & Shield",
+  "code": "SIT",
+  "releaseDate": "2022-11-11",
+  "printedTotal": 195,
+  "total": 245,
+  "logo": "https://images.pokemontcg.io/swsh12/logo.png",
+  "symbol": "https://images.pokemontcg.io/swsh12/symbol.png"
+ },
+ {
+  "id": "swsh11",
+  "name": "Lost Origin",
+  "series": "Sword & Shield",
+  "code": "LOR",
+  "releaseDate": "2022-09-09",
+  "printedTotal": 196,
+  "total": 247,
+  "logo": "https://images.pokemontcg.io/swsh11/logo.png",
+  "symbol": "https://images.pokemontcg.io/swsh11/symbol.png"
+ },
+ {
+  "id": "swsh9",
+  "name": "Brilliant Stars",
+  "series": "Sword & Shield",
+  "code": "BRS",
+  "releaseDate": "2022-02-25",
+  "printedTotal": 172,
+  "total": 216,
+  "logo": "https://images.pokemontcg.io/swsh9/logo.png",
+  "symbol": "https://images.pokemontcg.io/swsh9/symbol.png"
+ },
+ {
+  "id": "swsh8",
+  "name": "Fusion Strike",
+  "series": "Sword & Shield",
+  "code": "FST",
+  "releaseDate": "2021-11-12",
+  "printedTotal": 264,
+  "total": 284,
+  "logo": "https://images.pokemontcg.io/swsh8/logo.png",
+  "symbol": "https://images.pokemontcg.io/swsh8/symbol.png"
+ },
+ {
+  "id": "cel25",
+  "name": "Celebrations",
+  "series": "Sword & Shield",
+  "code": "CEL",
+  "releaseDate": "2021-10-08",
+  "printedTotal": 25,
+  "total": 50,
+  "logo": "https://images.pokemontcg.io/cel25/logo.png",
+  "symbol": "https://images.pokemontcg.io/cel25/symbol.png"
+ },
+ {
   "id": "swsh7",
   "name": "Evolving Skies",
   "series": "Sword & Shield",
@@ -262,5 +339,38 @@
   "total": 237,
   "logo": "https://images.pokemontcg.io/swsh7/logo.png",
   "symbol": "https://images.pokemontcg.io/swsh7/symbol.png"
+ },
+ {
+  "id": "swsh45",
+  "name": "Shining Fates",
+  "series": "Sword & Shield",
+  "code": "SHF",
+  "releaseDate": "2021-02-19",
+  "printedTotal": 72,
+  "total": 195,
+  "logo": "https://images.pokemontcg.io/swsh45/logo.png",
+  "symbol": "https://images.pokemontcg.io/swsh45/symbol.png"
+ },
+ {
+  "id": "xy12",
+  "name": "Evolutions",
+  "series": "XY",
+  "code": "EVO",
+  "releaseDate": "2016-11-02",
+  "printedTotal": 108,
+  "total": 113,
+  "logo": "https://images.pokemontcg.io/xy12/logo.png",
+  "symbol": "https://images.pokemontcg.io/xy12/symbol.png"
+ },
+ {
+  "id": "base1",
+  "name": "Base Set",
+  "series": "Base",
+  "code": "BS",
+  "releaseDate": "1999-01-09",
+  "printedTotal": 102,
+  "total": 102,
+  "logo": "https://images.pokemontcg.io/base1/logo.png",
+  "symbol": "https://images.pokemontcg.io/base1/symbol.png"
  }
 ]
