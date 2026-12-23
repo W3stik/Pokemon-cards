@@ -44,6 +44,9 @@ function save() {
 /** Naposledy stažený údaj (i starší), bez dotazu na síť. */
 export const cachedInfo = (id: string): CardInfo | undefined => load()[id];
 
+/** Údaj mladší než den; na starší se aplikace ptá znovu. */
+export const isFresh = (info: CardInfo | undefined): boolean => info !== undefined && Date.now() - info.at < TTL;
+
 const pending = new Map<string, Promise<CardInfo | undefined>>();
 // najednou jen pár dotazů, ať album se stovkami karet nezahltí TCGdex
 const queue: (() => void)[] = [];
@@ -65,7 +68,7 @@ function release() {
 /** Cena a provedení karty; čerstvé z mezipaměti, jinak z TCGdex (bez sítě vrátí starší údaj). */
 export function cardInfo(id: string): Promise<CardInfo | undefined> {
   const known = load()[id];
-  if (known && Date.now() - known.at < TTL) return Promise.resolve(known);
+  if (isFresh(known)) return Promise.resolve(known);
   let request = pending.get(id);
   if (!request) {
     request = (async () => {

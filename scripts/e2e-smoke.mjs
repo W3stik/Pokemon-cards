@@ -380,30 +380,76 @@ try {
     const s = JSON.parse(localStorage.getItem(key));
     s.real = { [`${set.id}-${set.cards[0][0]}|normal`]: 2 };
     localStorage.setItem(key, JSON.stringify(s));
-    return { name: set.cards[0][1], count: index.count };
+    return { name: set.cards[0][1], count: index.count, set: set.name, known: set.cards.length };
   });
   check(realCard.count > 15000, `databáze skeneru zná ${realCard.count} karet`);
   await page.reload();
-  await page.waitForSelector(".real-tile");
-  check((await page.locator(".real-tile").count()) === 1 && (await page.locator(".real-tile .count-badge").textContent()) === "×2", "album Moje karty ukazuje naskenovanou kartu a počet kusů");
-  check((await page.locator(".real-tile__name").textContent()) === realCard.name, "karta v albu má jméno ze seznamu skeneru");
+  await page.waitForSelector(".real-grid .tile");
+  const realLabel = () => page.locator(".real-grid .tile").first().getAttribute("aria-label");
+  check((await page.locator(".real-grid .tile").count()) === 1 && (await page.locator(".real-grid .tile").innerText()).includes("2 ks"), "album Moje karty ukazuje naskenovanou kartu a počet kusů");
+  check((await realLabel()).includes(realCard.name) && (await page.locator(".real-grid .tile img").getAttribute("alt")) === realCard.name, "karta v albu má jméno ze seznamu skeneru");
   check(await noHorizontalScroll(), "Moje karty nepřetékají do šířky");
+  // ceny jsou v testu nedostupné: obrazovka to řekne, nabídne opakování a po načtení ukáže pohyb
+  await page.locator(".movement .link").waitFor();
+  check((await page.locator(".movement__total").textContent()) === "Ceny se nepodařilo načíst", "bez cen to pohyb cen řekne");
+  await page.route(/api\.tcgdex\.net\/v2\/en\/cards\//, (r) =>
+    r.fulfill({ json: { variants: { reverse: false }, pricing: { cardmarket: { trend: 10.8, avg7: 10.5, avg30: 10 } } }, headers: { "Access-Control-Allow-Origin": "*" } }),
+  );
+  await page.locator(".movement .link").click();
+  await page.locator(".mover b").waitFor();
+  const moved = (await page.locator(".movement__total").textContent()).replace(/\s/g, " ");
+  check(moved === "+1,60 € proti průměru za 30 dní" && (await page.locator(".tile__move").textContent()).startsWith("+8"), `pohyb cen proti průměru za 30 dní (${moved})`);
+  check((await page.locator(".real-total").textContent()).startsWith("21,60"), "hodnota sbírky na jednom řádku");
   await page.screenshot({ path: join(SHOTS, "10-my-cards.png") });
-  await page.locator(".real-tile").click();
-  await page.waitForSelector(".real-row");
-  await page.locator('.real-row button[aria-label="Přidat kus"]').first().click();
+  await page.locator(".real-grid .tile").click();
+  await page.waitForSelector(".real-print");
+  await page.locator('.real-print button[aria-label="Přidat kus, Normální"]').click();
   await page.keyboard.press("Escape");
-  await page.waitForFunction(() => document.querySelector(".real-tile .count-badge")?.textContent === "×3");
+  await page.waitForFunction(() => document.querySelector(".real-grid .tile")?.innerText.includes("3 ks"));
   check(true, "v detailu jde přidat kus karty");
+
+  // Sady: skóre z karet, které aplikace zná, místa na chybějící a jejich seznam jako text
+  await page.getByRole("button", { name: "Sady", exact: true }).click();
+  await page.waitForSelector(".real-set");
+  check(new RegExp(`^1\\s+ze? ${realCard.known}$`).test((await page.locator(".real-set .score").innerText()).trim()), "přehled sad počítá karty, které aplikace zná");
+  await page.screenshot({ path: join(SHOTS, "10b-my-sets.png") });
+  await page.locator(".real-set h3 a").click();
+  await page.waitForSelector(".real-grid .tile--missing");
+  check((await page.locator(".real-grid .tile").count()) === realCard.known && (await page.locator(".real-grid .tile--missing").count()) === realCard.known - 1, "sada ukazuje i místa na chybějící karty");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Zkopírovat chybějící" }).click();
+  await page.waitForSelector(".toast");
+  const copied = (await page.evaluate(() => navigator.clipboard.readText())).split(/\r?\n/);
+  check(copied.length === realCard.known && copied[0].startsWith(realCard.set), "chybějící karty jdou zkopírovat jako text");
+  check(await noHorizontalScroll(), "sada skutečných karet nepřetéká do šířky");
+
+  // Ruční přidání: hledání podle jména a čísla, víc karet po sobě, reverse, který nevyšel, a vrácení
+  await page.locator(".real-actions a").click();
+  await page.waitForSelector(".add-row");
+  await page.fill(".add-bar input", "pikachu 58");
+  const base = page.locator(".add-row", { hasText: "Base Set, 1999" });
+  await base.waitFor();
+  await base.getByRole("button").click();
+  await page.waitForFunction(() => document.querySelector(".add-status")?.innerText.includes("Přidáno: Pikachu"));
+  await page.getByRole("button", { name: "Reverse holo" }).click();
+  await base.getByRole("button").click();
+  await page.waitForFunction(() => document.querySelector(".add-status")?.innerText.includes("Vrátit (2)"));
+  const realNow = () => page.evaluate(() => JSON.parse(localStorage.getItem("pokemon-packs:state:v1")).real);
+  check((await realNow())["base1-58|normal"] === 2 && !(await realNow())["base1-58|reverse"], "ručně jde přidat víc karet po sobě, nevydaný reverse jako normální");
+  await page.screenshot({ path: join(SHOTS, "10c-add-by-hand.png") });
+  await page.getByRole("button", { name: "Vrátit (2)" }).click();
+  await page.getByRole("button", { name: "Vrátit", exact: true }).click();
+  check(!(await realNow())["base1-58|normal"], "ruční přidání jde vrátit");
   // skener: v testu není kamera, obrazovka to musí ohlásit a jít zavřít
   await page.locator('.tabbar a[data-route="scan"]').click();
   await page.waitForSelector(".scan");
-  await page.waitForFunction(() => document.querySelector(".scan__status")?.textContent?.startsWith("Kamera není"), null, { timeout: 5000 }).catch(() => undefined);
-  check((await page.locator(".scan__status").textContent()) === "Kamera není k dispozici.", "skener bez kamery to ohlásí");
+  await page.waitForSelector(".scan__help h1", { timeout: 5000 }).catch(() => undefined);
+  check((await page.locator(".scan__help h1").textContent()) === "Kamera není k dispozici", "skener bez kamery to ohlásí");
+  check((await page.locator(".scan__actions a").getAttribute("href")) === "#/cards/add:scan", "skener bez kamery nabídne ruční přidání");
   check(await page.locator(".tabbar").isHidden(), "skener je přes celou obrazovku");
   await page.screenshot({ path: join(SHOTS, "11-scan-no-camera.png") });
   await page.locator('.scan__top a[aria-label="Zavřít"]').click();
-  await page.waitForSelector(".real-tile");
+  await page.waitForSelector(".real-grid .tile");
   await page.locator('#modes button[data-mode="packs"]').click();
   await page.waitForSelector(".offer");
   check(await page.locator('.tabbar a[data-route="shop"]').isVisible(), "přepnutí zpět vrátí hru s balíčky");
@@ -453,7 +499,7 @@ try {
   );
   check((await enPage.locator("h1").first().textContent()) === "Shop", "anglický prohlížeč: obchod je anglicky");
   check((await enPage.evaluate(() => document.documentElement.lang)) === "en", "anglický prohlížeč: jazyk stránky en");
-  for (const route of ["#/shop", "#/open", "#/album", "#/stats", "#/more", "#/cards"]) {
+  for (const route of ["#/shop", "#/open", "#/album", "#/stats", "#/more", "#/cards", "#/cards/sets", "#/cards/sv08", "#/cards/add"]) {
     await enPage.goto(url + route);
     await enPage.waitForTimeout(600);
     const left = await czechLeft();

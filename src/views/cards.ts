@@ -1,205 +1,189 @@
-// Moje karty (#/cards): album naskenovaných skutečných karet s cenami. Karty jsou ze všech
-// anglických sad (seznam ze skeneru, src/scan/db.ts), ceny živě z TCGdex (src/scan/cardInfo.ts).
+// Moje karty: skutečné karty hráče s cenami. Karty jsou ze všech anglických sad (seznam ze
+// skeneru, src/scan/db.ts), ceny živě z TCGdex (src/scan/cardInfo.ts).
+//   #/cards            všechny karty, hodnota a pohyb cen
+//   #/cards/sets       sady, ze kterých hráč něco má
+//   #/cards/<sada>     jedna sada s místy na chybějící karty (views/real/sets.ts)
+//   #/cards/add[:…]    ruční přidání (views/real/add.ts)
 import { t } from "../i18n";
-import { addPrice, formatEur, formatUsd, type PriceTotal, variantPrice } from "../prices";
-import { cachedInfo, cardInfo } from "../scan/cardInfo";
-import { loadScanIndex, type ScanCard } from "../scan/db";
-import { addReal, getState, realCounts, subscribe } from "../store";
-import type { Variant } from "../types";
+import { formatEur, formatUsd, sortValue, variantPrice } from "../prices";
+import { cachedInfo } from "../scan/cardInfo";
+import { loadScanIndex, type ScanIndex } from "../scan/db";
+import { ownedReal, type RealCard, realValue } from "../scan/realSets";
+import { subscribe } from "../store";
 import { h } from "../ui/dom";
 import { icon } from "../ui/icons";
-import { openModal } from "../ui/modal";
-import { emptyState, figures, valueBlock } from "../ui/parts";
-import { priceLabel } from "./scan";
+import { segment } from "../ui/kit";
+import { emptyState } from "../ui/parts";
+import { renderAdd } from "./real/add";
+import { openRealCard } from "./real/detail";
+import { priceLoader } from "./real/loader";
+import { movementBlock } from "./real/movement";
+import { renderRealSet, setList } from "./real/sets";
+import { mainVariant, tileGrid } from "./real/tile";
 
 type Sort = "set" | "name" | "price" | "count";
-const VARIANTS: Variant[] = ["normal", "reverse"];
+type Tab = "cards" | "sets";
 
-interface Owned {
-  id: string;
-  /** Karta ze seznamu skeneru; undefined = karta, kterou seznam (už) nezná. */
-  card?: ScanCard;
-  order: number;
-  counts: Partial<Record<Variant, number>>;
-  total: number;
-}
+/** Hledání a řazení přežijí odskok do sady nebo k ručnímu přidání. */
+let query = "";
+let sort: Sort = "set";
+/** Obrazovku vyměnil přepínač: označení klávesnicí má zůstat na něm. */
+let switched = false;
 
-function ownedCards(cards: ScanCard[], byId: Map<string, ScanCard>): Owned[] {
-  const order = new Map(cards.map((c, i) => [c.id, i]));
-  const map = new Map<string, Owned>();
-  for (const [key, count] of Object.entries(getState().real)) {
-    const id = key.slice(0, key.lastIndexOf("|"));
-    const variant = key.slice(key.lastIndexOf("|") + 1) as Variant;
-    const o = map.get(id) ?? { id, card: byId.get(id), order: order.get(id) ?? -1, counts: {}, total: 0 };
-    o.counts[variant] = count;
-    o.total += count;
-    map.set(id, o);
-  }
-  return [...map.values()];
-}
+const addLink = () => h("a", { class: "btn", href: "#/cards/add" }, icon("plus"), t.realSets.addByHand);
 
-/** Hodnota všech kusů karty podle cen, které už jsou stažené. */
-function ownedValue(o: Owned): PriceTotal {
-  const total: PriceTotal = {};
-  const price = cachedInfo(o.id)?.price;
-  for (const [variant, count] of Object.entries(o.counts) as [Variant, number][]) addPrice(total, variantPrice(price, variant), count);
-  return total;
-}
-
-function openDetail(o: Owned) {
-  const name = o.card?.name ?? o.id;
-  const rows = h("div");
-  const render = () => {
-    const counts = realCounts(o.id);
-    const price = cachedInfo(o.id)?.price;
-    rows.replaceChildren(
-      ...VARIANTS.map((variant) => {
-        const count = counts[variant] ?? 0;
-        const p = variantPrice(price, variant);
-        return h(
-          "div",
-          { class: "real-row" },
-          h("strong", null, variant === "normal" ? t.cards.normal : t.cards.reverse),
-          h("span", { class: "real-row__price muted small" }, [p.eur !== undefined ? formatEur(p.eur) : null, p.usd !== undefined ? formatUsd(p.usd) : null].filter(Boolean).join(" · ") || "–"),
-          h("button", { class: "btn btn--icon", disabled: count === 0, "aria-label": t.cards.less, onclick: () => addReal(o.id, variant, -1) }, icon("minus")),
-          h("span", { class: "real-row__count" }, String(count)),
-          h("button", { class: "btn btn--icon", "aria-label": t.cards.more, onclick: () => addReal(o.id, variant) }, icon("plus")),
-        );
-      }),
-    );
+/** Hodnota sbírky na jednom řádku, pod ní počty a druhá měna. */
+function totalLine() {
+  const value = h("p", { class: "real-total t-hero" }, "…");
+  const note = h("p", { class: "t-note" });
+  const show = (cards: RealCard[], loading: boolean) => {
+    const pieces = cards.reduce((n, o) => n + o.total, 0);
+    const counts = t.cards.owned(cards.length, pieces);
+    const sum = realValue(cards);
+    const none = sum.eur === undefined && sum.usd === undefined;
+    // částka, která ještě poroste, je tlumená
+    value.classList.toggle("is-partial", loading && cards.some((o) => !cachedInfo(o.id)));
+    value.textContent = sum.eur !== undefined ? formatEur(sum.eur) : sum.usd !== undefined ? formatUsd(sum.usd) : loading ? "…" : t.common.cards(cards.length);
+    note.textContent = none && !loading ? `${t.cards.pieces(pieces)}, ${t.prices.unavailable}` : sum.eur !== undefined && sum.usd !== undefined ? `${counts}, TCGplayer ${formatUsd(sum.usd)}` : counts;
   };
-  render();
-  cardInfo(o.id).then(() => rows.isConnected && render());
-  const off = subscribe(() => (rows.isConnected ? render() : off()));
-  openModal(
-    h(
-      "div",
-      { class: "card-detail" },
-      o.card ? h("img", { class: "real-detail__img", src: `${o.card.image}/high.webp`, alt: name }) : null,
-      h(
-        "div",
-        { class: "card-detail__info" },
-        h("h2", null, name),
-        o.card ? h("p", { class: "muted" }, `${o.card.setName} · #${o.card.number}${o.card.year ? ` · ${o.card.year}` : ""}`) : null,
-        rows,
-      ),
-    ),
-  );
+  return { el: h("div", null, value, note), show };
 }
 
-export async function renderCards(root: HTMLElement) {
-  const value = valueBlock(t.album.collectionValue);
-  const uniqueEl = h("span");
-  const piecesEl = h("span");
-  const grid = h("div", { class: "album-grid" });
-  let query = "";
-  let sort: Sort = "set";
+/** Nejnovější sady napřed, v sadě podle čísla (pořadí seznamu skeneru). */
+function sortCards(list: RealCard[], order: Map<string, number>): RealCard[] {
+  const name = (o: RealCard) => o.card?.name ?? o.id;
+  const price = (o: RealCard) => sortValue(variantPrice(cachedInfo(o.id)?.price, mainVariant(o)));
+  const place = (o: RealCard) => order.get(o.id) ?? -1;
+  const bySet = (a: RealCard, b: RealCard) => (b.card?.year ?? 0) - (a.card?.year ?? 0) || place(a) - place(b);
+  const compare: Record<Sort, (a: RealCard, b: RealCard) => number> = {
+    set: bySet,
+    name: (a, b) => name(a).localeCompare(name(b)) || bySet(a, b),
+    price: (a, b) => price(b) - price(a) || bySet(a, b),
+    count: (a, b) => b.total - a.total || bySet(a, b),
+  };
+  return list.sort(compare[sort]);
+}
 
-  const search = h("input", { type: "search", placeholder: t.album.searchPlaceholder, "aria-label": t.album.search });
-  const sortSelect = h(
+/** Všechny karty: hledání, řazení a mřížka. */
+function cardList(index: ScanIndex, onopen: (id: string) => void) {
+  const order = new Map(index.cards.map((c, i) => [c.id, i]));
+  const grid = tileGrid(() => ({ line: "set", onopen }));
+  const none = h("div");
+  const search = h("input", { type: "search", value: query, placeholder: t.album.searchPlaceholder, "aria-label": t.album.search });
+  const select = h(
     "select",
     { "aria-label": t.album.sort },
     ...(
       [
-        ["set", t.cards.sortSet],
-        ["name", t.album.sortBy.name],
-        ["price", t.album.sortBy.price],
-        ["count", t.album.sortBy.count],
+        ["set", t.cards.sortBy.set],
+        ["name", t.cards.sortBy.name],
+        ["price", t.cards.sortBy.price],
+        ["count", t.cards.sortBy.count],
       ] as [Sort, string][]
     ).map(([value, label]) => h("option", { value }, label)),
   );
-
-  const scanLink = () => h("a", { class: "btn btn--primary", href: "#/scan" }, icon("scan"), t.cards.scan);
-  const headLink = scanLink();
-  // bez karet jen výzva ke skenování: souhrn nul a prázdné filtry by nic neřekly
-  const total = h("section", { class: "album-total hidden" }, value.el, figures([t.album.unique, uniqueEl], [t.album.copies, piecesEl]));
-  const toolbar = h(
-    "div",
-    { class: "toolbar toolbar--short hidden" },
-    h("label", { class: "field field--grow" }, h("span", null, t.album.search), search),
-    h("label", { class: "field" }, h("span", null, t.album.sort), sortSelect),
-  );
-
-  root.append(
-    h("div", { class: "view-head view-head--row" }, h("h1", null, t.cards.title), headLink),
-    total,
-    toolbar,
-    grid,
-  );
-
-  const index = await loadScanIndex();
-  if (!root.isConnected) return;
-
-  const unitPrice = (o: Owned) => {
-    const p = variantPrice(cachedInfo(o.id)?.price, o.counts.normal ? "normal" : "reverse");
-    return p.eur ?? p.usd ?? -1;
-  };
-  const render = () => {
-    const owned = ownedCards(index.cards, index.byId);
-    uniqueEl.textContent = String(owned.length);
-    piecesEl.textContent = String(owned.reduce((a, o) => a + o.total, 0));
-    const sum: PriceTotal = {};
-    for (const o of owned) {
-      const v = ownedValue(o);
-      addPrice(sum, { eur: v.eur, usd: v.usd });
-    }
-    value.show(sum);
-    for (const el of [headLink, total, toolbar]) el.classList.toggle("hidden", owned.length === 0);
-
+  select.value = sort;
+  const show = (owned: RealCard[]) => {
     const q = query.trim().toLowerCase();
     const list = owned.filter((o) => !q || `${o.card?.name ?? o.id} ${o.card?.setName ?? ""} ${o.card?.number ?? ""}`.toLowerCase().includes(q));
-    list.sort(
-      sort === "name"
-        ? (a, b) => (a.card?.name ?? a.id).localeCompare(b.card?.name ?? b.id)
-        : sort === "price"
-          ? (a, b) => unitPrice(b) - unitPrice(a)
-          : sort === "count"
-            ? (a, b) => b.total - a.total
-            : // nejnovější sady napřed, v sadě podle čísla
-              (a, b) => (b.card?.year ?? 0) - (a.card?.year ?? 0) || a.order - b.order,
-    );
-    grid.replaceChildren(
-      ...list.map((o) => {
-        const variant: Variant = o.counts.normal ? "normal" : "reverse";
-        return h(
-          "button",
-          { class: "album-tile real-tile", onclick: () => openDetail(o) },
-          o.card
-            ? h("img", { class: "real-tile__img", src: `${o.card.image}/low.webp`, alt: o.card.name, loading: "lazy", decoding: "async" })
-            : h("div", { class: "real-tile__img real-tile__img--missing" }, "?"),
-          o.total > 1 ? h("span", { class: "count-badge" }, `×${o.total}`) : null,
-          o.counts.reverse ? h("div", { class: "tile-flags" }, h("span", { class: "badge" }, "RH")) : null,
-          h("span", { class: "real-tile__name" }, o.card?.name ?? o.id),
-          h("span", { class: "real-tile__set muted" }, o.card?.setName ?? ""),
-          h(
-            "div",
-            { class: "tile-meta" },
-            h("span", { class: "muted" }, o.card ? `#${o.card.number}` : ""),
-            h("span", { class: "tile-meta__price" }, priceLabel(variantPrice(cachedInfo(o.id)?.price, variant))),
-          ),
-        );
-      }),
-    );
-    if (owned.length === 0) grid.append(emptyState("cards", t.cards.empty, scanLink()));
-    else if (list.length === 0) grid.append(emptyState("search", t.album.noMatch));
+    grid.show(sortCards(list, order));
+    none.replaceChildren(...(list.length ? [] : [emptyState("search", t.album.noMatch)]));
   };
-
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const later = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => root.isConnected && render(), 160);
-  };
   search.addEventListener("input", () => {
     query = search.value;
-    later();
+    clearTimeout(timer);
+    timer = setTimeout(() => search.isConnected && show(ownedReal(index)), 160);
   });
-  sortSelect.addEventListener("change", () => {
-    sort = sortSelect.value as Sort;
-    render();
+  select.addEventListener("change", () => {
+    sort = select.value as Sort;
+    show(ownedReal(index));
   });
-  const off = subscribe(() => (root.isConnected ? later() : off()));
+  const el = h(
+    "div",
+    null,
+    h("div", { class: "real-tools" }, h("label", { class: "field" }, h("span", { class: "visually-hidden" }, t.album.search), search), h("label", { class: "field" }, h("span", { class: "visually-hidden" }, t.album.sort), select)),
+    grid.el,
+    none,
+  );
+  return { el, update: show };
+}
 
-  render();
-  // ceny: z mezipaměti hned, čerstvé postupně z TCGdex
-  for (const o of ownedCards(index.cards, index.byId)) cardInfo(o.id).then(() => root.isConnected && later());
+function renderOverview(root: HTMLElement, index: ScanIndex, tab: Tab) {
+  const open = (id: string) => openRealCard(index, id);
+  root.append(h("h1", { class: "visually-hidden" }, t.cards.title));
+  if (ownedReal(index).length === 0) {
+    root.append(
+      emptyState("cards", t.cards.empty, h("div", { class: "real-actions" }, h("a", { class: "btn btn--primary", href: "#/scan" }, icon("scan"), t.cards.scan), addLink())),
+    );
+    const off = subscribe(() => {
+      if (!root.isConnected) return off();
+      // první karta přišla odjinud (synchronizace, druhé okno)
+      if (ownedReal(index).length) {
+        off();
+        root.replaceChildren();
+        renderOverview(root, index, tab);
+      }
+    });
+    return;
+  }
+
+  const total = totalLine();
+  const move = tab === "cards" ? movementBlock(open, () => loader.retry()) : null;
+  const list = tab === "cards" ? cardList(index, open) : setList(index);
+  const update = () => {
+    const owned = ownedReal(index);
+    const progress = loader.progress();
+    total.show(owned, progress.done < progress.total);
+    move?.show(owned, progress);
+    list.update(owned);
+  };
+  const loader = priceLoader(() => root.isConnected, update);
+  const tabs = segment<Tab>(
+    t.realSets.view,
+    [
+      { value: "cards", label: t.realSets.cards },
+      { value: "sets", label: t.realSets.sets },
+    ],
+    tab,
+    (next) => {
+      switched = true;
+      // přepnutí není nová stránka, Zpět vede pryč z Mých karet
+      location.replace(next === "sets" ? "#/cards/sets" : "#/cards");
+    },
+  );
+
+  root.classList.add("real");
+  root.append(
+    h("section", { class: "real__side" }, total.el, h("div", { class: "real-switch" }, tabs, addLink()), move ? move.el : h("p", { class: "t-note real-known" }, t.realSets.knownNote)),
+    h("div", { class: "real__main" }, list.el),
+  );
+  if (switched) tabs.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+  switched = false;
+
+  const load = () => loader.load(ownedReal(index).map((o) => o.id));
+  load();
+  update();
+  const off = subscribe(() => {
+    if (!root.isConnected) return off();
+    if (ownedReal(index).length === 0) {
+      off();
+      root.replaceChildren();
+      root.classList.remove("real");
+      return renderOverview(root, index, tab);
+    }
+    load();
+    update();
+  });
+}
+
+export async function renderCards(root: HTMLElement, arg?: string) {
+  const wait = h("p", { class: "real-wait t-note", role: "status" }, t.cards.loading);
+  root.append(wait);
+  const index = await loadScanIndex();
+  if (!root.isConnected) return;
+  wait.remove();
+  if (arg === "add" || arg?.startsWith("add:")) return renderAdd(root, index, arg.slice(4));
+  if (arg && arg !== "sets") return renderRealSet(root, index, arg);
+  renderOverview(root, index, arg === "sets" ? "sets" : "cards");
 }

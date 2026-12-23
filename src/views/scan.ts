@@ -3,7 +3,7 @@
 // ve dvou snímcích po sobě přidá sám do Mých karet; dotisky se stejným obrázkem a nejisté
 // karty nabídne k výběru. Stejná karta v záběru se nepřidá dvakrát (další kus přes „+1“).
 import { t } from "../i18n";
-import { formatEur, formatUsd, variantPrice } from "../prices";
+import { variantPrice } from "../prices";
 import { cardInfo } from "../scan/cardInfo";
 import { loadScanDb, type ScanCard, type ScanIndex } from "../scan/db";
 import { type CardDb, identify, judge } from "../scan/match";
@@ -12,7 +12,10 @@ import { addReal, realCounts } from "../store";
 import type { Variant } from "../types";
 import { h, toast } from "../ui/dom";
 import { icon } from "../ui/icons";
+import { num, segment } from "../ui/kit";
 import { sfxAdded, unlockAudio } from "../ui/sfx";
+import { onePrice, shortNumber } from "./real/format";
+import { realArt } from "./real/tile";
 
 // Snímek pro rozpoznání: výřez z kamery kolem rámečku, rámeček uprostřed.
 const FRAME_W = 480;
@@ -37,24 +40,21 @@ interface Added {
   undone: boolean;
 }
 
-export function priceLabel(price: { eur?: number; usd?: number }): string {
-  return price.eur !== undefined ? formatEur(price.eur) : price.usd !== undefined ? formatUsd(price.usd) : "–";
-}
+/** Proč skener neběží; texty `t.scan.<důvod>` a `t.scan.<důvod>Help`. */
+type Problem = "noCamera" | "denied" | "busy" | "dbError";
+
+const MANUAL = "#/cards/add:scan";
 
 export function renderScan(root: HTMLElement) {
   const video = h("video", { class: "scan__video", playsinline: true, muted: true, autoplay: true });
   const guide = h("div", { class: "scan__guide" });
   const status = h("p", { class: "scan__status", role: "status" });
   const tray = h("div", { class: "scan__tray" });
-  const chooser = h("div", { class: "scan__chooser hidden" });
+  const chooser = h("div", { class: "scan__chooser", hidden: true });
+  const help = h("div", { class: "scan__help", hidden: true });
   let variant: ScanVariant = "normal";
-  const variantBtns = (["normal", "reverse"] as const).map((v) => h("button", { dataset: { variant: v }, onclick: () => setVariant(v) }, t.scan[v]));
-  const setVariant = (next: ScanVariant) => {
-    variant = next;
-    variantBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.variant === next)));
-  };
-  setVariant("normal");
-  const torchBtn = h("button", { class: "btn btn--icon scan__btn hidden", "aria-label": t.scan.torch }, icon("torch"));
+  const torchBtn = h("button", { class: "btn btn--icon", type: "button", hidden: true, "aria-label": t.scan.torch, "aria-pressed": "false" }, icon("torch"));
+  const line = h("div", { class: "scan__line" }, status, h("a", { class: "btn", href: MANUAL }, t.realSets.addByHand));
   const screen = h(
     "div",
     { class: "scan" },
@@ -63,11 +63,20 @@ export function renderScan(root: HTMLElement) {
     h(
       "div",
       { class: "scan__top" },
-      h("a", { class: "btn btn--icon scan__btn", href: "#/cards", "aria-label": t.common.close }, icon("close")),
-      h("div", { class: "segment scan__variant", role: "group" }, ...variantBtns),
+      h("a", { class: "btn btn--icon", href: "#/cards", "aria-label": t.common.close }, icon("close")),
+      segment<ScanVariant>(
+        t.cards.print,
+        [
+          { value: "normal", label: t.scan.normal },
+          { value: "reverse", label: t.scan.reverse },
+        ],
+        variant,
+        (next) => (variant = next),
+      ),
       torchBtn,
     ),
-    h("div", { class: "scan__bottom" }, status, chooser, tray),
+    help,
+    h("div", { class: "scan__dock" }, line, chooser, tray),
   );
   root.append(screen);
   // karta se přidá sama, bez klepnutí: zvuk se odemkne otevřením skeneru, jinak prvním dotykem
@@ -92,22 +101,24 @@ export function renderScan(root: HTMLElement) {
     }
     const { card, variant: v } = last;
     const entry = last;
-    const price = h("strong", null, "…");
-    cardInfo(card.id).then((info) => (price.textContent = priceLabel(variantPrice(info?.price, v))));
+    const price = h("b", null, "…");
+    cardInfo(card.id).then((info) => (price.textContent = onePrice(variantPrice(info?.price, v)) || t.cards.noPrice));
     const count = realCounts(card.id)[v] ?? 0;
     tray.replaceChildren(
-      h("img", { class: "scan__thumb", src: `${card.image}/low.webp`, alt: "" }),
+      realArt(card, v),
       h(
         "div",
         { class: "scan__info" },
-        h("strong", null, card.name),
-        h("span", { class: "muted small" }, `${card.setName} · #${card.number}${v === "reverse" ? " · RH" : ""}`),
-        h("span", null, price, h("span", { class: "muted small" }, ` · ${t.scan.count(count)}`)),
+        h("h2", { class: "t-name" }, card.name),
+        h("p", { class: "t-note" }, num(shortNumber(card.number)), h("span", null, v === "reverse" ? `${card.setName}, ${t.scan.reverse}` : card.setName)),
+        h("p", null, price, h("span", { class: "t-note" }, t.scan.count(count))),
       ),
       h(
         "button",
         {
           class: "btn",
+          type: "button",
+          "aria-label": `${t.cards.more}, ${card.name}`,
           onclick: () => {
             addReal(card.id, v);
             renderTray();
@@ -119,6 +130,7 @@ export function renderScan(root: HTMLElement) {
         "button",
         {
           class: "btn",
+          type: "button",
           onclick: () => {
             addReal(card.id, v, -1);
             if ((realCounts(card.id)[v] ?? 0) === 0) entry.undone = true;
@@ -157,29 +169,32 @@ export function renderScan(root: HTMLElement) {
     choosing = true;
     const close = (card?: ScanCard) => {
       choosing = false;
-      chooser.classList.add("hidden");
+      chooser.hidden = true;
+      line.hidden = tray.hidden = false;
       chooser.replaceChildren();
       if (card) add(card);
       done();
     };
     chooser.replaceChildren(
-      h("strong", null, title),
+      h("h2", { class: "t-name" }, title),
       h(
         "div",
         { class: "scan__options" },
         ...cards.map((card) =>
           h(
             "button",
-            { class: "scan__option", onclick: () => close(card) },
-            h("img", { src: `${card.image}/low.webp`, alt: "" }),
-            h("span", null, card.name),
-            h("span", { class: "muted small" }, `${card.setName} · #${card.number}`),
+            { class: "scan__option", type: "button", onclick: () => close(card) },
+            realArt(card),
+            h("span", { class: "t-name" }, card.name),
+            h("span", { class: "t-note" }, `${shortNumber(card.number)}, ${card.setName}`),
           ),
         ),
       ),
-      h("button", { class: "btn", onclick: () => close() }, t.scan.none),
+      h("div", { class: "scan__none" }, h("button", { class: "btn", type: "button", onclick: () => close() }, t.scan.none), h("a", { class: "btn", href: MANUAL }, t.realSets.addByHand)),
     );
-    chooser.classList.remove("hidden");
+    // výběr potřebuje celou spodní plochu, hláška a poslední karta by jen překážely
+    line.hidden = tray.hidden = true;
+    chooser.hidden = false;
   };
 
   // --- rozpoznávání ----------------------------------------------------------
@@ -264,6 +279,37 @@ export function renderScan(root: HTMLElement) {
     status.textContent = t.scan.next;
   };
 
+  /** Místo černé obrazovky: co se stalo, co s tím a jak přidat karty bez kamery. */
+  const fail = (problem: Problem) => {
+    stream?.getTracks().forEach((track) => track.stop());
+    stream = null;
+    video.srcObject = null;
+    torchBtn.hidden = true;
+    screen.classList.add("scan--error");
+    const retry = h(
+      "button",
+      {
+        class: "btn",
+        type: "button",
+        onclick: () => {
+          screen.classList.remove("scan--error");
+          help.hidden = true;
+          void run();
+        },
+      },
+      t.app.retry,
+    );
+    const manual = h("a", { class: "btn", href: MANUAL }, t.realSets.addByHand);
+    // hlavní je to, co z téhle situace opravdu vede dál
+    (problem === "noCamera" ? manual : retry).classList.add("btn--primary");
+    help.replaceChildren(
+      h("div", { class: "scan__frame", "aria-hidden": "true" }, h("span", { class: "slot" })),
+      h("div", { role: "alert" }, h("h1", null, t.scan[problem]), h("p", null, t.scan[`${problem}Help`])),
+      h("div", { class: "scan__actions" }, ...(problem === "noCamera" ? [manual, retry] : [retry, manual])),
+    );
+    help.hidden = false;
+  };
+
   const run = async () => {
     status.textContent = t.scan.loading(0);
     const dbLoad = loadScanDb((done) => {
@@ -277,9 +323,8 @@ export function renderScan(root: HTMLElement) {
         audio: false,
       });
     } catch (err) {
-      const denied = err instanceof DOMException && (err.name === "NotAllowedError" || err.name === "SecurityError");
-      status.textContent = denied ? t.scan.denied : t.scan.noCamera;
-      screen.classList.add("scan--error");
+      const name = err instanceof DOMException ? err.name : "";
+      if (!stopped) fail(name === "NotAllowedError" || name === "SecurityError" ? "denied" : name === "NotReadableError" || name === "AbortError" ? "busy" : "noCamera");
       return;
     }
     if (stopped) return stop();
@@ -291,20 +336,20 @@ export function renderScan(root: HTMLElement) {
     const caps = (track.getCapabilities?.() ?? {}) as { torch?: boolean };
     if (caps.torch) {
       let on = false;
-      torchBtn.classList.remove("hidden");
-      torchBtn.addEventListener("click", () => {
+      torchBtn.hidden = false;
+      torchBtn.setAttribute("aria-pressed", "false");
+      torchBtn.onclick = () => {
         on = !on;
         track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] }).catch(() => undefined);
-        torchBtn.classList.toggle("is-on", on);
-      });
+        torchBtn.setAttribute("aria-pressed", String(on));
+      };
     }
 
     let loaded: { index: ScanIndex; db: CardDb };
     try {
       loaded = await dbLoad;
     } catch {
-      status.textContent = t.scan.dbError;
-      screen.classList.add("scan--error");
+      if (!stopped) fail("dbError");
       return;
     }
     status.textContent = t.scan.aim;
