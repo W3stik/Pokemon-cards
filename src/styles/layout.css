@@ -105,6 +105,40 @@
   color: var(--ink);
 }
 
+/* Nadpis podstránky v jednom řádku se šipkou zpět (titleRow v ui/parts.ts); šipka má
+   plnou dotykovou plochu, řádek ale zabere jen výšku písma */
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 36px;
+}
+
+.title-row__back {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -4px 0 -4px -13px;
+  color: var(--soft);
+}
+
+.title-row__back:hover {
+  color: var(--ink);
+}
+
+.title-row h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 750;
+  font-stretch: 90%;
+  line-height: 1.15;
+  word-spacing: 0;
+}
+
 .tabbar {
   position: fixed;
   left: 0;
