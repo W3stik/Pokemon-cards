@@ -5,10 +5,14 @@ a karty Pokémon TCG, šance na tah podle reálných měření a tržní ceny ka
 
 ## Co umí
 
-- **Obchod**: 24 sad – celá éra Mega Evolution a Scarlet & Violet a Evolving Skies (Sword & Shield), roztříděné podle éry (stejně jako balíčky v inventáři a sady v albu), vše zdarma. Jednotlivý balíček si vybíráš z **regálu s 10 balíčky**
+- **Obchod**: 34 sad – celá éra Mega Evolution (včetně Delta Reign) a Scarlet & Violet, ze Sword & Shield Crown Zenith,
+  Silver Tempest, Lost Origin, Brilliant Stars, Fusion Strike, Celebrations, Evolving Skies a Shining Fates, k tomu Evolutions (XY)
+  a Base Set z roku 1999. Jsou roztříděné podle éry (stejně jako balíčky v inventáři a sady v albu), vše zdarma. Jednotlivý balíček si vybíráš z **regálu s 10 balíčky**
   (obsah každého je určený předem a regál se uloží, takže obnovení stránky nic nepřelosuje; za vzatý balíček
   přijde na regál nový). Po deseti nebo jako booster box (36) se balíčky berou naslepo.
-  U každé sady je tabulka **šancí na tah** se složením balíčku a odkazy na zdroje.
+  U každé sady je tabulka **šancí na tah** se složením balíčku a odkazy na zdroje; kde šance nejsou změřené
+  (Delta Reign, Base Set), je to u nich napsané. Balíčky mají skutečné složení: Base Set 11 karet bez reverse holo,
+  Celebrations 4 karty. Karty Trainer Gallery, Galarian Gallery a Shiny Vault padají ve svých sadách místo reverse holo.
   Ascended Heroes má navíc **god pack** (1 : 500): balíček, ve kterém je všech 10 karet vzácných
   (Illustration Rare, full arty, Special Illustration Rare, výjimečně Mega Hyper Rare).
   <details><summary>Spoiler: tajný náznak</summary>
@@ -43,7 +47,7 @@ a karty Pokémon TCG, šance na tah podle reálných měření a tržní ceny ka
 - **Hodnota sbírky** podle aktuálních cen, **záloha** sbírky do souboru a obnovení na jiném zařízení.
 - **Moje karty** (druhý režim, přepínač nahoře): skener skutečných karet a jejich album s cenami.
   Skener ukáže kameru přes celou obrazovku, kartu zarovnáš do rámečku a aplikace ji sama pozná a přidá
-  (zná asi 19 600 anglických karet ze 150 sad; data skeneru, zhruba 12 MB, se stáhnou při prvním otevření).
+  (zná asi 20 100 anglických karet ze 157 sad; data skeneru, zhruba 12 MB, se stáhnou při prvním otevření).
   Vše běží v telefonu, fotky se nikam neposílají. Karty se stejným obrázkem ve více sadách a nejisté
   karty nabídne k výběru. Normální / reverse holo z fotky poznat nejde, proto je na obrazovce přepínač.
   Album ukazuje ceny z Cardmarketu a TCGplayeru a celkovou hodnotu; ukládá se k účtu jako zbytek sbírky.
@@ -65,7 +69,9 @@ npm test           # testy (generátor balíčků, šance, sbírka, ceny)
 npm run build      # produkční build do dist/
 npm run preview    # náhled buildu (včetně service workeru)
 npm run e2e        # automatický průchod aplikací v Chromiu (po buildu; poprvé npx playwright install chromium)
-npm run scan-db    # znovu vyrobí databázi skeneru (po vydání nových sad; stáhne asi 400 MB obrázků do .scan-cache)
+npm run data -- me6 base1       # stáhne jen vyjmenované sady (bez argumentů všechny)
+npm run scan-db -- me06         # přidá do databáze skeneru nové sady (id podle TCGdex)
+npm run scan-db                 # vyrobí databázi skeneru celou znovu (stáhne asi 400 MB obrázků do .scan-cache)
 npm run scan-eval  # změří úspěšnost skeneru na simulovaných fotkách
 ```
 
@@ -103,8 +109,9 @@ Adresa bude https://w3stik.github.io/Pokemon-cards/.
 | Ceny | [TCGdex](https://tcgdex.dev) (Cardmarket + TCGplayer) přibalené při buildu (`npm run prices`, CI denně); v detailu karty živě z TCGdex | build + detail karty |
 | Šance na tah | TCGplayer Authentication Center a komunitní statistiky, viz `src/odds.ts` | ručně |
 
-`npm run data` stáhne všechny booster sady ér v `SERIES` a vybrané starší sady z `EXTRA_SETS` (`scripts/fetch-data.mjs`). Podsada
-*Classic Collection* z 30th Celebration je sloučená do své hlavní sady, protože padá ve stejných balíčcích.
+`npm run data` stáhne všechny booster sady ér v `SERIES` a vybrané starší sady z `EXTRA_SETS` (`scripts/fetch-data.mjs`). Podsady
+(*Classic Collection* z 30th Celebration a Celebrations, Trainer Gallery, Galarian Gallery, Shiny Vault) jsou sloučené do své
+hlavní sady, protože padají ve stejných balíčcích.
 Pro novou sadu je potřeba doplnit profil balíčku do `src/odds.ts`, jinak se použijí průměrné šance
 éry Mega Evolution. Test `npm test` ověří, že každá rarita v profilu v datech sady existuje.
 
@@ -113,9 +120,10 @@ Pro novou sadu je potřeba doplnit profil balíčku do `src/odds.ts`, jinak se p
 Každý slot balíčku (`src/odds.ts`) má výchozí raritu a seznam vzácných výsledků se šancí na balíček.
 Například standardní balíček Scarlet & Violet / Mega Evolution: 4× Common, 3× Uncommon, reverse holo,
 druhý reverse holo slot (může být Illustration Rare, SIR nebo zlatá karta) a Rare slot (Rare, Double Rare,
-Ultra Rare). Konkrétní karta se pak vybírá rovnoměrně ze všech karet dané rarity.
+Ultra Rare). Konkrétní karta se pak vybírá rovnoměrně ze všech karet dané rarity (jen reprinty v Celebrations mají různou
+váhu, protože tak byly naměřené).
 Pokémon šance oficiálně nezveřejňuje, jde o naměřené průměry. U novějších sad a vzácností
-s malým vzorkem (Black White Rare, Chaos Rising) jsou to odhady, poznámka u sady to uvádí.
+s malým vzorkem (Black White Rare, Chaos Rising, Delta Reign) jsou to odhady, u Base Set tradičně uváděná hodnota; poznámka u sady to uvádí.
 
 ## Struktura
 
