@@ -1,13 +1,13 @@
 import { loadSets } from "../data";
 import { locale, t, tx } from "../i18n";
 import { oddsTable, packProfile, packSize } from "../odds";
-import { addPacks, getState } from "../store";
+import { addPacks, getState, subscribe } from "../store";
 import type { SetInfo } from "../types";
 import { h, toast } from "../ui/dom";
 import { openModal } from "../ui/modal";
 import { eraSection, groupBySeries } from "../ui/eras";
-import { icon } from "../ui/icons";
-import { formatDate, formatMonth, packThumb } from "../ui/pack";
+import { buttonGroup, ownedCounts, ownedPositions, score, setMap, tearStrip } from "../ui/kit";
+import { formatDate, packThumb } from "../ui/pack";
 import { setStyle, setTheme } from "../ui/theme";
 
 const pct = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 });
@@ -55,85 +55,157 @@ export function showOdds(set: SetInfo) {
 }
 
 /** Datum vydání a počet karet sady. */
-export const setFacts = (set: SetInfo) => `${formatDate(set.releaseDate)} · ${t.common.cards(set.total)}`;
+export const setFacts = (set: SetInfo) => `${formatDate(set.releaseDate)}, ${t.common.cards(set.total)}`;
 
-/**
- * Dlaždice sady v jejích barvách. Hlavní je obal (vede na regál), na něm počet neotevřených
- * s rovnou cestou k otevření; pod ním jeden balíček z regálu a hromadné balíčky naslepo.
- * `featured` = velká dlaždice nejnovější sady nahoře v obchodě.
- */
-function setTile(set: SetInfo, featured = false): HTMLElement {
-  const openBtn = h("a", { class: "shop-tile__open", href: `#/open/${set.id}` });
-  const refresh = () => {
-    const owned = getState().packs[set.id] ?? 0;
-    openBtn.textContent = t.shop.openCount(owned);
-    openBtn.classList.toggle("hidden", owned === 0);
-  };
-  refresh();
+/** Od této šířky je nabídka sady vedle seznamu, jinak v okně nad ním (stejně v shop.css). */
+const wide = matchMedia("(min-width: 900px)");
+
+/** Část obrazovky, která se překreslí, když se změní počet balíčků. */
+type Refresh = () => void;
+
+/** Obsah sbírky z jedné sady: skóre a mapa. Mapu doplní, až se načte seznam karet sady. */
+function collected(set: SetInfo, owned: number) {
+  const map = setMap(set);
+  if (owned) void ownedPositions(set.id).then((have) => map.update({ owned: have }));
+  return { score: score(owned, set.total), map: map.el };
+}
+
+/** Nabídka jedné sady: obal, co z ní mám, balíčky zdarma a trhací pruh na ty, co mám doma. */
+function offer(set: SetInfo, owned: number): { el: HTMLElement; refresh: Refresh } {
+  const mine = collected(set, owned);
   const take = (count: number, label: string, full: string) =>
     h(
       "button",
       {
         class: "btn",
+        type: "button",
         "aria-label": `${full}, ${set.name}`,
         onclick: () => {
           addPacks(set.id, count);
-          refresh();
           toast(t.shop.added(count, set.name));
         },
       },
       label,
     );
-  const odds = () => showOdds(set);
-
-  return h(
-    "article",
-    { class: `shop-tile themed${featured ? " shop-tile--featured" : ""}`, style: setStyle(set.id) },
+  const tear = tearStrip({ label: t.kit.openPack, onopen: () => (location.hash = `#/open/${set.id}`) });
+  // Prázdné místo je stejně vysoké jako pruh, takže první balíček nic neposune.
+  const none = h("p", { class: "offer__none" }, t.kit.noneAtHome);
+  const refresh = () => {
+    const packs = getState().packs[set.id] ?? 0;
+    tear.update(t.kit.openPack, t.kit.atHome(packs));
+    tear.el.hidden = packs === 0;
+    none.hidden = packs > 0;
+  };
+  refresh();
+  const box = packProfile(set.id).box !== false;
+  const el = h(
+    "section",
+    { class: "offer", "aria-label": set.name },
+    // stejná cesta jako „1 z regálu“ pod ním, klávesnice a čtečka ji nepotřebují dvakrát
+    h("a", { class: "offer__pack", href: `#/pick/${set.id}`, tabindex: "-1", "aria-hidden": "true" }, packThumb(set)),
     h(
       "div",
-      { class: "shop-tile__art" },
-      // stejná cesta jako „1 balíček“ pod ním, klávesnice a čtečka ji nepotřebují dvakrát
-      h("a", { class: "shop-tile__pack", href: `#/pick/${set.id}`, tabindex: "-1", "aria-hidden": "true" }, packThumb(set)),
-      openBtn,
-      featured ? null : h("button", { class: "btn btn--icon btn--ghost shop-tile__odds", "aria-label": t.shop.odds, title: t.shop.odds, onclick: odds }, icon("info")),
+      { class: "offer__about" },
+      h("h2", { class: "t-hero" }, set.name),
+      h("p", { class: "t-note" }, setFacts(set)),
+      mine.score,
+      h("button", { class: "link", type: "button", onclick: () => showOdds(set) }, t.shop.odds),
     ),
-    h(
-      "div",
-      { class: "shop-tile__body" },
-      featured ? h("span", { class: "shop-tile__new" }, t.shop.newest) : null,
-      h("h2", null, set.name),
-      h("p", { class: "muted" }, featured ? setFacts(set) : formatMonth(set.releaseDate)),
-      h(
-        "div",
-        { class: "shop-tile__buy" },
-        h("a", { class: `btn ${featured ? "btn--primary" : "btn--tonal"}`, href: `#/pick/${set.id}` }, t.shop.onePack),
-        take(10, "+10", t.shop.tenPacks),
-        packProfile(set.id).box === false ? take(36, "+36", t.shop.packs36) : take(36, "Box 36", t.shop.boosterBox),
-      ),
-      featured ? h("button", { class: "btn btn--ghost shop-tile__odds-link", onclick: odds }, icon("info"), t.shop.odds) : null,
+    mine.map,
+    h("p", { class: "offer__label" }, t.shop.takeFree),
+    buttonGroup(
+      t.shop.takeFree,
+      h("a", { class: "btn", href: `#/pick/${set.id}` }, t.shop.fromShelf),
+      take(10, "10", t.shop.tenPacks),
+      box ? take(36, "Box 36", t.shop.boosterBox) : take(36, "36", t.shop.packs36),
     ),
+    h("div", { class: "offer__open" }, tear.el, none),
   );
+  return { el, refresh };
+}
+
+/** Řádek seznamu sad: obal, jméno, skóre s mapou, a když jsou doma balíčky, i trhací pruh. */
+function setRow(set: SetInfo, owned: number, show: (set: SetInfo) => void): { el: HTMLElement; refresh: Refresh } {
+  const mine = collected(set, owned);
+  const tear = tearStrip({ label: t.kit.open, small: true, onopen: () => (location.hash = `#/open/${set.id}`) });
+  tear.el.setAttribute("aria-label", `${t.kit.openPack}, ${set.name}`);
+  const refresh = () => {
+    const packs = getState().packs[set.id] ?? 0;
+    tear.update(t.kit.open, t.kit.atHome(packs));
+    tear.el.hidden = packs === 0;
+  };
+  refresh();
+  const el = h(
+    "li",
+    { class: "set-row", "data-set": set.id },
+    h("div", { class: "set-row__pack", onclick: () => show(set) }, packThumb(set)),
+    h("div", { class: "set-row__name" }, h("h3", null, set.name), mine.score),
+    h("button", { class: "btn", type: "button", "aria-label": `${t.shop.take}, ${set.name}`, onclick: () => show(set) }, t.shop.take),
+    mine.map,
+    tear.el,
+  );
+  return { el, refresh };
 }
 
 export async function renderShop(root: HTMLElement) {
   const sets = await loadSets();
   const packs = getState().packs;
-  // sady jsou od nejnovější: ta má velkou dlaždici a obchod nosí její barvy
-  const [newest, ...rest] = sets;
-  setTheme(newest.id);
+  const counts = ownedCounts(sets);
+  const refreshers = new Set<Refresh>();
+  const [newest, ...rest] = sets; // sady jsou od nejnovější
+
+  // Nabídka: na telefonu vždy nejnovější sada, na počítači ta, kterou hráč v seznamu vybral.
+  const panel = h("div", { class: "shop__offer" });
+  let current: Refresh | undefined;
+  let shown = newest;
+  const showOffer = (set: SetInfo) => {
+    const next = offer(set, counts.get(set.id) ?? 0);
+    if (current) refreshers.delete(current);
+    refreshers.add((current = next.refresh));
+    panel.replaceChildren(next.el);
+    setTheme(set.id);
+    shown = set;
+    for (const row of root.querySelectorAll<HTMLElement>(".set-row")) row.classList.toggle("is-shown", row.dataset.set === set.id);
+  };
+  const show = (set: SetInfo) => {
+    if (wide.matches) return showOffer(set);
+    const { el, refresh } = offer(set, counts.get(set.id) ?? 0);
+    refreshers.add(refresh);
+    openModal(el, "modal__box--offer themed", setStyle(set.id));
+  };
+  showOffer(newest);
+
+  // Na počítači je v seznamu i nejnovější sada, aby se k ní dalo vrátit; na telefonu je nahoře.
+  const row = (set: SetInfo) => {
+    const { el, refresh } = setRow(set, counts.get(set.id) ?? 0, show);
+    refreshers.add(refresh);
+    el.classList.toggle("set-row--newest", set === newest);
+    el.classList.toggle("is-shown", set === shown);
+    return el;
+  };
+  root.classList.add("shop");
   root.append(
-    h("section", { class: "view-head" }, h("h1", null, t.shop.title), h("p", { class: "muted" }, t.shop.intro)),
-    setTile(newest, true),
-    // Ostatní sady podle éry; otevřená je nejnovější, další se rozbalí klepnutím.
-    ...groupBySeries(rest, (s) => s.series).map(({ series, items }, i) => {
-      const unopened = items.reduce((n, s) => n + (packs[s.id] ?? 0), 0);
-      return eraSection({
-        view: "shop",
-        series,
-        meta: t.common.sets(items.length) + (unopened ? t.shop.unopenedInEra(unopened) : ""),
-        defaultOpen: i === 0,
-        build: () => h("div", { class: "shop-grid" }, ...items.map((s) => setTile(s))),
-      });
-    }),
+    h("h1", { class: "visually-hidden" }, t.shop.title),
+    panel,
+    h(
+      "div",
+      { class: "shop__sets" },
+      // sady podle éry; otevřená je nejnovější, další se rozbalí klepnutím
+      ...groupBySeries(rest, (s) => s.series).map(({ series, items }, i) => {
+        const unopened = items.reduce((n, s) => n + (packs[s.id] ?? 0), 0);
+        const listed = i === 0 ? [newest, ...items] : items;
+        return eraSection({
+          view: "shop",
+          series,
+          meta: [t.common.sets(items.length), unopened && t.shop.unopenedInEra(unopened)].filter(Boolean).join(", "),
+          defaultOpen: i === 0,
+          build: () => h("ul", { class: "set-list" }, ...listed.map(row)),
+        });
+      }),
+    ),
   );
+  const stop = subscribe(() => {
+    if (!root.isConnected) return stop();
+    refreshers.forEach((refresh) => refresh());
+  });
 }

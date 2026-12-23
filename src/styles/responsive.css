@@ -15,7 +15,6 @@
     margin-inline: -24px;
   }
 
-  .shop-grid,
   .album-sets,
   .inventory {
     grid-template-columns: 1fr 1fr;

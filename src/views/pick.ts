@@ -37,7 +37,7 @@ export async function renderPick(root: HTMLElement, setId?: string) {
   }
 
   const grid = h("div", { class: "shelf" });
-  const actions = h("div", { class: "shelf__actions" });
+  const actions = h("div", { class: "action-bar shelf__actions" });
   const owned = h("a", { class: "chip", href: `#/open/${set.id}` });
   let selected: number | null = null;
 

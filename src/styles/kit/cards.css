@@ -1,0 +1,168 @@
+/* --- Karta a její místo (ui/kit/cards.ts) ---------------------------------------- */
+
+/* Díra po chybějící kartě: stejný tvar jako karta, číslo vyplní šířku */
+.slot {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  aspect-ratio: var(--card-ratio);
+  padding: 9% 5% 7%;
+  border-radius: var(--r-card);
+  background: var(--hole);
+  color: var(--gap);
+  overflow: hidden;
+  text-align: center;
+}
+
+.slot .num--1 { font-size: 108cqw; }
+.slot .num--2 { font-size: 78cqw; }
+.slot .num--3 { font-size: 70cqw; }
+.slot .num--4 { font-size: 52cqw; }
+.slot .num--5 { font-size: 43cqw; }
+
+.slot__name {
+  margin-top: auto;
+  color: var(--soft);
+  font-size: 0.78rem;
+  font-weight: 550;
+  line-height: 1.2;
+  text-align: left;
+}
+
+/* Mřížka seznamu: velké karty berou dvě pole, další čísla vyplní místo vedle nich */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: dense;
+  align-items: start;
+  gap: 12px 8px;
+}
+
+@media (min-width: 600px) {
+  .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+    gap: 18px 14px;
+  }
+}
+
+.tile {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tile--large {
+  grid-area: span 2 / span 2;
+}
+
+.tile__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 27px;
+  margin-top: 5px;
+}
+
+.tile__row .num {
+  font-size: 1.45rem;
+}
+
+.tile__row .mark {
+  font-size: 1rem;
+}
+
+.tile__sub {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.tile__price {
+  color: var(--ink);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.tile--large .tile__row {
+  height: 42px;
+  margin-top: 8px;
+}
+
+.tile--large .tile__row .num {
+  font-size: 2.9rem;
+}
+
+.tile--large .tile__row .mark {
+  font-size: 1.4rem;
+}
+
+.tile--large .tile__sub {
+  font-size: 0.95rem;
+}
+
+.tile--new .num {
+  color: var(--key);
+}
+
+.tile--missing .tile__row {
+  color: var(--gap);
+}
+
+.tile--missing .tile__price {
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+
+/* --- Skóre sady ------------------------------------------------------------------ */
+
+/* velikost dává obrazovka přes font-size na .score */
+.score {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 0.11em;
+  font-size: 2.1rem;
+  line-height: 1;
+}
+
+.score .num {
+  font-size: 1em;
+}
+
+.score__of {
+  color: var(--soft);
+  font-size: max(0.875rem, 0.3em);
+  font-weight: 700;
+  font-stretch: 80%;
+  line-height: 1;
+}
+
+/* --- Dvojice cen ----------------------------------------------------------------- */
+
+.price-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, auto));
+  justify-content: start;
+  gap: 4px 28px;
+  margin: 0;
+}
+
+.price-pair dt {
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+
+.price-pair dd {
+  margin: 0;
+}

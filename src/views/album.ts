@@ -141,7 +141,7 @@ async function renderOverview(root: HTMLElement) {
       "section",
       { class: "view-head view-head--row" },
       h("h1", null, t.album.title),
-      h("a", { class: "btn btn--tonal", href: "#/stats" }, icon("chart"), t.album.statsLink),
+      h("a", { class: "btn", href: "#/stats" }, icon("chart"), t.album.statsLink),
     ),
     entries.length === 0
       ? emptyState("album", t.album.empty, h("a", { class: "btn btn--primary", href: "#/shop" }, t.common.toShop))

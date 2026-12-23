@@ -27,6 +27,7 @@ export const DEFAULT_COLORS: Colors = ["#23272b", "#eceff1"];
  */
 const OVERRIDES: Record<string, { ground?: string; key?: string }> = {
   me2pt5: { ground: "#0c5a63", key: "#ffc93c" }, // petrolejová a zlatá z loga Ascended Heroes
+  zsv10pt5: { key: "#5cc8e8" }, // modré blesky Black Bolt, na obalu je jinak jen šedá
   me5: { ground: "#5a1c63", key: "#f3a6ff" }, // fialové plameny Pitch Black, základ obalu je černý
 };
 

@@ -160,20 +160,6 @@
   }
 }
 
-/* Další balíček jde otevřít hned, bez posouvání pod karty. */
-.stage:has(.summary) + .stage__controls {
-  position: sticky;
-  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 10px);
-  z-index: 5;
-  width: fit-content;
-  max-width: 100%;
-  margin-inline: auto;
-  padding: 8px;
-  border-radius: 22px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-
 /* --- Popisky karet (přehled, album, Moje karty) ---------------------------------- */
 
 /* rarita jako text ve své barvě */

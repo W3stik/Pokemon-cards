@@ -145,23 +145,44 @@ try {
   await page.goto(url + "#/shop");
 
   // Obchod: sady podle éry, zavřená éra se vykreslí až po rozbalení
-  await page.waitForSelector(".shop-tile");
+  await page.waitForSelector(".offer");
   const eras = await page.locator(".era").count();
   check(eras >= 2, `obchod má sady rozdělené do ${eras} ér`);
-  check((await page.locator(".era").first().locator(".shop-tile").count()) > 0, "nejnovější éra je otevřená");
+  check((await page.locator(".era").first().locator(".set-row").count()) > 0, "nejnovější éra je otevřená");
   // pořadí první zavřené éry (lokátor „:not([open])“ by po rozbalení ukazoval jinam)
   const closedIndex = await page.locator(".era").evaluateAll((els) => els.findIndex((e) => !e.open));
   const closed = page.locator(".era").nth(closedIndex);
-  check((await closed.locator(".shop-tile").count()) === 0, "zavřená éra se nevykresluje");
+  check((await closed.locator(".set-row").count()) === 0, "zavřená éra se nevykresluje");
   await closed.locator("summary").click();
   // obsah se vytvoří v události toggle, ta přichází až po kliknutí
-  await closed.locator(".shop-tile").first().waitFor({ timeout: 5000 }).catch(() => undefined);
-  check((await closed.locator(".shop-tile").count()) > 0, "po rozbalení éry se ukážou její sady");
+  await closed.locator(".set-row").first().waitFor({ timeout: 5000 }).catch(() => undefined);
+  check((await closed.locator(".set-row").count()) > 0, "po rozbalení éry se ukážou její sady");
   check(await noHorizontalScroll(), "obchod nepřetéká do šířky");
+  check(await page.evaluate(() => document.fonts.check("16px Archivo", "ař")), "písmo aplikace je načtené i s háčky");
+  // Trhací pruh: bez balíčku není, po vzetí deseti ukáže jejich počet, nedotažený tah nic neotevře
+  const strip = page.locator(".offer .tear");
+  check(await strip.isHidden(), "bez balíčku není co trhat");
+  await page.locator(".offer").getByRole("button", { name: "10 balíčků" }).click();
+  check((await strip.textContent()).includes("10"), "trhací pruh ukazuje vzaté balíčky");
   await page.screenshot({ path: join(SHOTS, "1-shop.png") });
+  const stripBox = await strip.boundingBox();
+  const pull = async (part) => {
+    const y = stripBox.y + stripBox.height * 0.6;
+    await page.mouse.move(stripBox.x + 20, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 5; i++) await page.mouse.move(stripBox.x + 20 + (stripBox.width * part * i) / 5, y);
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+  };
+  await pull(0.25);
+  check(page.url().endsWith("#/shop"), "nedotažený pruh balíček neotevře");
+  await pull(0.6);
+  check(page.url().includes("#/open/"), "utržený pruh vede k otevření balíčku");
+  await page.goto(url + "#/shop");
+  await page.waitForSelector(".offer");
 
   // Regál: výběr balíčku, regál se po obnovení nezmění
-  await page.locator(".shop-tile").first().getByText("1 balíček").click();
+  await page.locator(".offer").getByRole("link", { name: "1 z regálu" }).click();
   await page.waitForSelector(".shelf__slot");
   check((await page.locator(".shelf__slot").count()) === 10, "regál má 10 balíčků");
   const shelfOf = () =>
@@ -347,7 +368,7 @@ try {
 
   // Moje karty: druhý režim s vlastními záložkami, album naskenovaných karet a skener
   await page.goto(url + "#/shop");
-  await page.waitForSelector(".shop-tile");
+  await page.waitForSelector(".offer");
   await page.locator('#modes button[data-mode="real"]').click();
   await page.waitForSelector("text=Zatím tu nic není");
   check(page.url().endsWith("#/cards"), "přepnutí režimu otevře Moje karty");
@@ -384,7 +405,7 @@ try {
   await page.locator('.scan__top a[aria-label="Zavřít"]').click();
   await page.waitForSelector(".real-tile");
   await page.locator('#modes button[data-mode="packs"]').click();
-  await page.waitForSelector(".shop-tile");
+  await page.waitForSelector(".offer");
   check(await page.locator('.tabbar a[data-route="shop"]').isVisible(), "přepnutí zpět vrátí hru s balíčky");
 
   // Účet: sbírka se odeslala do (podvrženého) cloudu, odhlášení vrátí přihlašovací obrazovku
@@ -424,7 +445,7 @@ try {
   check(loginLeft === "", "anglicky bez českých textů: přihlášení" + (loginLeft ? " (" + loginLeft + ")" : ""));
   // stejný hráč na jiném zařízení: stáhne se jeho sbírka z účtu
   await signIn(enPage, "tester", "tajne123");
-  await enPage.waitForSelector(".shop-tile");
+  await enPage.waitForSelector(".offer");
   await enPage.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem("pokemon-packs:state:v1") ?? "{}").collection ?? {}).length > 0, null, { timeout: 5000 }).catch(() => undefined);
   check(
     await enPage.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("pokemon-packs:state:v1") ?? "{}").collection ?? {}).length > 0),
@@ -439,7 +460,7 @@ try {
     check(left === "", "anglicky bez českých textů: " + route + (left ? " (" + left + ")" : ""));
   }
   await enPage.goto(url + "#/shop");
-  await enPage.waitForSelector(".shop-tile");
+  await enPage.waitForSelector(".offer");
   await enPage.screenshot({ path: join(SHOTS, "8-english-shop.png") });
   await enPage.getByRole("button", { name: "Odds & sources" }).first().click();
   await enPage.waitForSelector(".modal .odds");

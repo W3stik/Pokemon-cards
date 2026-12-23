@@ -159,6 +159,7 @@ class OpeningStage {
     this.updateRemaining();
     clear(this.stage);
     clear(this.controls);
+    this.controls.className = "stage__controls";
     this.light?.el.remove();
     this.light = undefined;
     if (this.left() === 0) {

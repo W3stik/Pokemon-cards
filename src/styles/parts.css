@@ -49,13 +49,67 @@
 
 .progress {
   height: 6px;
-  border-radius: 3px;
-  background: rgb(255 255 255 / 0.12);
+  background: var(--hole);
   overflow: hidden;
 }
 
 .progress__bar {
   height: 100%;
-  border-radius: inherit;
-  background: var(--tint);
+  background: var(--soft);
+}
+
+/* --- Éry: rozbalovací části seznamu sad (ui/eras.ts) ------------------------------ */
+
+.era {
+  margin-top: 26px;
+}
+
+.era__summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.era__summary::-webkit-details-marker {
+  display: none;
+}
+
+.era__summary .icon {
+  color: var(--soft);
+  transition: rotate var(--dur) var(--ease-out);
+}
+
+.era[open] > .era__summary .icon {
+  rotate: 180deg;
+}
+
+.era__title,
+.era-heading {
+  font-size: 1.25rem;
+  font-weight: 750;
+  font-stretch: 90%;
+  line-height: 1.2;
+}
+
+.era__title {
+  white-space: nowrap;
+}
+
+.era__meta {
+  margin-left: auto;
+  font-size: 0.8125rem;
+  text-align: right;
+}
+
+.era-heading {
+  margin: 28px 0 14px;
+}
+
+.era-heading:first-of-type {
+  margin-top: 8px;
 }

@@ -7,6 +7,7 @@ import { collectionKey } from "../store";
 import type { PulledCard, SetInfo } from "../types";
 import { clear, h } from "../ui/dom";
 import { cardEl } from "../ui/holo";
+import { tearStrip } from "../ui/kit";
 import { valueBlock } from "../ui/parts";
 import { unlockAudio } from "../ui/sfx";
 import { openCardModal } from "./cardModal";
@@ -133,7 +134,7 @@ export function showSummary(ctx: SummaryContext, cards: PulledCard[], fresh: Set
   };
 
   let showAll = packs === 1;
-  const toggle = h("button", { class: "btn btn--tonal" });
+  const toggle = h("button", { class: "btn" });
   let shownBest: Entry | undefined;
   const render = () => {
     const first = top();
@@ -181,11 +182,12 @@ export function showSummary(ctx: SummaryContext, cards: PulledCard[], fresh: Set
     return true;
   });
   const next = () => (unlockAudio(), ctx.next());
+  ctx.controls.className = "action-bar";
   ctx.controls.append(
     ctx.replay
       ? h("button", { class: "btn btn--primary", onclick: next }, t.summary.replayAgain)
       : ctx.left() > 0
-        ? h("button", { class: "btn btn--primary", onclick: next }, t.summary.openNext(ctx.left()))
+        ? tearStrip({ label: t.kit.openNext, note: t.kit.left(ctx.left()), onopen: next }).el
         : h("a", { class: "btn btn--primary", href: "#/shop" }, t.summary.getMorePacks),
     ctx.replay
       ? h("a", { class: "btn", href: "#/stats" }, t.common.backToHall)

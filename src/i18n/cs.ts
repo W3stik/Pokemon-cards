@@ -4,6 +4,8 @@
 const n = (count: number, one: string, few: string, many: string) =>
   `${count} ${count === 1 ? one : count >= 2 && count <= 4 ? few : many}`;
 const cards = (count: number) => n(count, "karta", "karty", "karet");
+/** „z 295“, ale „ze 188“ (ze sta osmdesáti osmi) a „ze 4“, „ze 30“, „ze 14“. */
+const fromPrep = (total: number) => ((total >= 100 && total < 200) || /^([3467]|1[3467]$)/.test(String(total)) ? "ze" : "z");
 
 export const cs = {
   app: {
@@ -35,16 +37,32 @@ export const cs = {
   },
   shop: {
     title: "Obchod",
-    intro: "Všechny balíčky jsou zdarma, vezmi si kolik chceš.",
-    unopenedInEra: (count: number) => ` · ${count} neotevřených`,
-    onePack: "1 balíček",
-    newest: "Nejnovější sada",
+    unopenedInEra: (count: number) => n(count, "neotevřený", "neotevřené", "neotevřených"),
+    take: "Vzít",
+    takeFree: "Vzít balíčky zdarma",
+    fromShelf: "1 z regálu",
     tenPacks: "10 balíčků",
     boosterBox: "Booster box (36)",
     packs36: "36 balíčků",
     added: (count: number, name: string) => `+${count} × ${name} (zdarma)`,
     odds: "Šance a zdroje",
-    openCount: (count: number) => `Otevřít ${count}×`,
+  },
+  kit: {
+    of: (total: number) => `${fromPrep(total)} ${total}`,
+    missing: "chybí",
+    fresh: "nová",
+    copies: (count: number) => `${count} ks`,
+    setMap: (owned: number, total: number, fresh: number) => `Máš ${owned} ${fromPrep(total)} ${total} karet${fresh ? `, nově přidané: ${fresh}` : ""}`,
+    filters: "Filtry",
+    filtersOn: (count: number) => `Filtry (${count})`,
+    clearFilters: "Zrušit filtry",
+    showCards: (count: number) => `Ukázat ${cards(count)}`,
+    openPack: "Otevřít balíček",
+    openNext: "Otevřít další",
+    open: "Otevřít",
+    atHome: (count: number) => `doma ${count}`,
+    left: (count: number) => `${count >= 2 && count <= 4 ? "zbývají" : "zbývá"} ${count}`,
+    noneAtHome: "Doma žádný balíček",
   },
   odds: {
     title: (name: string) => `Šance – ${name}`,
@@ -99,7 +117,6 @@ export const cs = {
     result: (count: number, fresh: number) => `${cards(count)}, ${n(fresh, "nová", "nové", "nových")} do sbírky`,
     hits: (count: number) => `Vzácných karet: ${count}`,
     replayAgain: "Přehrát znovu",
-    openNext: (count: number) => `Otevřít další (${count})`,
     getMorePacks: "Vzít další balíčky",
   },
   album: {

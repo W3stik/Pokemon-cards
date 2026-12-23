@@ -1,0 +1,38 @@
+/* Prázdná obrazovka (emptyState v ui/parts.ts): díry na první karty nebo na balíček */
+.empty {
+  /* i uvnitř mřížky karet přes celou šířku */
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 40px 16px 56px;
+  text-align: center;
+}
+
+.empty p {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--soft);
+  text-wrap: balance;
+}
+
+.empty__slots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  width: min(300px, 100%);
+}
+
+.empty__pack {
+  width: 132px;
+  aspect-ratio: 0.547;
+  border-radius: 3px;
+  background: var(--hole);
+}
+
+.empty__icon {
+  color: var(--soft);
+  font-size: 2.5rem;
+  line-height: 1;
+}

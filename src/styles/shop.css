@@ -1,229 +1,187 @@
-/* --- Obchod a inventář: éry, dlaždice sad, náhled balíčku, šance -------------- */
+/* --- Obchod a inventář: nabídka sady, seznam sad, náhled balíčku, šance -------- */
 
-/* --- Éry (rozbalovací sekce sad) --------------------------------------------- */
+/* --- Obchod: nabídka jedné sady a seznam ostatních -------------------------------- */
 
-.era {
-  margin-top: 28px;
-}
-
-.era__summary {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  margin-bottom: 8px;
-  cursor: pointer;
-  list-style: none;
-  user-select: none;
-}
-
-.era__summary::-webkit-details-marker {
-  display: none;
-}
-
-.era__summary .icon {
-  color: var(--muted);
-  transition: rotate var(--dur) var(--ease-out);
-}
-
-.era[open] > .era__summary .icon {
-  rotate: 180deg;
-}
-
-.era__title,
-.era-heading {
-  font-size: var(--fs-xl);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-}
-
-.era__title {
-  white-space: nowrap;
-}
-
-.era__meta {
-  margin-left: auto;
-  font-size: var(--fs-sm);
-  text-align: right;
-}
-
-.era-heading {
-  margin: 28px 0 14px;
-}
-
-.era-heading:first-of-type {
-  margin-top: 8px;
-}
-
-/* --- Dlaždice sady: obal ve světle svých barev --------------------------------- */
-
-.shop-grid {
+.offer {
+  --pitch: 7px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
-  gap: 14px;
+  grid-template-columns: 38% minmax(0, 1fr);
+  gap: 0 18px;
 }
 
-.shop-tile {
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--radius);
-  background:
-    radial-gradient(85% 210px at 50% 112px, color-mix(in srgb, var(--set-2) 34%, transparent), transparent 78%),
-    linear-gradient(color-mix(in srgb, var(--set-1) 55%, var(--bg)), var(--surface) 270px);
-}
-
-.shop-tile__art {
-  position: relative;
-  padding: 22px 0 0;
-}
-
-.shop-tile__pack {
-  display: block;
-  width: 118px;
-  margin: 0 auto;
-  transition: transform var(--dur) var(--ease-out);
-}
-
-@media (hover: hover) {
-  .shop-tile__pack:hover {
-    transform: translateY(-4px);
-  }
-}
-
-/* neotevřené balíčky: pilulka přes spodek obalu, vede rovnou k otevření */
-.shop-tile__open {
-  position: absolute;
-  left: 50%;
-  bottom: -30px;
-  z-index: 1;
-  transform: translateX(-50%);
-  display: grid;
-  place-items: center;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 22px;
-  background: var(--tint);
-  color: var(--tint-ink);
-  font-size: var(--fs-md);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-decoration: none;
-  white-space: nowrap;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
-}
-
-.shop-tile__odds {
-  position: absolute;
-  top: 2px;
-  right: 0;
-}
-
-.shop-tile__body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  padding: 40px 12px 12px;
-  text-align: center;
-}
-
-.shop-tile h2 {
-  margin: 0;
-  font-size: var(--fs-lg);
-  letter-spacing: -0.01em;
-}
-
-.shop-tile p {
-  margin: 4px 0 14px;
-  font-size: var(--fs-sm);
-}
-
-.shop-tile__buy {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: auto;
-}
-
-.shop-tile__buy .btn {
-  padding-inline: 6px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.shop-tile__buy .btn:first-child {
+.offer > :not(.offer__pack, .offer__about) {
   grid-column: 1 / -1;
 }
 
-.shop-tile__buy .btn:not(.btn--primary, .btn--tonal) {
-  background: rgb(255 255 255 / 0.08);
+.offer__about {
+  align-self: center;
 }
 
-/* Nejnovější sada: obal a informace vedle sebe přes celou šířku */
-.shop-tile--featured {
-  flex-direction: row;
-  align-items: center;
-  gap: 20px;
-  padding: 24px 20px 28px;
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(60% 80% at 22% 50%, color-mix(in srgb, var(--set-2) 38%, transparent), transparent 80%),
-    linear-gradient(120deg, color-mix(in srgb, var(--set-1) 72%, var(--bg)), color-mix(in srgb, var(--set-1) 34%, var(--bg)));
+.offer__about h2 {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
 }
 
-.shop-tile--featured .shop-tile__art {
-  flex: 0 0 auto;
-  padding: 0;
+.offer__about .t-note {
+  margin: 0 0 14px;
 }
 
-.shop-tile--featured .shop-tile__pack {
-  width: clamp(122px, 36vw, 180px);
+.offer .score {
+  display: flex;
+  font-size: 3.4rem;
 }
 
-/* u velké dlaždice je místo pod obalem: pilulka nezakrývá název sady na obalu */
-.shop-tile--featured .shop-tile__open {
-  position: static;
-  width: fit-content;
-  margin: 14px auto 0;
-  transform: none;
+.offer .set-map {
+  margin-top: 16px;
 }
 
-.shop-tile--featured .shop-tile__body {
-  padding: 0;
-  text-align: left;
-}
-
-.shop-tile--featured h2 {
-  font-size: clamp(1.5rem, 6.4vw, var(--fs-3xl));
-  letter-spacing: -0.025em;
-  line-height: 1.05;
-}
-
-.shop-tile--featured .shop-tile__buy {
-  max-width: 340px;
+.offer .link {
   margin-top: 4px;
 }
 
-@media (min-width: 641px) {
-  .shop-tile--featured {
-    gap: 44px;
-    padding: 34px 40px 40px;
-  }
-}
-
-.shop-tile__new {
-  margin-bottom: 6px;
-  color: var(--tint);
-  font-size: var(--fs-sm);
+.offer__label {
+  margin: 18px 0 8px;
   font-weight: 650;
 }
 
-.shop-tile__odds-link {
-  align-self: flex-start;
-  margin: 6px 0 -10px -10px;
-  padding-inline: 10px;
-  color: var(--text);
-  font-size: var(--fs-sm);
+/* trhací pruh jde přes celou šířku své plochy, od kraje ke kraji */
+.offer__open {
+  height: 82px;
+  margin: 22px calc(var(--gutter) * -1) 0;
+}
+
+.offer__none {
+  display: grid;
+  place-items: center;
+  height: 58px;
+  margin: 24px 0 0;
+  background: var(--hole);
+  color: var(--soft);
+}
+
+/* odkaz uvnitř textu s plnou dotykovou výškou */
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.modal__box--offer {
+  --gutter: 20px;
+  overflow-x: hidden;
+  padding-bottom: 0;
+}
+
+/* pod zavírací tlačítko v rohu */
+.modal__box--offer .offer__about {
+  align-self: end;
+}
+
+.modal__box--offer .offer__open {
+  margin-bottom: env(safe-area-inset-bottom);
+}
+
+/* Seznam sad: obaly leží přes sebe jako na stole, jeden překrývá spodek předchozího */
+.set-list {
+  display: grid;
+  gap: 18px 28px;
+  margin: 0;
+  padding: 4px 0 56px;
+  list-style: none;
+}
+
+.set-row {
+  --pitch: 4.4px;
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto;
+  align-content: start;
+  gap: 8px 16px;
+  min-height: 108px;
+}
+
+.set-row__pack {
+  grid-row: 1 / span 3;
+  height: 0;
+  rotate: -2deg;
+  cursor: pointer;
+}
+
+.set-row:nth-child(2n) .set-row__pack {
+  rotate: 1.6deg;
+  translate: 3px 0;
+}
+
+.set-row:nth-child(3n) .set-row__pack {
+  rotate: -0.8deg;
+  translate: -2px 0;
+}
+
+.set-row__name {
+  padding-top: 2px;
+}
+
+.set-row h3 {
+  margin: 0 0 6px;
+}
+
+.set-row > .btn {
+  align-self: start;
+}
+
+.set-row > :is(.set-map, .tear) {
+  grid-column: 2 / -1;
+}
+
+.set-row--newest {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .shop {
+    display: grid;
+    grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
+    align-items: start;
+    gap: 56px;
+  }
+
+  .shop__offer {
+    --gutter: 0px;
+    position: sticky;
+    top: calc(var(--topbar-h) + 8px);
+  }
+
+  .shop__offer .tear__body {
+    padding-inline: 18px;
+  }
+
+  .shop__sets > .era:first-child {
+    margin-top: 0;
+  }
+
+  .set-row--newest {
+    display: grid;
+  }
+
+  .set-row.is-shown h3 {
+    color: var(--key);
+  }
+}
+
+@media (min-width: 1240px) {
+  .set-list {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 /* --- Lehký náhled balíčku (obchod, inventář, regál) ----------------------------- */
@@ -235,11 +193,9 @@
   width: min(100%, calc(100% * var(--ratio, 0.547) / 0.547));
   margin-inline: auto;
   aspect-ratio: var(--ratio, 0.547);
-  border-radius: 5px;
+  border-radius: 3px;
   overflow: hidden;
-  box-shadow:
-    0 14px 26px -6px rgb(0 0 0 / 0.6),
-    0 0 34px -8px color-mix(in srgb, var(--set-2) 45%, transparent);
+  box-shadow: var(--lie);
   transition: transform 0.3s var(--ease-out);
 }
 
@@ -247,10 +203,13 @@
   transform: perspective(700px) rotateX(var(--rx)) rotateY(var(--ry)) scale(1.03);
 }
 
+/* fotka má světlý okraj, proto se o kousek ořízne */
 .packthumb__img {
   display: block;
-  width: 100%;
-  height: 100%;
+  width: 104%;
+  max-width: none;
+  height: 102%;
+  margin: -1% -2%;
   object-fit: cover;
 }
 

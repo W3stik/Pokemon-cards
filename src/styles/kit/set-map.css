@@ -1,0 +1,20 @@
+/* Mapa sady (ui/kit/set-map.ts): obrázek bez plochy a rámečku, nejde na něj klepnout. */
+.set-map {
+  display: block;
+  width: calc(var(--cols) * var(--pitch, 6px));
+  max-width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+.set-map__hole {
+  fill: var(--hole);
+}
+
+.set-map__owned {
+  fill: color-mix(in srgb, var(--soft) 78%, var(--hole));
+}
+
+.set-map__fresh {
+  fill: var(--key);
+}

@@ -3,6 +3,7 @@ import { t } from "../i18n";
 import { formatEur, formatUsd, type PriceTotal } from "../prices";
 import { h } from "./dom";
 import { icon, type IconName } from "./icons";
+import { numberSlot } from "./kit/cards";
 
 export const backLink = (href: string, label: string) => h("a", { class: "back", href }, icon("back"), label);
 
@@ -18,8 +19,18 @@ export const figures = (...items: ([label: string, value: string | Node] | null)
     ...items.map((item) => item && h("div", null, h("dt", null, item[0]), h("dd", null, item[1]))),
   );
 
+/**
+ * Prázdná obrazovka z toho, co na ní bude: prázdné místo po balíčku, nebo díry na první karty.
+ * Ostatní stavy (chyba, nic nenalezeno) mají jen ikonu.
+ */
 export function emptyState(name: IconName, text: string, ...actions: (Node | null)[]) {
-  return h("div", { class: "empty" }, h("span", { class: "empty__icon" }, icon(name)), h("p", null, text), ...actions);
+  const picture =
+    name === "packs"
+      ? h("div", { class: "empty__pack", "aria-hidden": "true" })
+      : name === "album" || name === "cards"
+        ? h("div", { class: "empty__slots", "aria-hidden": "true" }, ...[1, 2, 3].map((n) => numberSlot(n)))
+        : h("span", { class: "empty__icon" }, icon(name));
+  return h("div", { class: "empty" }, picture, h("p", null, text), ...actions);
 }
 
 /**

@@ -1,0 +1,46 @@
+/* Okno s filtry (filterButton v ui/kit/controls.ts) */
+.filters__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: var(--raise);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.choice[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+/* výsledek filtru je po ruce i u dlouhého seznamu rarit */
+.filters__actions {
+  position: sticky;
+  bottom: calc((24px + env(safe-area-inset-bottom)) * -1);
+  display: flex;
+  gap: 8px;
+  margin: 24px -20px calc((24px + env(safe-area-inset-bottom)) * -1);
+  padding: 10px 20px calc(10px + env(safe-area-inset-bottom));
+  background: var(--hole);
+}
+
+.filters__actions .btn {
+  flex: 1;
+}
+
+.filters__actions .btn--primary {
+  flex: 1.6;
+}

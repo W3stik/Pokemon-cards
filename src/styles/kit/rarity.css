@@ -1,0 +1,15 @@
+/* Značka vzácnosti (ui/kit/rarity.ts): plná = máš, obrys = chybí. */
+.mark {
+  flex: none;
+  width: auto;
+  height: 1em;
+  vertical-align: -0.12em;
+  fill: currentColor;
+}
+
+.mark--missing {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
