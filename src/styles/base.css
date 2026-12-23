@@ -2,16 +2,20 @@
 
 :root {
   color-scheme: dark;
-  --bg: #11131a;
-  --text: #f1f3f9;
-  --muted: #a5adc2;
+  /* Paleta sady, na jejíž obrazovce hráč je. Počítá a mění ji ui/theme.ts, tady jsou jen
+     hodnoty bez sady pro první vykreslení. */
+  --ground: #1c2024;
+  --hole: #0f1215;
+  --raise: #2c3136;
+  --ink: #f3f7fc;
+  --soft: #bbbec1;
+  --gap: #8c939b;
+  --key: #eceff1;
+  --key-ink: #141618;
+  --set-1: #1c2024;
+  --set-2: #bbbec1;
   --good: #7ee0b5;
-  --danger: #ff8080;
-  /* Barvy sady, na jejíž obrazovce hráč je; za běhu je mění setTheme (ui/theme.ts). */
-  --set-1: #262d47;
-  --set-2: #cdd6f4;
-  --tint: #cdd6f4;
-  --tint-ink: #12131a;
+  --danger: #ff9a94;
   /* Společné tempo pohybu: běžné věci svižně, zpomaluje se jen u vzácných karet. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
@@ -19,7 +23,34 @@
   --dur-fast: 140ms;
   --dur: 240ms;
   --dur-slow: 420ms;
-  /* Velikosti písma */
+  /* Zaoblení: skutečná karta a její místo, ovládací prvek, okno */
+  --r-card: 4.6% / 3.3%;
+  --r-ctl: 7px;
+  --r-sheet: 16px;
+  /* Jediný stín: věc, která na podkladu opravdu leží (karta, balíček, okno) */
+  --lie: 0 3px 9px rgb(0 0 0 / 0.42);
+  --gutter: 16px;
+  --topbar-h: 56px;
+  --tabbar-h: 64px;
+  --card-ratio: 63 / 88;
+  font-size: 16px;
+}
+
+/* Starší názvy pro obrazovky, které ještě nejsou přestavěné. V novém kódu je nepoužívej.
+   Počítají se i na prvcích s vlastní sadou (.themed, style ze setStyle v ui/theme.ts). */
+:root,
+.themed {
+  --bg: var(--ground);
+  --bg-2: color-mix(in srgb, var(--ground) 55%, var(--raise));
+  --surface: color-mix(in srgb, var(--ground) 40%, var(--raise));
+  --surface-2: var(--raise);
+  --surface-3: color-mix(in srgb, var(--raise), var(--ink) 9%);
+  --text: var(--ink);
+  --muted: var(--soft);
+  --border: color-mix(in srgb, var(--ink) 14%, transparent);
+  --tint: var(--key);
+  --tint-ink: var(--key-ink);
+  --tint-soft: var(--raise);
   --fs-xs: 0.75rem;
   --fs-sm: 0.84rem;
   --fs-md: 0.95rem;
@@ -27,37 +58,10 @@
   --fs-xl: 1.375rem;
   --fs-2xl: 1.875rem;
   --fs-3xl: 2.375rem;
-  /* Zaoblení: ovládací prvky, dlaždice, okna */
-  --radius-sm: 12px;
-  --radius: 18px;
-  --radius-lg: 26px;
-  --shadow: 0 10px 30px -8px rgb(0 0 0 / 0.55);
-  --topbar-h: 56px;
-  --tabbar-h: 64px;
-  --card-ratio: 63 / 88;
-  font-family: "Segoe UI Variable Text", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-size: 16px;
-  line-height: 1.45;
-}
-
-/* Plochy odvozené z barev sady. Počítají se i na prvcích s vlastní sadou (.themed, style ze
-   setStyle v ui/theme.ts), proto nestačí definovat je jen na :root. */
-:root,
-.themed {
-  --bg-2: color-mix(in srgb, var(--set-1) 14%, #161923);
-  --surface: color-mix(in srgb, var(--set-1) 18%, #1b1e29);
-  --surface-2: color-mix(in srgb, var(--set-1) 22%, #272b39);
-  --surface-3: color-mix(in srgb, var(--set-1) 22%, #363b4c);
-  --border: color-mix(in srgb, var(--tint) 14%, transparent);
-  /* tónovaná plocha: méně důležitá akce v barvě sady */
-  --tint-soft: color-mix(in srgb, var(--tint) 15%, transparent);
-  --accent: var(--tint);
-  --accent-ink: var(--tint-ink);
-  /* Světlo sady shora: stejné pozadí má stránka i horní lišta, takže na sebe navazují.
-     Dvě vrstvy: používat jako background-image, ne ve zkratce background s velikostí. */
-  --ambient:
-    radial-gradient(90% 100% at 50% 0%, color-mix(in srgb, var(--set-2) 15%, transparent), transparent 72%),
-    linear-gradient(color-mix(in srgb, var(--set-1) 50%, var(--bg)), var(--bg));
+  --radius-sm: var(--r-ctl);
+  --radius: var(--r-ctl);
+  --radius-lg: var(--r-sheet);
+  --shadow: var(--lie);
 }
 
 * {
@@ -70,24 +74,12 @@
 html,
 body {
   margin: 0;
-  color: var(--text);
+  color: var(--ink);
   min-height: 100%;
 }
 
-/* jen na <html>: pozadí <body> by zakrylo světlo sady pod obsahem */
 html {
-  background: var(--bg);
-}
-
-/* Světlo sady: pevná vrstva nahoře (background-attachment: fixed se na telefonu překresluje). */
-body::before {
-  content: "";
-  position: fixed;
-  z-index: -1;
-  inset: 0 0 auto;
-  height: 460px;
-  background: var(--ambient);
-  pointer-events: none;
+  background: var(--ground);
 }
 
 body {

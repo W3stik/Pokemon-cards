@@ -10,10 +10,7 @@
   align-items: center;
   height: calc(var(--topbar-h) + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) max(16px, calc((100vw - 1120px) / 2 + 16px)) 0;
-  background-color: var(--bg);
-  background-image: var(--ambient);
-  background-size: 100% 460px;
-  background-repeat: no-repeat;
+  background: var(--ground);
 }
 
 .brand {
