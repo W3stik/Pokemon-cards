@@ -9,7 +9,7 @@ import { cardEl } from "../holo";
 import { rarityMark } from "./rarity";
 
 /** Číslo jako tvar: čím víc znaků, tím užší písmo, takže každé vyplní zhruba stejné místo. */
-export const num = (value: string | number) => h("span", { class: `num num--${Math.min(5, String(value).length)}` }, value);
+export const num = (value: string | number) => h("span", { class: `num num--${Math.min(7, String(value).length)}` }, value);
 
 /** Místo chybějící karty: tmavá díra ve tvaru karty s jejím číslem, případně i jménem. */
 export const numberSlot = (value: string | number, name?: string) =>

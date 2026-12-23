@@ -20,6 +20,9 @@
 .slot .num--3 { font-size: 70cqw; }
 .slot .num--4 { font-size: 52cqw; }
 .slot .num--5 { font-size: 43cqw; }
+/* promo karty: „HGSS16“, „SWSH298“ */
+.slot .num--6 { font-size: 36cqw; }
+.slot .num--7 { font-size: 31cqw; }
 
 .slot__name {
   margin-top: auto;
