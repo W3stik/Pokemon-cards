@@ -19,11 +19,11 @@
 }
 
 /* nejvzácnější mají místo štítku rarity nápis; štítek přijde, až nápis zmizí */
-.is-current.tier-3.is-hit .badge--rarity {
+.is-current.tier-3.is-hit .pile__rarity {
   animation: tag-in 0.4s 2.9s var(--ease-out) both;
 }
 
-.is-current.tier-4.is-hit .badge--rarity {
+.is-current.tier-4.is-hit .pile__rarity {
   animation: tag-in 0.4s 3.8s var(--ease-out) both;
 }
 
@@ -310,12 +310,10 @@
   display: flex;
   width: max-content;
   translate: -50% 0;
-  font-size: clamp(0.82rem, 3.9vw, 1.2rem);
-  font-weight: 700;
-  letter-spacing: 0.26em;
-  /* prostrkání přidá mezeru i za poslední písmeno */
-  margin-left: 0.13em;
-  text-transform: uppercase;
+  font-size: clamp(1.35rem, 6.6vw, 1.9rem);
+  font-weight: 880;
+  font-stretch: 72%;
+  line-height: 1.1;
   white-space: nowrap;
   color: color-mix(in srgb, var(--c) 45%, white);
   text-shadow: 0 0 16px color-mix(in srgb, var(--c) 85%, transparent);
@@ -323,8 +321,7 @@
 }
 
 .rarity-banner--4 {
-  font-size: clamp(0.92rem, 4.4vw, 1.4rem);
-  font-weight: 800;
+  font-size: clamp(1.6rem, 7.8vw, 2.3rem);
 }
 
 /* --- God pack: po ohlášení se odhozené karty vrátí do vějíře za poslední kartu --- */
@@ -337,22 +334,19 @@
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
 }
 
-/* Nápis nad kartou, ne přes ni: na zlaté kartě nebyl čitelný. Bez rozmazání, prostrkávání
-   a animovaného přechodu, to všechno se překreslovalo v každém snímku. */
+/* Nápis nad kartou, ne přes ni: na zlaté kartě nebyl čitelný. Bez rozmazání, to by se
+   překreslovalo v každém snímku. */
 .god-banner {
   position: absolute;
   top: -1%;
   left: 50%;
   z-index: 30;
   translate: -50% -50%;
-  padding-left: 0.12em;
-  background: linear-gradient(100deg, #ffe7a0, #ffd65a 30%, #ffb3ec 55%, #9fe3ff 75%, #ffe7a0) 40% 0 / 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  font-size: clamp(1.7rem, 8.6vw, 3rem);
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  color: #ffd65a;
+  font-size: clamp(3.2rem, 17vw, 5.5rem);
+  font-weight: 900;
+  font-stretch: 66%;
+  line-height: 1;
   white-space: nowrap;
   pointer-events: none;
 }

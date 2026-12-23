@@ -42,21 +42,7 @@
   line-height: 1.4;
 }
 
-/* Starší názvy pro obrazovky, které ještě nejsou přestavěné. V novém kódu je nepoužívej.
-   Počítají se i na prvcích s vlastní sadou (.themed, style ze setStyle v ui/theme.ts). */
-:root,
-.themed {
-  --bg: var(--ground);
-  --bg-2: color-mix(in srgb, var(--ground) 55%, var(--raise));
-  --surface: color-mix(in srgb, var(--ground) 40%, var(--raise));
-  --surface-2: var(--raise);
-  --surface-3: color-mix(in srgb, var(--raise), var(--ink) 9%);
-  --text: var(--ink);
-  --muted: var(--soft);
-  --border: color-mix(in srgb, var(--ink) 14%, transparent);
-  --tint: var(--key);
-  --tint-ink: var(--key-ink);
-  --tint-soft: var(--raise);
+:root {
   --fs-xs: 0.75rem;
   --fs-sm: 0.84rem;
   --fs-md: 0.95rem;
@@ -64,10 +50,6 @@
   --fs-xl: 1.375rem;
   --fs-2xl: 1.875rem;
   --fs-3xl: 2.375rem;
-  --radius-sm: var(--r-ctl);
-  --radius: var(--r-ctl);
-  --radius-lg: var(--r-sheet);
-  --shadow: var(--lie);
 }
 
 * {
@@ -99,12 +81,12 @@ body.locked {
 }
 
 a {
-  color: var(--tint);
+  color: var(--key);
   text-underline-offset: 3px;
 }
 
 :focus-visible {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--key);
   outline-offset: 2px;
 }
 
@@ -181,7 +163,7 @@ h3 {
 }
 
 .muted {
-  color: var(--muted);
+  color: var(--soft);
 }
 
 .small {

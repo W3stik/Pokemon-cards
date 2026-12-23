@@ -39,12 +39,12 @@
 
 .btn--ghost {
   background: transparent;
-  color: var(--muted);
+  color: var(--soft);
 }
 
 @media (hover: hover) {
   .btn:hover {
-    background: var(--surface-3);
+    background: color-mix(in srgb, var(--raise), var(--ink) 9%);
   }
 
   .btn--primary:hover {
@@ -113,58 +113,13 @@
   border-radius: 0 var(--r-ctl) var(--r-ctl) 0;
 }
 
-.view-head--row .row {
-  align-items: center;
-  flex-wrap: nowrap;
-}
-
 /* Přihlašovací obrazovka (bez přihlášení není vidět navigace) */
 body.locked .tabbar,
 body.locked .topbar {
   display: none;
 }
 
-.chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 4px 12px;
-  border-radius: var(--r-ctl);
-  background: var(--surface-2);
-  font-size: var(--fs-sm);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 /* běžící hodnota při otevírání: text ve stejné výšce jako vedlejší štítek */
-.chip.pile-value {
-  align-items: center;
-}
-
-a.chip {
-  min-height: 44px;
-  padding: 4px 16px;
-  color: var(--ink);
-  background: var(--raise);
-  text-decoration: none;
-}
-
-.badge {
-  display: inline-block;
-  padding: 2px 7px;
-  border-radius: 7px;
-  background: var(--surface-2);
-  font-size: 0.7rem;
-  font-weight: 700;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-
-.badge--new {
-  background: var(--good);
-  color: #062418;
-}
 
 .row {
   display: flex;
@@ -261,7 +216,7 @@ a.chip {
   gap: 6px;
   min-width: 0;
   font-size: var(--fs-sm);
-  color: var(--muted);
+  color: var(--soft);
   font-weight: 600;
 }
 
@@ -273,7 +228,7 @@ a.chip {
   border: 1px solid transparent;
   border-radius: var(--r-ctl);
   background-color: var(--hole);
-  color: var(--text);
+  color: var(--ink);
   font: inherit;
   /* pod 16 px iPhone stránku při psaní přiblíží */
   font-size: 1rem;
@@ -281,7 +236,7 @@ a.chip {
 }
 
 .field input::placeholder {
-  color: var(--muted);
+  color: var(--soft);
   opacity: 1;
 }
 
@@ -303,9 +258,5 @@ a.chip {
 }
 
 .field select option {
-  background: var(--surface-2);
-}
-
-.field--grow {
-  flex: 1 1 220px;
+  background: var(--raise);
 }

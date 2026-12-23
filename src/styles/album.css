@@ -378,36 +378,3 @@
   }
 }
 
-/* --- Zbytky pro Moje karty (views/cards.ts), dokud nemají vlastní vzhled ------------- */
-
-.album-total {
-  display: grid;
-  gap: 20px;
-}
-
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 10px;
-  margin: 18px 0 0;
-}
-
-.toolbar + .album-grid {
-  margin-top: 22px;
-}
-
-.album-tile {
-  animation: none;
-}
-
-.card-detail {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: 28px;
-  align-items: start;
-}
-
-.card-detail__info p {
-  margin: 4px 0 0;
-}

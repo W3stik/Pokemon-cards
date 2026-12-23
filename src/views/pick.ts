@@ -5,8 +5,8 @@ import { packProfile } from "../odds";
 import { fromSealed, hintLevel, openPack, toSealed } from "../pack";
 import { getState, pickFromShelf, type SealedPack, setShelf } from "../store";
 import type { Card, SetInfo } from "../types";
-import { clear, h, toast } from "../ui/dom";
-import { icon } from "../ui/icons";
+import { h, toast } from "../ui/dom";
+import { tearStrip } from "../ui/kit";
 import { PACK_RATIO, packRatio, packThumb } from "../ui/pack";
 import { createPackModel, type PackModel, preparePack } from "../ui/packModel";
 import { backLink } from "../ui/parts";
@@ -38,12 +38,12 @@ export async function renderPick(root: HTMLElement, setId?: string) {
 
   const grid = h("div", { class: "shelf" });
   const actions = h("div", { class: "action-bar shelf__actions" });
-  const owned = h("a", { class: "chip", href: `#/open/${set.id}` });
+  const owned = h("a", { class: "link", href: `#/open/${set.id}` });
   let selected: number | null = null;
 
   const refreshOwned = () => {
     const n = getState().packs[set.id] ?? 0;
-    owned.textContent = t.common.unopened(n);
+    owned.textContent = t.kit.atHome(n);
     owned.classList.toggle("hidden", n === 0);
   };
 
@@ -117,18 +117,11 @@ export async function renderPick(root: HTMLElement, setId?: string) {
     select(null);
   };
 
-  // Tlačítka až s vybraným balíčkem, do té doby lišta radí, co udělat.
+  // Trhací pruh až s vybraným balíčkem, do té doby lišta radí, co udělat.
+  const tear = tearStrip({ label: t.pick.takeAndOpen, onopen: () => take(true) }).el;
+  const justTake = h("button", { class: "btn", onclick: () => take(false) }, t.pick.justTake);
   const renderActions = () => {
-    clear(actions);
-    actions.classList.toggle("is-idle", selected === null);
-    if (selected === null) {
-      actions.append(h("p", null, t.pick.intro));
-      return;
-    }
-    actions.append(
-      h("button", { class: "btn btn--primary", onclick: () => take(true) }, t.pick.takeAndOpen),
-      h("button", { class: "btn", onclick: () => take(false) }, t.pick.justTake),
-    );
+    actions.replaceChildren(...(selected === null ? [h("p", null, t.pick.intro)] : [tear, justTake]));
   };
 
   refreshOwned();
@@ -136,15 +129,11 @@ export async function renderPick(root: HTMLElement, setId?: string) {
   root.append(
     h(
       "section",
-      { class: "view-head" },
-      h(
-        "div",
-        { class: "view-head--row" },
-        backLink("#/shop", t.pick.back),
-        h("button", { class: "btn btn--ghost shelf__odds", onclick: () => showOdds(set) }, icon("info"), t.shop.odds),
-      ),
-      h("div", { class: "view-head--row" }, h("h1", null, set.name), owned),
-      h("p", { class: "muted" }, setFacts(set)),
+      { class: "shelf-head" },
+      backLink("#/shop", t.pick.back),
+      h("button", { class: "link", type: "button", onclick: () => showOdds(set) }, t.shop.odds),
+      h("div", { class: "shelf-head__title" }, h("h1", null, set.name), owned),
+      h("p", { class: "t-note" }, setFacts(set)),
     ),
     grid,
     actions,

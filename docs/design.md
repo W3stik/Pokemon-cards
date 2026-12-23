@@ -32,8 +32,7 @@ navíc; když barvy obalu nesedí, přidej ji do `OVERRIDES`. Test hlídá kontr
 | `--good`, `--danger` | cena nahoru, chyba a mazání |
 
 `setTheme(setId)` zabarví stránku, bez id je neutrální. Prvek s vlastní sadou má třídu `themed` a
-`style: setStyle(setId)`. Starší názvy (`--surface`, `--tint`, `--muted`, `--fs-*`, `--radius*`) fungují jen
-kvůli nepřestavěným obrazovkám: v novém kódu je nepoužívej, s poslední přestavbou zmizí.
+`style: setStyle(setId)`. Velikosti písma jsou `--fs-*`.
 
 ## Písmo a tvar
 

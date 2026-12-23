@@ -84,28 +84,6 @@
   animation: fade-in var(--dur) var(--ease-out);
 }
 
-.view-head {
-  margin: 0 0 20px;
-}
-
-.view-head h1 {
-  margin: 0;
-}
-
-.view-head > p {
-  max-width: 60ch;
-  margin: 6px 0 0;
-}
-
-.view-head--row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  min-height: 44px;
-}
-
 .back {
   display: inline-flex;
   align-items: center;

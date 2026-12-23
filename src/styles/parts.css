@@ -8,7 +8,7 @@
 
 .value__label,
 .value__other {
-  color: var(--muted);
+  color: var(--soft);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -36,7 +36,7 @@
 }
 
 .figures dt {
-  color: var(--muted);
+  color: var(--soft);
   font-size: var(--fs-sm);
 }
 
@@ -88,8 +88,7 @@
   rotate: 180deg;
 }
 
-.era__title,
-.era-heading {
+.era__title {
   font-size: 1.25rem;
   font-weight: 750;
   font-stretch: 90%;
@@ -104,12 +103,4 @@
   margin-left: auto;
   font-size: 0.8125rem;
   text-align: right;
-}
-
-.era-heading {
-  margin: 28px 0 14px;
-}
-
-.era-heading:first-of-type {
-  margin-top: 8px;
 }
