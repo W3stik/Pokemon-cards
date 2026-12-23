@@ -8,7 +8,7 @@ import { subscribe, type TradeErrorCode } from "../store";
 import { listSpares, loadMarket, makeTrade, type Market, type Offer, pickOffer, quoteTrade, type Spare, SPARE_RATE } from "../trade";
 import type { Card, SetInfo } from "../types";
 import { h, prefersReducedMotion, sleep } from "../ui/dom";
-import { cardEl, enableTilt, preload } from "../ui/holo";
+import { cardEl, enableFoil, enableTilt, preload } from "../ui/holo";
 import { icon } from "../ui/icons";
 import { actionBar, numberSlot, ownedPositions, rarityMark, score, setMap } from "../ui/kit";
 import { openModal } from "../ui/modal";
@@ -352,6 +352,7 @@ async function arrive(root: HTMLElement, card: Card, set: SetInfo) {
       h("div", { class: "row" }, h("a", { class: "btn btn--primary", href: `#/album/${set.id}` }, t.common.toAlbum), h("a", { class: "btn", href: "#/showcase" }, t.showcase.title)),
     ),
   );
+  enableFoil(face, card, "normal");
   window.scrollTo({ top: 0 });
   title.focus({ preventScroll: true });
 
