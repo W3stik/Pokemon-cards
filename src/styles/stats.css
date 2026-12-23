@@ -6,7 +6,7 @@
 }
 
 .luck__verdict {
-  max-width: 20ch;
+  max-width: 24ch;
   margin: 4px 0 22px;
   text-wrap: balance;
 }
@@ -255,7 +255,7 @@
   }
 
   .luck__row {
-    grid-template-columns: 40px 210px minmax(0, 1fr) 124px;
+    grid-template-columns: 40px 210px minmax(0, 1fr) 132px;
   }
 
   .luck__rows--early {
@@ -264,7 +264,7 @@
   }
 
   .luck__rows--early .luck__row {
-    grid-template-columns: 40px minmax(0, 1fr) 100px;
+    grid-template-columns: 40px minmax(0, 1fr) 112px;
   }
 
   .luck__row .gauge {
@@ -277,7 +277,7 @@
 
   .luck__count {
     display: grid;
-    grid-template-columns: 1fr 78px;
+    grid-template-columns: 1fr 86px;
     align-items: baseline;
     gap: 8px;
     text-align: right;
