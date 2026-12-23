@@ -300,7 +300,12 @@ try {
   }
   check((await page.locator(".summary").count()) === 1, "po odhození všech karet se ukáže přehled");
   await page.waitForFunction(() => !document.querySelector(".summary.is-playing"), null, { timeout: 5000 });
-  check((await page.locator(".summary [data-key]").count()) === new Set(pile).size, "přehled ukazuje všechny karty balíčku");
+  // podle uloženého obsahu, ne podle jmen: v balíčku můžou být dvě různé karty stejného jména
+  const shown = await page.evaluate(() => ({
+    pack: JSON.parse(localStorage.getItem("pokemon-packs:state:v1")).history[0].cards.map((c) => `${c.id}|${c.variant}`),
+    summary: [...document.querySelectorAll(".summary [data-key]")].map((e) => e.dataset.key),
+  }));
+  check(shown.pack.length === pile.length && [...new Set(shown.pack)].sort().join() === shown.summary.sort().join(), "přehled ukazuje všechny karty balíčku");
   /** Skóre přehledu a kolik různých karet je opravdu ve sbírce (hráč zatím otevřel jen tuhle sadu). */
   const written = () =>
     page.evaluate(() => {
