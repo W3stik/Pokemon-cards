@@ -623,6 +623,8 @@ void main() {
     // hrana: světlý papír s tenkým tmavým jádrem
     float t = abs(P.z) * 2.0 / 0.42;
     vec3 paper = mix(vec3(0.1, 0.105, 0.12), vec3(0.8, 0.8, 0.77), smoothstep(0.16, 0.34, t));
+    // hrana tenčí než pár bodů: jádro by se rozpadlo na čárky
+    paper = mix(paper, vec3(0.5, 0.5, 0.49), smoothstep(0.25, 0.8, fwidth(t)));
     c = paper * (0.45 + 0.6 * max(0.0, dot(N, key)));
   }
   outColor = vec4(encode(c), 1.0);

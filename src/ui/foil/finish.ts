@@ -113,11 +113,11 @@ const TINSEL = make({ material: "tinsel", where: WINDOW, subject: 0.12 });
 /** tune: rozteč pruhů (mm), jejich šířka (podíl rozteče), úhel (°), hvězdičky. */
 const PILLAR = make({ material: "pillar", where: FACE, subject: 0.35, tune: [12, 0.105, 50, 1], lift: 0.06, dim: 0.26, tint: 0.45, strength: 1.25 });
 const PILLAR_ETCHED = make({ ...PILLAR, relief: "fingerprint", pitch: 0.55, depth: 0.2, subject: 0.6, gloss: 0.08, rough: 0.16, tune: [13, 0.17, 50, 0] });
-const ULTRA = make({ material: "ultra", where: FACE, subject: 0.6, relief: "contour", pitch: 0.5, depth: 0.22, glitter: 0.6, grain: 0.3, gloss: 0.06, rough: 0.12, lift: 0.05, dim: 0.36 });
+const ULTRA = make({ material: "ultra", where: FACE, subject: 0.6, relief: "contour", pitch: 0.5, depth: 0.22, glitter: 0.6, grain: 0.3, gloss: 0.06, rough: 0.12, lift: 0.05, dim: 0.28 });
 const ILLUSTRATION = make({ ...PILLAR, subject: 0.45, tune: [15, 0.15, 50, 0.35], gloss: 0.14 });
 const SPECIAL = make({ ...ULTRA, glitter: 0.8, grain: 0.42 });
 const REVERSE = make({ material: "silver", where: BODY, tint: 1, dim: 0.38, strength: 1.15, stamp: "pebbles", tune: [0.05, 0, 0, 0], gloss: 0.1 });
-const GOLD = make({ material: "gold", where: FACE, golden: true, subject: 0.5, relief: "contour", pitch: 0.6, depth: 0.2, glitter: 0.7, grain: 0.6, tint: 0.95, gloss: 0.05, rough: 0.12, dim: 0.46, strength: 0.85 });
+const GOLD = make({ material: "gold", where: FACE, golden: true, subject: 0.5, relief: "contour", pitch: 0.6, depth: 0.2, glitter: 0.7, grain: 0.6, tint: 0.95, gloss: 0.05, rough: 0.12, dim: 0.36, strength: 1.05 });
 const BALL_MOSAIC = make({ material: "wash", where: FACE, subject: 0.25, relief: "fingerprint", pitch: 0.42, depth: 0.16, grain: 0.3, gloss: 0.08, rough: 0.14, tune: [70, 1, 0, 0], stamp: "ball-mosaic" });
 
 // --- Sword & Shield ----------------------------------------------------------------------
