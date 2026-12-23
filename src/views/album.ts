@@ -105,7 +105,7 @@ function summarize(sets: SetInfo[]) {
 
 /** Řádek sady: nejvzácnější karta, kterou z ní hráč má, jméno, skóre a mapa. */
 function setRow({ set, unique }: SetSummary): HTMLElement {
-  const map = setMap(set);
+  const map = setMap(set, undefined, { rows: 3 });
   const face = h("div", { class: "album-set__card", "aria-hidden": "true" });
   void loadCards(set.id).then((cards) => {
     const have = new Set<number>();

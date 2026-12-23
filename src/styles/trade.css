@@ -234,6 +234,7 @@
 
 .trade__actions .btn {
   flex: 1 1 0;
+  padding-inline: 8px;
 }
 
 /* --- Potvrzení --- */
@@ -274,6 +275,8 @@
 }
 
 .arrival__stage .pile {
+  /* karta, nadpis, mapa i tlačítka se vejdou na jednu obrazovku */
+  width: min(270px, calc((100dvh - 460px) * 0.716));
   cursor: default;
 }
 
@@ -312,7 +315,7 @@
 
   .trade__side {
     position: sticky;
-    top: calc(var(--topbar-h) + 8px);
+    top: calc(var(--topbar-h) + var(--banner-h) + 8px);
   }
 
   .trade__wanted {

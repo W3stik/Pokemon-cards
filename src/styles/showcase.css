@@ -65,7 +65,8 @@
 
 .vitrine__tools .btn {
   flex: 1;
-  padding-inline: 8px;
+  padding-inline: 4px;
+  font-size: 0.9375rem;
   border-radius: 0;
 }
 

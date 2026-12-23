@@ -167,7 +167,7 @@
 
   .album-home__top {
     position: sticky;
-    top: calc(var(--topbar-h) + 8px);
+    top: calc(var(--topbar-h) + var(--banner-h) + 8px);
   }
 
   .album-home__title {
@@ -248,7 +248,7 @@
 /* Hledání: jeden řádek pod horní lištou, při posunu dolů odjede pod ni */
 .find {
   position: sticky;
-  top: calc(var(--topbar-h) + env(safe-area-inset-top) - 1px);
+  top: calc(var(--topbar-h) + var(--safe-top) + var(--banner-h) - 1px);
   z-index: 10;
   display: flex;
   gap: 8px;
@@ -356,7 +356,7 @@
 
   .set-album__side {
     position: sticky;
-    top: calc(var(--topbar-h) + 8px);
+    top: calc(var(--topbar-h) + var(--banner-h) + 8px);
     display: block;
   }
 

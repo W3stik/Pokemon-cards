@@ -239,7 +239,7 @@
     flex-direction: column;
     height: 100dvh;
     max-height: 100dvh;
-    padding: calc(8px + env(safe-area-inset-top)) var(--gutter) 0;
+    padding: calc(8px + var(--safe-top)) var(--gutter) 0;
     border-radius: 0;
   }
 
@@ -265,6 +265,11 @@
     width: clamp(190px, calc((100dvh - 424px) * 0.716), min(320px, 100vw - 92px));
     margin: 0 auto;
     padding: 0;
+  }
+
+  /* pod chybějící kartou je navíc tlačítko směny */
+  .detail--missing .detail__card {
+    width: clamp(170px, calc((100dvh - 524px) * 0.716), min(320px, 100vw - 92px));
   }
 
   .near {

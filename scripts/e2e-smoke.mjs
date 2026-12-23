@@ -541,7 +541,7 @@ try {
   await tradePage.waitForTimeout(2500);
   check((await tradePage.locator(".arrival .pcard").count()) === 1 && (await tradePage.locator(".arrival h1").textContent()).startsWith("Máš novou kartu"), "vyměněná karta se odhalí");
   await tradePage.screenshot({ path: join(SHOTS, "13-arrival.png") });
-  for (const [id, text] of [["me55-2", "Tuhle kartu už máš."], ["me55-4", "Karta nemá cenu, vyměnit ji nejde."], ["nic-1", "Tuhle kartu aplikace nezná."]]) {
+  for (const [id, text] of [["me55-4", "Karta nemá cenu, vyměnit ji nejde."], ["nic-1", "Tuhle kartu aplikace nezná."], ["me55-2", "Tuhle kartu už máš."]]) {
     await tradePage.goto(`${url}#/trade/${id}`);
     check(await tradePage.locator("#view").getByText(text).last().waitFor({ timeout: 5000 }).then(() => true, () => false), `směna ohlásí: ${text}`);
   }

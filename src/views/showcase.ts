@@ -57,6 +57,19 @@ export async function renderShowcase(root: HTMLElement) {
   let selected: number | null = null;
   let moving = false;
 
+  /** Hotové karty: při výběru a přesunu se jen přeloží, nový obrázek by problikl. */
+  const faces = new Map<string, HTMLElement>();
+  const faceOf = (item: ShowcaseItem) => {
+    const key = `${item.from}:${item.id}|${item.variant}`;
+    let face = faces.get(key);
+    if (!face) {
+      face = showcaseImage(item, true);
+      enableTilt(face, { enabled: () => !editing });
+      faces.set(key, face);
+    }
+    return face;
+  };
+
   root.classList.add("vitrine");
   root.append(h("div", { class: "vitrine__side" }, titleRow(back[0], back[1], t.showcase.title, editBtn), summary, tools), page);
 
@@ -116,13 +129,9 @@ export async function renderShowcase(root: HTMLElement) {
             "aria-pressed": editing && item ? String(selected === i) : undefined,
             onclick: () => onslot(i),
           },
-          item ? showcaseImage(item, true) : numberSlot(i + 1, i === items.indexOf(null) && !moving ? t.showcase.add : undefined),
+          item ? faceOf(item) : numberSlot(i + 1, i === items.indexOf(null) && !moving ? t.showcase.add : undefined),
         );
-        const face = el.querySelector<HTMLElement>(".pcard");
-        if (face) {
-          enableTilt(face, { enabled: () => !editing });
-          if (editing) drag(el, i);
-        }
+        if (item && editing) drag(el, i);
         return el;
       }),
     );
