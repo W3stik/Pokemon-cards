@@ -1,0 +1,162 @@
+/* --- Přihlašovací obrazovka (views/login.ts) --------------------------------------- */
+
+.login {
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+/* Konec seznamu sady: díry s čísly a karty, které už někdo našel. Na telefonu poslední dvě
+   řady přes celou šířku, oříznuté okraji obrazovky. */
+.login__wall {
+  --col: 29vw;
+  display: grid;
+  grid-template-columns: repeat(4, var(--col));
+  align-content: start;
+  /* střední dva sloupce celé, krajní oříznuté */
+  justify-content: center;
+  gap: 8px;
+  width: 100vw;
+  height: clamp(150px, 31vh, 300px);
+  margin: -8px 0 0 calc(50% - 50vw);
+  overflow: hidden;
+}
+
+.login__wall > :nth-child(-n + 8) {
+  display: none;
+}
+
+.login__found {
+  position: relative;
+}
+
+.login__found img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-card);
+  object-fit: cover;
+  opacity: 0;
+}
+
+/* karta zapadne na své místo, až je stažená */
+.login__found img.is-here {
+  opacity: 1;
+  animation: card-lands 0.5s var(--ease-out);
+}
+
+.login__found:nth-child(3n) img.is-here {
+  animation-duration: 0.75s;
+}
+
+.login__found:nth-child(5n) img.is-here {
+  animation-duration: 1s;
+}
+
+@keyframes card-lands {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(1.12);
+  }
+}
+
+.login__side h1 {
+  margin: 22px 0 6px;
+  font-size: 2.9rem;
+}
+
+.login__intro {
+  margin: 0;
+  color: var(--soft);
+}
+
+.login__form {
+  display: grid;
+  margin: 18px 0 14px;
+}
+
+.login__form .account__fields {
+  max-width: none;
+  margin: 16px 0 14px;
+}
+
+.login__form .t-note {
+  font-weight: 400;
+}
+
+.login__form .account__error,
+.login__offline {
+  margin: 0 0 12px;
+}
+
+.login__offline {
+  font-weight: 600;
+}
+
+.login__offline:empty {
+  display: none;
+}
+
+.login__submit {
+  min-height: 54px;
+  font-size: 1.05rem;
+}
+
+/* Psaní na telefonu: stěna ustoupí formuláři, dole je místo na klávesnici */
+.login--typing :is(.login__wall, .login__intro) {
+  display: none;
+}
+
+.login--typing .login__side h1 {
+  margin-top: 0;
+  font-size: 1.5rem;
+}
+
+.login--typing {
+  padding-bottom: var(--keyboard);
+}
+
+/* prohlížeč, který s klávesnicí zmenší celou stránku, a telefon naležato */
+@media (max-height: 480px) {
+  .login__wall {
+    display: none;
+  }
+}
+
+/* Počítač: stěna na výšku celé obrazovky, formulář vedle ní */
+@media (min-width: 900px) {
+  .login {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    align-items: center;
+    gap: 88px;
+    max-width: 1180px;
+    min-height: calc(100vh - 48px);
+  }
+
+  .login__wall {
+    --col: 15vw;
+    position: fixed;
+    inset: 0 auto 0 0;
+    display: grid;
+    align-content: end;
+    gap: 14px;
+    width: calc(max(100vw - 1180px, 0px) / 2 + min(100vw, 1180px) - 380px - 88px - var(--gutter));
+    height: auto;
+    margin: 0;
+    padding: 0 0 14px;
+    justify-content: end;
+  }
+
+  .login__wall > :nth-child(-n + 8) {
+    display: flex;
+  }
+
+  .login__wall > .login__found:nth-child(-n + 8) {
+    display: block;
+  }
+
+  .login__side {
+    grid-column: 2;
+  }
+}

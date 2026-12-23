@@ -1,53 +1,45 @@
-/* --- Nastavení ---------------------------------------------------------------- */
+/* --- Nastavení (Více) a účet: prostý seznam, bez panelů a linek ------------------- */
 
-.panel > h2 {
-  font-size: var(--fs-lg);
-  letter-spacing: -0.01em;
+.settings {
+  display: grid;
+  gap: 40px;
+  margin-top: 20px;
 }
 
-.panel--row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+.settings__group {
+  display: grid;
+  align-content: start;
+  gap: 40px;
 }
 
-.panel--row h2 {
-  margin: 0;
+.settings p {
+  max-width: 62ch;
+  margin: 0 0 14px;
 }
 
-/* vysvětlivky na konci: bez plochy, ať nepřebíjejí nastavení */
-.panel--quiet {
-  padding-block: 0;
-  background: none;
-  color: var(--muted);
-  font-size: var(--fs-sm);
+.settings .btn-group + .hidden + .t-note {
+  margin: 12px 0 0;
 }
 
-.panel--quiet h2 {
-  color: var(--text);
-  font-size: var(--fs-md);
-}
-
+/* Akce přes celou šířku: ikona a popis */
 .list-row {
   display: flex;
   align-items: center;
   gap: 14px;
   width: 100%;
-  min-height: 52px;
+  min-height: 48px;
   padding: 0;
   border: 0;
-  border-top: 1px solid var(--border);
   background: none;
-  color: var(--text);
+  color: var(--ink);
   font: inherit;
-  font-weight: 550;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
 
 .list-row .icon {
-  color: var(--muted);
+  color: var(--soft);
 }
 
 .list-row--danger,
@@ -59,51 +51,165 @@
   opacity: 0.45;
 }
 
-.list-row ~ p {
-  margin: 10px 0 0;
+@media (hover: hover) {
+  .list-row:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
 }
 
-.account__who {
+/* Vypínač: karta v drážce. Zapnuto = vpravo a drážka ve výrazné barvě. */
+.check {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 16px;
+  gap: 16px;
+  min-height: 52px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.account__who strong,
-.account__who span {
+.check > span {
+  flex: 1;
+}
+
+.check small {
   display: block;
+  font-weight: 400;
 }
 
-.account .account__avatar {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--tint);
-  color: var(--tint-ink);
-  font-size: var(--fs-xl);
-  font-weight: 700;
+.check input {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 54px;
+  height: 32px;
+  margin: 0;
+  border-radius: var(--r-ctl);
+  background: var(--hole);
+  cursor: pointer;
+  transition: background var(--dur) var(--ease-out);
+}
+
+.check input::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  width: 17px;
+  height: 24px;
+  border-radius: 3px;
+  background: var(--soft);
+  transition: transform var(--dur) var(--ease-out);
+}
+
+.check input:checked {
+  background: var(--key);
+}
+
+.check input:checked::before {
+  background: var(--key-ink);
+  transform: translateX(27px);
+}
+
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 52px;
+  font-weight: 600;
+}
+
+.volume input {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  background: linear-gradient(90deg, var(--ink) var(--value), var(--hole) 0) center / 100% 8px no-repeat;
+  cursor: pointer;
+}
+
+.volume input::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 28px;
+  border-radius: 3px;
+  background: var(--ink);
+  box-shadow: 0 0 0 3px var(--ground);
+}
+
+.volume input::-moz-range-thumb {
+  width: 20px;
+  height: 28px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--ink);
+  box-shadow: 0 0 0 3px var(--ground);
+}
+
+.sample {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 4px 0 10px;
+}
+
+.sample .field {
+  flex: 1;
+}
+
+.settings__danger h2 {
+  margin-bottom: 4px;
+}
+
+.settings__danger p {
+  margin-bottom: 6px;
+}
+
+.settings__about {
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+
+.settings__about h2 {
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.settings__about h2:not(:first-child) {
+  margin-top: 26px;
+}
+
+.settings__about a {
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .account__fields {
-  padding-bottom: 8px;
+  display: grid;
+  gap: 14px;
+  max-width: 400px;
+  margin: 8px 0 14px;
 }
 
-.btn--sample {
-  padding-inline: 14px;
-  font-size: var(--fs-sm);
+.account__error {
+  margin: 0;
+  color: var(--danger);
+  font-weight: 600;
 }
 
-/* na počítači dva sloupce panelů */
+.account__error:empty {
+  display: none;
+}
+
 @media (min-width: 900px) {
   .settings {
-    columns: 2;
-    column-gap: 20px;
+    grid-template-columns: repeat(2, minmax(0, 460px));
+    gap: 56px 96px;
   }
 
-  .settings > * {
-    break-inside: avoid;
+  .settings__group {
+    gap: 56px;
   }
 }
