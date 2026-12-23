@@ -115,6 +115,24 @@ async function openPage(locale) {
   return page;
 }
 
+/** Je v detailu plátno a je na něm karta (střed neprůhledný, víc barev)? */
+const foilDrawn = (page) =>
+  page.evaluate(async () => {
+    const canvas = document.querySelector(".modal .card3d.is-foil .foil");
+    if (!canvas) return false;
+    // obsah plátna WebGL jde přečíst jen ve snímku, kdy se kreslilo; karta se na začátku pohupuje
+    for (let i = 0; i < 120; i++) {
+      await new Promise(requestAnimationFrame);
+      const copy = document.createElement("canvas");
+      copy.width = copy.height = 24;
+      const ctx = copy.getContext("2d");
+      ctx.drawImage(canvas, canvas.width * 0.3, canvas.height * 0.3, canvas.width * 0.4, canvas.height * 0.4, 0, 0, 24, 24);
+      const { data } = ctx.getImageData(0, 0, 24, 24);
+      if (data[3] === 255 && data[(12 * 24 + 12) * 4 + 3] === 255 && data[0] + data[1] + data[2] > 60) return true;
+    }
+    return false;
+  });
+
 /** Stránka, se kterou test právě pracuje (při pádu se z ní uloží snímek a adresa). */
 let active = null;
 
@@ -317,6 +335,8 @@ try {
   await page.screenshot({ path: join(SHOTS, "5a-album.png") });
   await tiles.first().click();
   await page.waitForSelector(".modal .card3d");
+  await page.waitForSelector(".modal .card3d.is-foil", { timeout: 20000 }).catch(() => undefined);
+  check(await foilDrawn(page), "detail kreslí kartu přes WebGL");
   await page.getByRole("button", { name: "Otočit" }).click();
   await page.waitForTimeout(1200);
   await page.screenshot({ path: join(SHOTS, "5-card3d.png") });
@@ -527,6 +547,13 @@ try {
   const tradePage = await openPage("cs-CZ");
   active = tradePage;
   tradePage.on("pageerror", (e) => errors.push(String(e)));
+  // tahle stránka běží bez WebGL: karty zůstanou na CSS vrstvách
+  await tradePage.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      return String(type).startsWith("webgl") ? null : original.call(this, type, ...rest);
+    };
+  });
   const priced = { "me55-1": 0.1, "me55-2": 1, "me55-3": 0.2, "me55-5": 500 };
   await tradePage.context().route(/data\/prices\.json/, (r) =>
     r.fulfill({ json: { updated: new Date().toISOString(), source: "tcgdex", cards: Object.fromEntries(Object.entries(priced).map(([id, eur]) => [id, { eur }])) } }),
@@ -542,6 +569,17 @@ try {
   await tradePage.reload();
   const saved = () => tradePage.evaluate(() => JSON.parse(localStorage.getItem("pokemon-packs:state:v1")));
   await tradePage.goto(url + "#/album/me55");
+  await tradePage.locator(".set-album__grid .tile").first().click();
+  const plainCard = tradePage.locator(".modal .card3d");
+  await plainCard.locator("img.pcard__img").first().waitFor();
+  await tradePage.waitForTimeout(600);
+  check(
+    (await plainCard.locator(".foil").count()) === 0 && (await plainCard.locator(".card3d__face--front").evaluate((el) => getComputedStyle(el).visibility)) === "visible",
+    "bez WebGL detail ukáže kartu s CSS leskem",
+  );
+  await tradePage.screenshot({ path: join(SHOTS, "5b-card-without-webgl.png") });
+  await tradePage.keyboard.press("Escape");
+  await tradePage.locator(".modal").waitFor({ state: "detached" });
   await tradePage.locator(".set-album__grid .tile").nth(1).click();
   await tradePage.getByRole("link", { name: "Vyměnit za duplikáty" }).click();
   await tradePage.waitForSelector(".trade__group");
