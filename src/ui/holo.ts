@@ -3,6 +3,7 @@
 import { rarityInfo } from "../odds";
 import type { Card, Variant } from "../types";
 import { h, prefersReducedMotion } from "./dom";
+import { drawFoil, type FoilView } from "./foil/stage";
 import { follow } from "./motion";
 
 /** Naklonění prvku: poloha odlesku 0–1 (střed 0,5) a síla 0–1; `t*` je cíl, ke kterému dojíždí. */
@@ -30,12 +31,15 @@ export interface TiltControl {
 }
 
 const states = new WeakMap<HTMLElement, TiltState>();
+/** Karty, které místo CSS lesku kreslí WebGL. */
+const foils = new WeakMap<HTMLElement, FoilView>();
 // Slabé odkazy: karta odstraněná ze stránky se uvolní z paměti, i když
 // gyroskop nikdy nepošle událost (na počítači), která by seznam pročistila.
 const tilted = new Set<WeakRef<HTMLElement>>();
 let gyroListening = false;
 
 function apply(el: HTMLElement, { x, y, o }: TiltState) {
+  foils.get(el)?.pose((0.5 - y) * 22, (x - 0.5) * 26);
   el.style.setProperty("--mx", `${(x * 100).toFixed(1)}%`);
   el.style.setProperty("--my", `${(y * 100).toFixed(1)}%`);
   el.style.setProperty("--rx", `${((0.5 - y) * 22).toFixed(2)}deg`);
@@ -190,6 +194,17 @@ export function enableTilt(
       rest();
     },
   };
+}
+
+/**
+ * Velké kartě z cardEl zapne skutečnou fólii. Plátno je pro celou aplikaci jen jedno: dostane ho
+ * karta, která si o něj řekla naposledy, a z ostatních zmizí samo.
+ */
+export function enableFoil(el: HTMLElement, card: Card, variant: Variant) {
+  const inner = el.querySelector<HTMLElement>(".pcard__inner");
+  if (!inner || foils.has(el)) return;
+  const foil = drawFoil(inner, card, variant, { body: false, after: inner.querySelector(".pcard__glare") });
+  if (foil) foils.set(el, foil);
 }
 
 export interface CardElOptions {

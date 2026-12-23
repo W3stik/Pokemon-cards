@@ -12,7 +12,7 @@ import { addPrice, formatTotal, loadSetPrices, type PriceTotal, variantPrice } f
 import { collectionKey } from "../store";
 import type { PulledCard } from "../types";
 import { clear, h, prefersReducedMotion, sleep } from "../ui/dom";
-import { cardEl, enableTilt, type TiltControl } from "../ui/holo";
+import { cardEl, enableFoil, enableTilt, type TiltControl } from "../ui/holo";
 import { EASE, keyframes, type Path, type Pose, REST, springBack, throwPath } from "../ui/motion";
 import type { PackLight } from "../ui/packLight";
 import {
@@ -151,6 +151,7 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
     if (index < n) {
       foil?.off();
       foil = enableTilt(cardOf(index), { enabled: () => !dragging && !busy });
+      if (infos[index].hit) enableFoil(cardOf(index), cards[index].card, cards[index].variant);
     }
     counter.textContent = `${Math.min(index + 1, n)} / ${n}`;
     // napětí: zpoza horní karty prosvítá barva vzácné karty, která je pod ní (vzácná horní

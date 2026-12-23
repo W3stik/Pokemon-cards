@@ -1,12 +1,17 @@
 /* --- 3D karta a prohlížeč ------------------------------------------------- */
 
 .card3d {
-  --depth: 3px;
+  /* Oko 330 mm od karty široké 63 mm a tloušťka 0,42 mm, stejně jako v foil/renderer.ts:
+     rub pod plátnem tak sedí přesně na kreslenou hranu. */
+  --eye: 523.8cqw;
+  --depth: 0.667cqw;
   --shadow-scale: 1;
+  --shadow-tilt: 1;
+  container-type: inline-size;
+  isolation: isolate;
   position: relative;
   width: 100%;
   aspect-ratio: var(--card-ratio);
-  perspective: 1400px;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -24,6 +29,30 @@
   will-change: transform;
 }
 
+/* Kreslená karta (foil/stage.ts). Plátno přesahuje, natočená karta je širší i vyšší než její
+   místo (BODY_MARGIN v foil/renderer.ts). Gesta patří kartě pod ním. */
+.foil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.foil--body {
+  inset: -16% -8.5%;
+  width: 117%;
+  height: 132%;
+}
+
+/* Pod kreslenou kartou zůstává jen rub, v ploché ani ten. */
+.card3d.is-foil .card3d__face--front,
+.card3d.is-foil .card3d__edge,
+.pcard__inner.is-foil > .pcard__shine,
+.pcard__inner.is-foil > .pcard__glare {
+  visibility: hidden;
+}
+
 .card3d__face {
   position: absolute;
   inset: 0;
@@ -36,6 +65,14 @@
 
 .card3d__face--back {
   transform: rotateY(180deg) translateZ(calc(var(--depth) / 2));
+}
+
+/* Lak na rubu: stejné světlo jako na líci */
+.card3d .pback::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 70% 42% at var(--back-light, 50% 18%), rgb(255 250 240 / 0.2), transparent);
 }
 
 /* Lesk v prohlížeči řídí natočení karty, ne kurzor. */
@@ -99,13 +136,14 @@
 
 .card3d__shadow {
   position: absolute;
-  left: 10%;
-  right: 10%;
-  bottom: -7%;
-  height: 5%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(0 0 0 / 0.6), transparent);
-  transform: scaleX(var(--shadow-scale));
+  z-index: -1;
+  /* světlo je vlevo nahoře, stín uhýbá doprava */
+  left: 4%;
+  right: -2%;
+  bottom: -8%;
+  height: 9%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.28) 45%, transparent);
+  transform: scale(var(--shadow-scale), var(--shadow-tilt));
   pointer-events: none;
 }
 
