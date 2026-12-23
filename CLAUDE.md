@@ -80,7 +80,9 @@ Každá obrazovka se kreslí do nového kontejneru (pomalé načítání staré 
 | `src/ui/icons.ts`, `src/ui/parts.ts` | Jednotná sada SVG ikon (`icon(name)`; do textů UI nepatří emoji ani symboly) a společné prvky: odkaz zpět, ukazatel postupu, hodnota, prázdný stav, řádek seznamu. |
 | `src/ui/sfx.ts` + `src/ui/sfx/*` | Zvuky a vibrace; `sfx.ts` je jediná vstupní adresa. **Nic se nesyntetizuje** (uživatel to nechtěl, znělo to „jak z 90. let“): všechny zvuky jsou předem smíchané ze skutečných nahrávek CC0 (původ v `public/sfx/CREDITS.md`) ve dvou souborech AAC, `cards-N` a `music-N`. Dělá je `scripts/build-sfx.mjs <složka s nahrávkami>` a zapíše i `sprite.ts` (kde v souboru zvuk leží); originály v repozitáři nejsou. Po změně zvuků zvyš ve skriptu `VERSION` (mezipaměť podle názvu). Karty jsou ze skutečných hracích karet (otáčení stránek znělo jako papír). `player.ts` soubory ve volné chvíli po startu stáhne a dekóduje (offline kontext nepotřebuje klepnutí) a srovná zpoždění kodeku podle značky na začátku; dokud nejsou, zvuk počká nejvýš 0,4 s, pak mlčí. **Chromium z Playwrightu AAC neumí dekódovat**, zvuky zkoušej s `channel: "chrome"` nebo `msedge`. Hudba: hit0–4 = prostor z harfy a smyčců + klavír, s raritou bohatší; `swell1–4` = napětí, jehož konec je okamžik odhalení (kratší nabití hraje jen závěr). `voices.ts` omezuje souběžné hlasy, odhalení běžící napětí do 40 ms ztlumí. `unlockAudio()` volat v obsluze klepnutí. Po 12 s bez zvuku se kontext uspí. Nastavení `pokemon-packs:fx` kontroluje `sanitizeFxPrefs`. Na obrazovce otevírání tlačítko pro ztlumení není (uživatel ho nechtěl). |
 | `src/ui/holo.ts` | 2D karta s holo vrstvami (`cardEl`; typ lesku `shine-*` podle `RARITIES.shine`: holo, ex, cosmos (Classic Collection), illus (třpytky), etched (rýhy), sir, gold, neon (Futuristic), dark (BWR); vrstvy `--glitter`, `--rainbow`, `--etch` jsou v `.pcard`), naklánění kurzorem/gyroskopem (`enableTilt`), rub karty (`cardBack`, oficiální obrázek + náhradní design), `preload`. |
-| `src/ui/card3d.ts` | 3D model karty (líc, rub, hrany) a prohlížeč s tažením, setrvačností, otočením a gyroskopem. |
+| `src/ui/card3d.ts` | 3D model karty (líc, rub, hrany) a prohlížeč s tažením, setrvačností, otočením a gyroskopem. Líc a hranu kreslí `foil/`, bez WebGL zůstávají vrstvy z `holo.ts`. Houpání po 9 s dozní a smyčka usne, dokud se karty někdo nedotkne. |
+| `src/ui/foil/*` | **Povrch velké karty ve WebGL2** (detail, celá obrazovka, odhalená vzácná karta v balíku přes `enableFoil`). `finish.ts` = data: která karta má jaký materiál, masku a reliéf (`finishOf`); `shader.ts` = fólie pod inkoustem, reliéf, lak, hrana (pro každou dvojici materiál a reliéf vlastní malý program); `analyse.ts` = maska postavy a textu odhadnutá z obrázku; `pattern.ts` = ražené vzory reverse holo; `renderer.ts` = WebGL; `stage.ts` = jediné plátno a kontext pro celou aplikaci (`drawFoil`), textury, kvalita podle změřeného času snímku, ztráta kontextu. Viz „Povrchy karet“. |
+| `src/ui/gyro.ts` | Svolení k náklonu na iPhonu (`askForMotion`): ptá se jednou, z klepnutí na kartu v detailu, odmítnutí si pamatuje v `pokemon-packs:motion`. |
 | `public/sw.js` | Service worker: app shell a soubory buildu (`app-<verze>`), data v mezipaměti `card-data` (stale-while-revalidate, nová verze aplikace je znovu nestahuje, jen doplní chybějící sady a obnoví `sets.json`), stránka ze sítě s limitem 3 s, obrázky cache-first přes CORS (opaque odpovědi se neukládají kvůli kvótě). Malé obrázky v `card-images` (limit 2000), velké (`_hires`, `/large`, `_in_1000x1000`) v `card-images-large` (limit 150). Řádek `const BUILD = …` při buildu přepíše plugin ve `vite.config.ts` (verze = hash sw.js + názvů souborů), takže se verze mění sama a stará mezipaměť se smaže. `main.ts` pak nabídne „Nová verze – Obnovit“. Rub karty (bez CORS) se jako jediný ukládá i neprůhledný. |
 
 ## Data a externí zdroje (co je ověřené)
@@ -227,6 +229,25 @@ kopii aplikace pod stejný účet, service worker by mazal mezipaměť té druh�
 - Okno zavřené jinak než Zpět volá `history.back()`; ten je asynchronní a jeho popstate se nesmí
   brát jako Zpět dalšího okna (`ownBacks` v `history.ts`). Id záznamu obsahuje `performance.timeOrigin`,
   po obnovení stránky s otevřeným oknem by se jinak id opakovala.
+
+## Povrchy karet
+
+Povrch vybírá `finishOf(card, variant)` podle éry sady, rarity a druhu karty; nová rarita potřebuje řádek v `BY_RARITY`
+(hlídá test přes všechny karty všech sad). V klidu má karta vypadat jako čistý tisk, fólie ožívá až s náklonem (`uLive`);
+nic se nehýbe podle hodin. Tmavý inkoust fólii zakrývá, bílá místa ji pouštějí nejvíc.
+
+Co je odhad, ne ověřený údaj:
+- Tera a Mega ex se poznají podle `subtypes`, éra podle sady. Maska postavy a textu se počítá z obrázku, skutečné masky nemáme.
+- Reliéf Futuristic Rare, velikost kosočtverců ACE SPEC, hvězdy Retro Secret Rare, reverse holo Ascended Heroes (symbol energie),
+  Classic Collection `me55c` (doložená je jen Lugia).
+- Přetisky v `cel25c` mají okno obrázku jen přibližně, u některých je vidět obdélník fólie.
+
+Nástrahy:
+- Rub karty nemá CORS hlavičku, texturou být nemůže. Zůstává prvkem v DOM a jeho perspektiva musí sedět s WebGL
+  (`--eye`, `--depth` ve `viewer.css` a oko 330 mm v shaderu).
+- Prvek s kreslenou fólií má třídu `is-foil`, ta schová vrstvy CSS. Při ztrátě kontextu třída zmizí a karta zůstane vidět.
+- Příprava karty (`analysis`, vzor) trvá na telefonu desítky ms, proto běží po krocích; najednou by listování škubalo.
+- Shader se překládá stovky ms, vždy jen asynchronně, do té doby je vidět verze z CSS.
 
 ## Konvence
 
