@@ -1,21 +1,139 @@
-/* --- Regál s balíčky ------------------------------------------------------ */
+/* --- Balíčky na podkladu: neotevřené doma a regál s deseti ------------------------ */
 
+/* Balíčky doma (open.ts): hromádka, počet se jménem sady a trhací pruh */
+h1 + h2:has(+ .own-list) {
+  margin-top: 18px;
+}
+
+.own-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 30px 24px;
+  margin: 14px 0 40px;
+  padding: 0;
+  list-style: none;
+}
+
+.own {
+  display: flex;
+  flex-direction: column;
+}
+
+.own__pile {
+  position: relative;
+  display: block;
+  width: 78%;
+  margin: 0 auto 14px;
+  rotate: -1.6deg;
+}
+
+.own:nth-child(2n) .own__pile {
+  rotate: 1.8deg;
+  translate: 2px 0;
+}
+
+.own:nth-child(3n) .own__pile {
+  rotate: -0.6deg;
+  translate: -3px 0;
+}
+
+/* další balíčky hromádky vykukují zpod prvního, na každé straně jinak */
+.own__under {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 3px;
+  object-fit: cover;
+  box-shadow: var(--lie);
+  transform: translate(6%, 1.5%) rotate(5deg);
+}
+
+.own__under + .own__under {
+  transform: translate(-6%, 0.5%) rotate(-4.5deg);
+}
+
+.own__about {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  margin-bottom: 14px;
+}
+
+.own__about .num {
+  font-size: 2.5rem;
+  font-stretch: 62%;
+}
+
+.own__about h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* pruhy v řadě lícují i pod dvouřádkovým jménem */
+.own > .tear {
+  margin-top: auto;
+}
+
+@media (min-width: 640px) {
+  .own-list {
+    grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+    gap: 40px 44px;
+  }
+}
+
+/* --- Regál: deset balíčků, ze kterých si hráč jeden vybere --- */
+
+.shelf-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+}
+
+.shelf-head h1 {
+  margin: 0;
+}
+
+.shelf-head .back {
+  margin-top: 0;
+}
+
+.shelf-head .t-note {
+  display: none;
+}
+
+/* Všech deset je vidět najednou (3–4–3) i nad lištou s trhacím pruhem: šířku balíčku určuje
+   šířka i výška displeje. */
 .shelf {
+  --cols: 4;
+  --rows: 3;
+  --gap: 10px;
+  --chrome: 258px;
+  --pack-w: max(
+    54px,
+    min(
+      (100vw - var(--side) - 2 * var(--gutter) - (var(--cols) - 1) * var(--gap)) / var(--cols),
+      (100dvh - var(--topbar-h) - var(--tabbar-h) - var(--chrome)) / var(--rows) * 0.547
+    )
+  );
   /* 3D model vybraného balíčku přesahuje slot; u krajního sloupce by se stránka dala
      posouvat do stran. Ořízne se až u okraje obrazovky (rezerva pro záři). */
   overflow-x: clip;
   overflow-clip-margin: 16px;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 34px 20px;
-  max-width: 780px;
-  margin: 0 auto;
-  padding: 20px 4px 40px;
+  grid-template-columns: repeat(calc(var(--cols) * 2), calc((var(--pack-w) - var(--gap)) / 2));
+  justify-content: center;
+  gap: 18px var(--gap);
+  margin: 18px 0 0;
 }
 
 .shelf__slot {
   position: relative;
   display: block;
+  grid-column: span 2;
+  align-self: center;
   padding: 0;
   border: 0;
   background: none;
@@ -26,6 +144,11 @@
     opacity var(--dur);
 }
 
+/* první a poslední trojice jsou posunuté o půl balíčku */
+.shelf__slot:is(:nth-child(1), :nth-child(8)) {
+  grid-column: 2 / span 2;
+}
+
 @media (hover: hover) {
   .shelf__slot:hover {
     transform: translateY(-6px);
@@ -34,20 +157,17 @@
 
 /* s vybraným balíčkem ostatní ustoupí do pozadí */
 .shelf:has(.is-selected) .shelf__slot:not(.is-selected) {
-  opacity: 0.45;
+  opacity: 0.4;
 }
 
 .shelf__slot:focus-visible {
-  outline-offset: 8px;
-  border-radius: 6px;
+  outline-offset: 6px;
+  border-radius: 3px;
 }
 
 .shelf__slot.is-selected {
-  transform: translateY(-16px) scale(1.06);
-}
-
-.shelf__slot.is-selected .packthumb {
-  box-shadow: 0 14px 22px -6px rgb(0 0 0 / 0.6);
+  z-index: 1;
+  transform: scale(1.24);
 }
 
 /* Lehký náhled se pohupuje (obal kolem, aby se nepřetahoval s nakláněním náhledu). */
@@ -61,7 +181,7 @@
     transform: translateY(0) rotate(-1.5deg);
   }
   50% {
-    transform: translateY(-6px) rotate(1.5deg);
+    transform: translateY(-5px) rotate(1.5deg);
   }
 }
 
@@ -99,26 +219,43 @@
   }
 }
 
-.shelf__odds {
-  margin-right: -12px;
-  padding-inline: 12px;
-  font-size: var(--fs-sm);
-}
-
-/* Rada, po výběru tlačítka (.action-bar): stejně vysoká, nic neposkočí. */
-.shelf__actions {
-  align-items: center;
-  justify-content: center;
+/* Rada, po výběru trhací pruh: lišta je pořád stejně vysoká, nic neposkočí. */
+.action-bar.shelf__actions {
+  align-items: flex-end;
+  gap: 0;
+  height: 82px;
+  padding: 0;
+  background: linear-gradient(transparent 24px, var(--hole) 0);
 }
 
 .shelf__actions p {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  height: 58px;
   margin: 0;
   color: var(--soft);
 }
 
-@media (max-width: 640px) {
+@media (min-width: 900px) {
+  .shelf-head .t-note {
+    display: block;
+    margin: 6px 0 0;
+  }
+
   .shelf {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 26px 16px;
+    --cols: 5;
+    --rows: 2;
+    --gap: 28px;
+    --chrome: 300px;
+    gap: 28px var(--gap);
+  }
+
+  .shelf__slot:is(:nth-child(1), :nth-child(8)) {
+    grid-column: span 2;
+  }
+
+  .shelf__slot.is-selected {
+    transform: scale(1.1);
   }
 }
