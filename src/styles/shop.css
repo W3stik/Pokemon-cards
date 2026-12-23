@@ -117,7 +117,8 @@
   grid-template-rows: auto auto auto;
   align-content: start;
   gap: 8px 16px;
-  min-height: 108px;
+  /* výška obalu (šířka 84 px ÷ PACK_RATIO), ať se obaly pod sebou nepřekrývají */
+  min-height: 154px;
 }
 
 .set-row__pack {
