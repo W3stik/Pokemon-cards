@@ -10,7 +10,7 @@ import { type CardDb, identify, judge } from "../scan/match";
 import type { Placement } from "../scan/verify";
 import { addReal, realCounts } from "../store";
 import type { Variant } from "../types";
-import { h, toast } from "../ui/dom";
+import { h } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { num, segment } from "../ui/kit";
 import { sfxAdded, unlockAudio } from "../ui/sfx";
@@ -49,6 +49,13 @@ export function renderScan(root: HTMLElement) {
   const video = h("video", { class: "scan__video", playsinline: true, muted: true, autoplay: true });
   const guide = h("div", { class: "scan__guide" });
   const status = h("p", { class: "scan__status", role: "status" });
+  // důležitější hláška chvíli zůstane, průběžné stavy ji nepřepíšou
+  let holdUntil = 0;
+  const say = (text: string, holdMs = 0) => {
+    if (!holdMs && Date.now() < holdUntil) return;
+    holdUntil = holdMs ? Date.now() + holdMs : 0;
+    status.textContent = text;
+  };
   const tray = h("div", { class: "scan__tray" });
   const chooser = h("div", { class: "scan__chooser", hidden: true });
   const help = h("div", { class: "scan__help", hidden: true });
@@ -158,7 +165,7 @@ export function renderScan(root: HTMLElement) {
         addReal(card.id, "reverse", -1);
         addReal(card.id, "normal");
         entry.variant = "normal";
-        toast(t.scan.noReverse);
+        say(t.scan.noReverse, 4000);
         if (last === entry) renderTray();
       });
   };
@@ -240,17 +247,17 @@ export function renderScan(root: HTMLElement) {
       if (++emptyFrames >= 3) handled = new Set();
       streak = 0;
       unsureFrames = 0;
-      status.textContent = t.scan.aim;
+      say(t.scan.aim);
       return;
     }
     emptyFrames = 0;
     if (handled.has(best.index)) {
-      status.textContent = t.scan.next;
+      say(t.scan.next);
       return;
     }
     if (!sure) {
       streak = 0;
-      status.textContent = t.scan.aim;
+      say(t.scan.aim);
       if (++unsureFrames >= UNSURE_FRAMES) {
         unsureFrames = 0;
         const options = candidates.slice(0, 4);
@@ -276,7 +283,7 @@ export function renderScan(root: HTMLElement) {
         () => {},
       );
     else add(card);
-    status.textContent = t.scan.next;
+    say(t.scan.next);
   };
 
   /** Místo černé obrazovky: co se stalo, co s tím a jak přidat karty bez kamery. */
@@ -311,9 +318,9 @@ export function renderScan(root: HTMLElement) {
   };
 
   const run = async () => {
-    status.textContent = t.scan.loading(0);
+    say(t.scan.loading(0));
     const dbLoad = loadScanDb((done) => {
-      if (!stopped && done < 1 && !screen.classList.contains("scan--error")) status.textContent = t.scan.loading(Math.round(done * 100));
+      if (!stopped && done < 1 && !screen.classList.contains("scan--error")) say(t.scan.loading(Math.round(done * 100)));
     });
     dbLoad.catch(() => undefined);
     try {
@@ -352,7 +359,7 @@ export function renderScan(root: HTMLElement) {
       if (!stopped) fail("dbError");
       return;
     }
-    status.textContent = t.scan.aim;
+    say(t.scan.aim);
     while (!stopped && screen.isConnected) {
       if (!choosing && !document.hidden && video.readyState >= 2 && video.videoWidth) step(loaded.index, loaded.db);
       await new Promise((resolve) => setTimeout(resolve, 120));
