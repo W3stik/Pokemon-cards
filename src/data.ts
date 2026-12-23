@@ -1,5 +1,6 @@
 import { t } from "./i18n";
 import { byRarity } from "./pack";
+import { printedNumber } from "./tcgdexSets.js";
 import type { Card, SetInfo } from "./types";
 
 const base = import.meta.env.BASE_URL;
@@ -49,4 +50,4 @@ export function setOfCard(cardId: string, sets: SetInfo[]): SetInfo | undefined 
 /** Id sady, ze které karta pochází (u podsad např. me55c → me55). */
 export const setIdOfCard = (cardId: string) => cardId.slice(0, cardId.lastIndexOf("-"));
 
-export const cardNumber = (card: Card) => `${card.prefix ?? ""}${card.number}`;
+export const cardNumber = (card: Card) => printedNumber(card.number, card.prefix);

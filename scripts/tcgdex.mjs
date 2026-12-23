@@ -1,4 +1,6 @@
 // Společné pomůcky pro skripty, které berou data z TCGdex (ceny, obrázky karet).
+import { isGallery, normName, printedNumber, TCGDEX_IDS } from "../src/tcgdexSets.js";
+
 export const API = "https://api.tcgdex.net/v2/en";
 export const CONCURRENCY = 8;
 export const HEADERS = { "User-Agent": "BoosterLab (github.com/W3stik/Pokemon-cards)" };
@@ -31,19 +33,6 @@ export async function pool(items, fn, concurrency = CONCURRENCY) {
   return results;
 }
 
-// Podsady sloučené do hlavní sady (prefix čísla → id podsady v TCGdex). TCGdex je čísluje
-// jinak než my (my podle pořadí v pokemon-tcg-data), proto se párují podle jména.
-const TCGDEX_SUBSETS = { me55: { CC: "30th-c" } };
-
-// „Rayquaza-EX“ ~ „Rayquaza EX“, „Palkia LV.X“ ~ „Palkia“
-const normName = (name) =>
-  name
-    .toLowerCase()
-    .replace(/\s+lv\.x$/, "")
-    .replace(/-/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
 /** Stejná karta podle jména, s tolerancí k diakritice, interpunkci a příponám („ex“ apod.). */
 const loose = (name) =>
   name
@@ -71,12 +60,24 @@ function pairByName(ours, remoteCards) {
   });
 }
 
+/** Páry galerie (Trainer Gallery, Shiny Vault): podle čísla, jméno musí sedět. */
+function pairGallery(ours, remoteCards) {
+  const byLocalId = new Map(remoteCards.map((c) => [c.localId, c]));
+  return ours.flatMap((c) => {
+    const match = byLocalId.get(printedNumber(c.number, c.prefix));
+    if (match && sameName(c.name, match.name)) return [[c.id, match]];
+    console.warn(`  ${c.id} („${c.name}“) v TCGdex nenalezena`);
+    return [];
+  });
+}
+
 /**
- * Spáruje naše karty sady s kartami TCGdex: hlavní sadu podle čísla, podsady podle jména.
+ * Spáruje naše karty sady s kartami TCGdex: hlavní sadu a galerie podle čísla, reprinty podle jména.
  * Vrací `{ remote, pairs: [[naše id, karta TCGdex], …] }`, nebo null, když sada v TCGdex není.
  */
 export async function pairSet(set, cards, tcgdexSets) {
-  const remote = tcgdexSets.find((s) => s.name.toLowerCase() === set.name.toLowerCase());
+  const knownId = TCGDEX_IDS[set.id];
+  const remote = tcgdexSets.find((s) => (knownId ? s.id === knownId : s.name.toLowerCase() === set.name.toLowerCase()));
   if (!remote) {
     console.warn(`${set.id}: sada „${set.name}“ v TCGdex není`);
     return null;
@@ -95,13 +96,21 @@ export async function pairSet(set, cards, tcgdexSets) {
     return [[ours.id, c]];
   });
 
-  for (const [prefix, subId] of Object.entries(TCGDEX_SUBSETS[set.id] ?? {})) {
-    const sub = await getJson(`${API}/sets/${subId}`).catch(() => null);
+  // Podsady sloučené do hlavní sady: id naší podsady je v id karty (swsh11tg-TG03).
+  const subsets = Map.groupBy(cards.filter((c) => c.prefix), (c) => c.id.slice(0, c.id.lastIndexOf("-")));
+  // Obrázky hlavní sady: https://assets.tcgdex.net/en/swsh/swsh11
+  const base = list.find((c) => c.image)?.image.replace(/\/[^/]+$/, "");
+  for (const [id, ours] of subsets) {
+    const sub = await getJson(`${API}/sets/${TCGDEX_IDS[id]}`).catch(() => null);
     if (!sub) {
-      console.warn(`${set.id}: podsada ${subId} v TCGdex není`);
+      console.warn(`${set.id}: podsada ${id} v TCGdex není`);
       continue;
     }
-    pairs.push(...pairByName(cards.filter((c) => c.prefix === prefix), sub.cards));
+    if (isGallery(ours[0].prefix)) {
+      // Obrázky galerií TCGdex u karet neuvádí, leží ale ve složce hlavní sady (swsh11/TG03).
+      // Volající každou adresu ověřuje, takže když zmizí, zůstane původní obrázek.
+      pairs.push(...pairGallery(ours, sub.cards).map(([ourId, c]) => [ourId, { ...c, image: c.image ?? `${base}/${c.localId}` }]));
+    } else pairs.push(...pairByName(ours, sub.cards));
   }
   return { remote, pairs };
 }
