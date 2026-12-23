@@ -20,11 +20,11 @@ export function showOdds(set: SetInfo) {
     "div",
     { class: "odds" },
     h("h2", null, t.odds.title(set.name)),
-    h("p", { class: "muted" }, t.odds.intro),
+    h("p", { class: "muted" }, profile.basis ? t.odds.basisIntro[profile.basis] : t.odds.intro),
     h(
       "table",
       { class: "odds__table" },
-      h("thead", null, h("tr", null, h("th", null, t.odds.rarity), h("th", null, t.odds.chance), h("th", null, t.odds.perPack))),
+      h("thead", null, h("tr", null, h("th", null, t.odds.rarity), h("th", null, profile.basis ? t.odds.basisChance : t.odds.chance), h("th", null, t.odds.perPack))),
       h(
         "tbody",
         null,
@@ -108,7 +108,7 @@ function setTile(set: SetInfo, featured = false): HTMLElement {
         { class: "shop-tile__buy" },
         h("a", { class: `btn ${featured ? "btn--primary" : "btn--tonal"}`, href: `#/pick/${set.id}` }, t.shop.onePack),
         take(10, "+10", t.shop.tenPacks),
-        take(36, "Box 36", t.shop.boosterBox),
+        packProfile(set.id).box === false ? take(36, "+36", t.shop.packs36) : take(36, "Box 36", t.shop.boosterBox),
       ),
       featured ? h("button", { class: "btn btn--ghost shop-tile__odds-link", onclick: odds }, icon("info"), t.shop.odds) : null,
     ),

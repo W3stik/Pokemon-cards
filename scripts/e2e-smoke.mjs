@@ -305,13 +305,14 @@ try {
       const s = JSON.parse(localStorage.getItem("pokemon-packs:state:v1"));
       return JSON.stringify([s.collection, s.opened, s.packs, s.history.length]);
     });
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    // 30th Celebration s kartou podsady Classic Collection (id me55c-…, soubor me55c.json
+    // neexistuje): přehrávání ji dřív nenačetlo a padalo, když náhodou padla.
+    const cards = await (await fetch("./data/me55.json")).json();
+    const refs = [...cards.slice(0, 4).map((c) => c.id), "me55c-58"].map((id) => ({ id, variant: "normal" }));
     const key = "pokemon-packs:state:v1";
     const s = JSON.parse(localStorage.getItem(key));
-    const record = { ...s.history[0], god: true };
-    // U 30th Celebration vždy i karta podsady Classic Collection (id me55c-…, soubor
-    // me55c.json neexistuje): přehrávání ji dřív nenačetlo a padalo, když náhodou padla.
-    if (record.setId === "me55") record.cards = [...record.cards.slice(0, -1), { id: "me55c-58", variant: "normal" }];
+    const record = { ...s.history[0], setId: "me55", cards: refs, god: true };
     s.hallOfFame.unshift(record);
     localStorage.setItem(key, JSON.stringify(s));
   });

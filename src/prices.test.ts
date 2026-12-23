@@ -22,4 +22,10 @@ describe("ceny", () => {
     ).toEqual({ eur: 1.23, usd: 0.5, usdReverse: 2 });
     expect(parseTcgdexPricing(undefined)).toEqual({});
   });
+
+  it("nejstarší sady mají cenu tisku Unlimited, 1. edice až když jiná není", () => {
+    const tcgplayer = { "1st-edition-holofoil": { marketPrice: 900 }, "unlimited-holofoil": { marketPrice: 90 } };
+    expect(parseTcgdexPricing({ tcgplayer })).toEqual({ usd: 90 });
+    expect(parseTcgdexPricing({ tcgplayer: { "1st-edition": { marketPrice: 7 } } })).toEqual({ usd: 7 });
+  });
 });

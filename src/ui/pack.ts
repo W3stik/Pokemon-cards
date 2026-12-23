@@ -10,6 +10,7 @@ import { setStyle } from "./theme";
  * načítají z jejich CDN; ID jsou z exportu katalogu na tcgcsv.com.
  */
 export const PACK_PRODUCTS: Record<string, number> = {
+  me6: 712099,
   sv10: 624683,
   zsv10pt5: 630434,
   rsv10pt5: 630699,
@@ -33,7 +34,16 @@ export const PACK_PRODUCTS: Record<string, number> = {
   sv3: 501256,
   sv2: 493976,
   sv1: 476451,
+  swsh12pt5: 453466,
+  swsh12: 283388,
+  swsh11: 277325,
+  swsh9: 256124,
+  swsh8: 247646,
+  cel25: 248577,
   swsh7: 244337,
+  swsh45: 232636,
+  xy12: 129907,
+  base1: 138130,
 };
 
 export function packArtUrl(setId: string, large = false): string | null {

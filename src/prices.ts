@@ -5,7 +5,9 @@
 // (Dřívější záloha přes Pokémon TCG API po sadách byla pomalá a nespolehlivá a s cenami
 // pro všechny sady v souboru už nebyla potřeba.)
 import { locale, t } from "./i18n";
+import { cardNumber, setIdOfCard } from "./data";
 import { parseTcgdexPricing } from "./tcgdexPricing.js";
+import { isGallery, normName, TCGDEX_IDS } from "./tcgdexSets.js";
 import type { Card, Variant } from "./types";
 
 export interface CardPrice {
@@ -82,13 +84,14 @@ async function getJson<T>(url: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-/** Dohledá cenu jedné karty v TCGdex podle názvu sady a čísla (nebo jména u podsad). */
+/** Dohledá cenu jedné karty v TCGdex podle sady a čísla (u reprintů z podsady podle jména). */
 export async function tcgdexPrice(card: Card, setName: string): Promise<CardPrice | undefined> {
   try {
     tcgdexSets ??= getJson(`${TCGDEX}/sets`);
     const sets = await tcgdexSets;
     const want = setName.toLowerCase();
-    const set = sets.find((s) => s.name.toLowerCase() === want);
+    const knownId = TCGDEX_IDS[setIdOfCard(card.id)];
+    const set = sets.find((s) => (knownId ? s.id === knownId : s.name.toLowerCase() === want));
     if (!set) return undefined;
 
     let cards = tcgdexSetCards.get(set.id);
@@ -98,9 +101,13 @@ export async function tcgdexPrice(card: Card, setName: string): Promise<CardPric
       );
       tcgdexSetCards.set(set.id, cards);
     }
-    const match = card.prefix
-      ? (await cards).find((c) => c.name === card.name)
-      : (await cards).find((c) => Number(c.localId) === card.number);
+    const match = (await cards).find((c) =>
+      !card.prefix
+        ? Number(c.localId) === card.number
+        : isGallery(card.prefix)
+          ? c.localId === cardNumber(card)
+          : normName(c.name) === normName(card.name),
+    );
     if (!match) return undefined;
 
     const full = await getJson<{ pricing?: { cardmarket?: { updated?: unknown } } }>(`${TCGDEX}/cards/${match.id}`);
