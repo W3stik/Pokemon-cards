@@ -44,6 +44,17 @@ const check = (ok, message) => {
  */
 const fakeUsers = new Map(); // e-mail → { id, password }
 const fakeRows = new Map(); // userId → { state, updated_at }
+/** Jako sloupec jsonb: klíče objektů si databáze seřadí po svém (podle délky, pak podle abecedy). */
+const asJsonb = (value) =>
+  Array.isArray(value)
+    ? value.map(asJsonb)
+    : value && typeof value === "object"
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort((a, b) => a.length - b.length || (a < b ? -1 : 1))
+            .map((key) => [key, asJsonb(value[key])]),
+        )
+      : value;
 const fakePushes = [];
 async function fakeSupabase(route) {
   const req = route.request();
@@ -70,7 +81,7 @@ async function fakeSupabase(route) {
   if (pathname.endsWith("/auth/v1/logout")) return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*" } });
   if (pathname.endsWith("/rest/v1/collections")) {
     if (req.method() === "GET") return json(200, fakeRows.has(user) ? [fakeRows.get(user)] : []);
-    fakeRows.set(body.user_id, { state: body.state, updated_at: body.updated_at });
+    fakeRows.set(body.user_id, { state: asJsonb(body.state), updated_at: body.updated_at.replace("Z", "+00:00") });
     fakePushes.push(body.user_id);
     return route.fulfill({ status: 201, body: "", headers: { "Access-Control-Allow-Origin": "*" } });
   }

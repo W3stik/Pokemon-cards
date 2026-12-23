@@ -65,10 +65,22 @@ function setStatus(next: SyncStatus) {
   listeners.forEach((fn) => fn());
 }
 
+/** Stejný okamžik: aplikace posílá čas jako „…Z“, databáze ho vrací jako „…+00:00“. */
+export const sameTime = (a: string, b: string | null) => b !== null && Date.parse(a) === Date.parse(b);
+
+/** Stejný obsah bez ohledu na pořadí klíčů (databáze jsonb si je řadí po svém, v seznamech pořadí platí). */
+function sameContent(a: unknown, b: unknown): boolean {
+  const ordered = (_key: string, value: unknown) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([x], [y]) => (x < y ? -1 : 1)))
+      : value;
+  return JSON.stringify(a, ordered) === JSON.stringify(b, ordered);
+}
+
 /** Co udělat po přihlášení (čistá funkce kvůli testům). */
 export function firstSyncAction(local: GameState, remote: GameState | null): "upload" | "download" | "same" | "ask" {
   if (!remote) return "upload";
-  if (JSON.stringify(local) === JSON.stringify(remote)) return "same";
+  if (sameContent(local, remote)) return "same";
   const l = stateSummary(local);
   if (l.cards + l.packs === 0) return "download";
   const r = stateSummary(remote);
@@ -195,7 +207,7 @@ export async function syncNow() {
   setStatus("syncing");
   try {
     const remote = await pullCollection();
-    if (!remote || remote.updatedAt === meta.syncedAt) {
+    if (!remote || sameTime(remote.updatedAt, meta.syncedAt)) {
       // cloud se od posledně nezměnil: stačí odeslat, co se změnilo tady
       if (meta.dirty || !remote) return push();
       return setStatus("ok");

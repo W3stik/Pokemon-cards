@@ -125,4 +125,18 @@ describe("synchronizace po přihlášení", () => {
     expect(sync.firstSyncAction(a, empty)).toBe("upload");
     expect(sync.firstSyncAction(a, b)).toBe("ask");
   });
+
+  it("čas z databáze v jiném zápisu je pořád stejný okamžik", () => {
+    expect(sync.sameTime("2026-10-22T10:00:00.12+00:00", "2026-10-22T10:00:00.120Z")).toBe(true);
+    expect(sync.sameTime("2026-10-22T10:00:01+00:00", "2026-10-22T10:00:00.000Z")).toBe(false);
+    expect(sync.sameTime("2026-10-22T10:00:00+00:00", null)).toBe(false);
+  });
+
+  it("jiné pořadí klíčů z databáze není jiná sbírka, jiné pořadí balíčků v historii ano", () => {
+    const pull = (setId: string) => ({ setId, at: 1, cards: [] });
+    const a = { ...filled(), collection: { "sv8-57:normal": 2, "me1-1:normal": 1 }, history: [pull("me1"), pull("sv8")] };
+    const shuffled = { ...a, collection: { "me1-1:normal": 1, "sv8-57:normal": 2 } };
+    expect(sync.firstSyncAction(a, shuffled)).toBe("same");
+    expect(sync.firstSyncAction(a, { ...a, history: [pull("sv8"), pull("me1")] })).toBe("ask");
+  });
 });
