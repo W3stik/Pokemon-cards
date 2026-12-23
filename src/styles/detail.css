@@ -261,15 +261,16 @@
     padding: 10px 0 14px;
   }
 
+  /* po stranách zůstává místo na zavírací tlačítko, aby neleželo na rohu karty */
   .detail__card {
-    width: clamp(190px, calc((100dvh - 424px) * 0.716), min(320px, 100vw - 92px));
+    width: clamp(190px, calc((100dvh - 424px) * 0.716), min(320px, 100vw - 120px));
     margin: 0 auto;
     padding: 0;
   }
 
   /* pod chybějící kartou je navíc tlačítko směny */
   .detail--missing .detail__card {
-    width: clamp(170px, calc((100dvh - 524px) * 0.716), min(320px, 100vw - 92px));
+    width: clamp(170px, calc((100dvh - 524px) * 0.716), min(320px, 100vw - 120px));
   }
 
   .near {

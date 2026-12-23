@@ -406,6 +406,10 @@ try {
   await page.waitForSelector(".modal .card3d");
   await page.waitForSelector(".modal .card3d.is-foil", { timeout: 20000 }).catch(() => undefined);
   check(await foilDrawn(page), "detail kreslí kartu přes WebGL");
+  check(
+    await page.evaluate(() => document.querySelector(".modal .card3d").getBoundingClientRect().right <= document.querySelector(".modal__close").getBoundingClientRect().left),
+    "zavírací tlačítko neleží na kartě",
+  );
   await page.getByRole("button", { name: "Otočit" }).click();
   await page.waitForTimeout(1200);
   await page.screenshot({ path: join(SHOTS, "5-card3d.png") });
