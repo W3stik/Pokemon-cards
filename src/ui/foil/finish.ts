@@ -227,7 +227,7 @@ const BY_RARITY: Record<string, Pick> = {
 
   "Holo Rare": (_card, era) =>
     era === "base"
-      ? make({ material: "starlight", where: WINDOW, subject: 0.1, tint: 0.45, dim: 0.34, lift: 0.03, gloss: 0.1, strength: 1.6 })
+      ? make({ material: "starlight", where: WINDOW, subject: 0.1, tint: 0.45, dim: 0.22, lift: 0.03, gloss: 0.1, strength: 2.2 })
       : make({ material: "starburst", where: WINDOW, subject: 0.12, tint: 0.25, grain: 0.2, strength: 1.7, lift: 0.1 }),
   "Rare Holo EX": always(COLUMNS),
   "Rare BREAK": always(make({ material: "prism", where: [1, 1, 0.35], subject: 0.25, tint: 0.65, dim: 0.02, strength: 1.15, gloss: 0.15, rough: 0.05 })),
