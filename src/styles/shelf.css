@@ -47,9 +47,7 @@
 }
 
 .shelf__slot.is-selected .packthumb {
-  box-shadow:
-    0 18px 30px -6px rgb(0 0 0 / 0.6),
-    0 0 44px -2px var(--set-2);
+  box-shadow: 0 14px 22px -6px rgb(0 0 0 / 0.6);
 }
 
 /* Lehký náhled se pohupuje (obal kolem, aby se nepřetahoval s nakláněním náhledu). */
@@ -90,10 +88,6 @@
   visibility: hidden;
 }
 
-.shelf__slot.is-selected .packgl__canvas {
-  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--tint) 65%, transparent));
-}
-
 .shelf__slot--new {
   animation: shelf-in 0.5s ease-out;
 }
@@ -111,32 +105,15 @@
   font-size: var(--fs-sm);
 }
 
-/* Lišta u spodního okraje: rada, po výběru tlačítka (stejně vysoká, nic neposkočí). */
+/* Rada, po výběru tlačítka (.action-bar): stejně vysoká, nic neposkočí. */
 .shelf__actions {
-  position: sticky;
-  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 10px);
-  z-index: 5;
-  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  max-width: 440px;
-  min-height: 66px;
-  margin: 0 auto;
-  padding: 10px;
-  border-radius: 24px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
 }
 
 .shelf__actions p {
   margin: 0;
-  color: var(--muted);
-  font-size: var(--fs-md);
-}
-
-.shelf__actions .btn--primary {
-  flex: 1;
+  color: var(--soft);
 }
 
 @media (max-width: 640px) {

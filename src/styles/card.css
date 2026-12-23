@@ -33,7 +33,7 @@
   border-radius: inherit;
   overflow: hidden;
   background: #2a2f40;
-  box-shadow: 0 6px 16px rgb(0 0 0 / 0.45);
+  box-shadow: var(--lie);
 }
 
 .pcard__img {
@@ -235,7 +235,7 @@
     radial-gradient(circle at 50% 50%, #3d6fd8 0 18%, transparent 19%),
     radial-gradient(circle at 50% 50%, #1b2d6b 0 40%, transparent 41%),
     repeating-conic-gradient(from 0deg, #2449a8 0 10deg, #1d3c8f 10deg 20deg);
-  box-shadow: 0 6px 16px rgb(0 0 0 / 0.45);
+  box-shadow: var(--lie);
   overflow: hidden;
 }
 

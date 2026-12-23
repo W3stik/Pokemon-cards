@@ -1,15 +1,15 @@
 /* --- Rozvržení ------------------------------------------------------------ */
 
-/* Bez rozmazání pozadí (na telefonu zdržuje posouvání): lišta má stejné světlo sady jako
-   stránka pod ní, takže je vidět až ve chvíli, kdy pod ni něco zajede. */
 .topbar {
   position: sticky;
   top: 0;
   z-index: 20;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   height: calc(var(--topbar-h) + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) max(16px, calc((100vw - 1120px) / 2 + 16px)) 0;
+  padding: env(safe-area-inset-top) max(var(--gutter), calc((100vw - var(--side) - var(--page)) / 2 + var(--gutter))) 0;
   background: var(--ground);
 }
 
@@ -18,20 +18,48 @@
   align-items: center;
   gap: 9px;
   min-height: 44px;
-  color: var(--text);
+  color: var(--ink);
   text-decoration: none;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: 1.125rem;
+  font-weight: 850;
+  font-stretch: 84%;
+  word-spacing: 0.08em;
+  white-space: nowrap;
 }
 
 .brand img {
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
+}
+
+/* Přepínač režimu: dvě slova, aktivní je podtržené */
+.modes {
+  display: flex;
+  gap: 18px;
+}
+
+.modes button {
+  height: 44px;
+  padding: 3px 0 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.modes button[aria-pressed="true"] {
+  border-color: var(--key);
+  color: var(--ink);
 }
 
 #view {
-  max-width: 1120px;
+  max-width: var(--page);
   margin: 0 auto;
-  padding: 12px 16px 16px;
+  padding: 8px var(--gutter) 16px;
 }
 
 /* obsah obrazovky se rozsvítí (jen průhlednost: uvnitř jsou pevné a přilepené prvky) */
@@ -68,14 +96,13 @@
   min-height: 44px;
   margin: -8px 0 0 -6px;
   padding-right: 10px;
-  color: var(--muted);
-  font-size: var(--fs-md);
+  color: var(--soft);
   font-weight: 600;
   text-decoration: none;
 }
 
 .back:hover {
-  color: var(--text);
+  color: var(--ink);
 }
 
 .tabbar {
@@ -92,9 +119,8 @@
   padding-bottom: env(safe-area-inset-bottom);
   /* Neprůhledné pozadí bez backdrop-filter a vlastní vrstva: rozmazání průhledné lišty
      Chrome na Androidu při scrollování nestíhá překreslovat (lišta bliká, mění vzhled
-     nebo na okamžik zmizí), hlavně nad mřížkou 3D karet v albu. */
-  background: var(--bg-2);
-  box-shadow: 0 -1px 0 rgb(255 255 255 / 0.05);
+     nebo na okamžik zmizí), hlavně nad mřížkou karet v albu. */
+  background: var(--hole);
   transform: translateZ(0);
   will-change: transform;
   backface-visibility: hidden;
@@ -105,52 +131,133 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  color: var(--muted);
+  gap: 5px;
+  color: var(--soft);
   text-decoration: none;
-  font-size: var(--fs-xs);
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 650;
 }
 
 .tabbar a:focus-visible {
   outline-offset: -4px;
-  border-radius: 16px;
 }
 
 .tabbar a.active {
-  color: var(--text);
+  color: var(--key);
 }
 
 .tabbar__icon {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 30px;
-  border-radius: 15px;
-  font-size: 1.05rem;
-  transition: background var(--dur) var(--ease-out);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  font-size: 1.15rem;
 }
 
-.tabbar a.active .tabbar__icon {
-  background: var(--tint-soft);
-  color: var(--tint);
-}
-
+/* počet neotevřených balíčků: číslo vedle ikony */
 .tabbar__badge {
-  position: absolute;
-  top: -3px;
-  left: 35px;
-  min-width: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
-  background: var(--tint);
-  color: var(--tint-ink);
-  font-size: 0.68rem;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
-  line-height: 18px;
-  text-align: center;
-  /* odděluje odznak od ikony */
-  box-shadow: 0 0 0 2px var(--bg-2);
+  font-size: 1rem;
+  font-weight: 800;
+  font-stretch: 80%;
+  line-height: 1;
+}
+
+/* Hlavní akce obrazovky: pruh přes celou šířku, který navazuje na dolní lištu. Musí být
+   poslední prvek obrazovky, pak nezakryje konec obsahu. */
+.action-bar {
+  position: sticky;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  z-index: 5;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-height: 64px;
+  margin: 20px calc(var(--gutter) * -1) 0;
+  padding: 8px var(--gutter);
+  background: var(--hole);
+}
+
+/* bez mezery pod lištou, a když je obsah kratší než okno, lišta stejně sedí dole */
+body:has(.action-bar) {
+  padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+}
+
+body:has(.action-bar) #view {
+  padding-bottom: 0;
+}
+
+.view-root:has(> .action-bar) {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--topbar-h) - var(--tabbar-h) - 8px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+.view-root > .action-bar {
+  margin-top: auto;
+}
+
+.view-root > :has(+ .action-bar) {
+  margin-bottom: 20px;
+}
+
+.action-bar > .btn {
+  flex: 1;
+}
+
+.action-bar > .btn--primary {
+  flex: 1.6;
+}
+
+/* trhací pruh v liště jde od kraje ke kraji, vedlejší akce je vedle něj */
+.action-bar:has(> .tear) {
+  align-items: flex-end;
+  gap: 0;
+  padding: 0;
+  background: linear-gradient(transparent 24px, var(--hole) 0);
+}
+
+.action-bar > .tear {
+  flex: 1;
+}
+
+.action-bar > .tear ~ .btn {
+  flex: none;
+  min-height: 58px;
+  border-radius: 0;
+  background: var(--raise);
+}
+
+/* --- Počítač: navigace ve sloupci vlevo, obsah využije šířku --------------------- */
+@media (min-width: 900px) {
+  :root {
+    --side: 92px;
+    --tabbar-h: 0px;
+    --topbar-h: 64px;
+    --gutter: 32px;
+  }
+
+  body {
+    padding-left: var(--side);
+  }
+
+  .tabbar {
+    top: 0;
+    right: auto;
+    width: var(--side);
+    height: auto;
+    grid-auto-flow: row;
+    grid-auto-rows: 72px;
+    grid-auto-columns: 1fr;
+    align-content: start;
+    padding: 64px 0 0;
+  }
+
+  .modes {
+    gap: 26px;
+  }
+
+  body.locked,
+  body.scanning {
+    --side: 0px;
+  }
 }

@@ -8,7 +8,7 @@
   place-items: center;
   padding: 24px;
   /* bez rozmazání pozadí: přes celou obrazovku by telefon zdržovalo */
-  background: rgb(6 7 11 / 0.78);
+  background: rgb(0 0 0 / 0.66);
   animation: fade-in var(--dur) var(--ease-out);
 }
 
@@ -24,9 +24,9 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 24px;
-  border-radius: var(--radius-lg);
-  background: var(--bg-2);
-  box-shadow: var(--shadow);
+  border-radius: var(--r-sheet);
+  background: var(--ground);
+  box-shadow: var(--lie);
 }
 
 .modal__box--wide {
@@ -44,7 +44,7 @@
   z-index: 3;
   display: flex;
   margin: -6px -6px -38px auto;
-  background: var(--surface-3);
+  background: var(--raise);
 }
 
 .modal__close + * > h2:first-child {
@@ -68,7 +68,7 @@
     width: 100%;
     max-height: calc(100dvh - env(safe-area-inset-top) - 28px);
     padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
     animation: sheet-in var(--dur-slow) var(--ease-out);
   }
 

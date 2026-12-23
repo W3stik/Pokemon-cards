@@ -8,12 +8,12 @@
   min-height: 46px;
   padding: 8px 18px;
   border: 0;
-  border-radius: 14px;
-  background: var(--surface-2);
-  color: var(--text);
+  border-radius: var(--r-ctl);
+  background: var(--raise);
+  color: var(--ink);
   font: inherit;
-  font-size: var(--fs-md);
-  font-weight: 650;
+  font-weight: 700;
+  font-stretch: 92%;
   line-height: 1.2;
   text-align: center;
   text-decoration: none;
@@ -33,14 +33,8 @@
 }
 
 .btn--primary {
-  background: var(--tint);
-  color: var(--tint-ink);
-}
-
-/* méně důležitá akce v barvě sady */
-.btn--tonal {
-  background: var(--tint-soft);
-  color: var(--tint);
+  background: var(--key);
+  color: var(--key-ink);
 }
 
 .btn--ghost {
@@ -54,65 +48,69 @@
   }
 
   .btn--primary:hover {
-    background: color-mix(in srgb, var(--tint) 86%, white);
-  }
-
-  .btn--tonal:hover {
-    background: color-mix(in srgb, var(--tint) 24%, transparent);
+    background: color-mix(in srgb, var(--key) 86%, white);
   }
 }
 
-/* jen ikona: kulaté tlačítko */
+/* jen ikona */
 .btn--icon {
   width: 44px;
   min-height: 44px;
   padding: 0;
-  border-radius: 50%;
 }
 
-/* Přepínač dvou až tří voleb (režim aplikace, přihlášení, provedení ve skeneru). Dotyková
-   plocha je celá výška, vidět je jen vnitřní pilulka. */
+/* Přepínač dvou až čtyř voleb (segment v ui/kit, přihlášení, provedení ve skeneru):
+   drážka, ve které leží vybraná volba. */
 .segment {
   display: flex;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.07);
+  border-radius: var(--r-ctl);
+  background: var(--hole);
 }
 
 .segment button {
-  position: relative;
-  z-index: 0;
+  display: flex;
   flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   min-height: 44px;
   padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
+  border: 3px solid var(--hole);
+  border-radius: calc(var(--r-ctl) + 1px);
   background: none;
-  color: var(--muted);
+  color: var(--soft);
   font: inherit;
-  font-size: var(--fs-sm);
+  font-size: 0.95rem;
   font-weight: 650;
+  font-stretch: 92%;
   white-space: nowrap;
   cursor: pointer;
-  transition: color var(--dur-fast);
-}
-
-.segment button::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 4px;
-  border-radius: inherit;
-  background: rgb(255 255 255 / 0.15);
-  opacity: 0;
-  transition: opacity var(--dur-fast);
 }
 
 .segment button:is([aria-pressed="true"], [aria-selected="true"]) {
-  color: var(--text);
+  background: var(--raise);
+  color: var(--ink);
 }
 
-.segment button:is([aria-pressed="true"], [aria-selected="true"])::before {
-  opacity: 1;
+/* Spřízněné akce v jednom pruhu (buttonGroup v ui/kit) */
+.btn-group {
+  display: flex;
+  gap: 2px;
+}
+
+.btn-group > .btn {
+  flex: 1 1 auto;
+  padding-inline: 10px;
+  border-radius: 0;
+  white-space: nowrap;
+}
+
+.btn-group > .btn:first-child {
+  border-radius: var(--r-ctl) 0 0 var(--r-ctl);
+}
+
+.btn-group > .btn:last-child {
+  border-radius: 0 var(--r-ctl) var(--r-ctl) 0;
 }
 
 /* Zaškrtávací pole jako přepínač */
@@ -273,7 +271,7 @@ body.locked .topbar {
   align-items: center;
   min-height: 32px;
   padding: 4px 12px;
-  border-radius: 999px;
+  border-radius: var(--r-ctl);
   background: var(--surface-2);
   font-size: var(--fs-sm);
   font-weight: 650;
@@ -289,8 +287,8 @@ body.locked .topbar {
 a.chip {
   min-height: 44px;
   padding: 4px 16px;
-  color: var(--tint);
-  background: var(--tint-soft);
+  color: var(--ink);
+  background: var(--raise);
   text-decoration: none;
 }
 
@@ -329,51 +327,21 @@ a.chip {
   line-height: 1.6;
 }
 
-/* Prázdná obrazovka: ikona, vysvětlení a jedna akce */
-.empty {
-  /* i uvnitř mřížky karet přes celou šířku */
-  grid-column: 1 / -1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  padding: 72px 16px;
-  text-align: center;
-}
-
-.empty p {
-  max-width: 34ch;
-  margin: 0;
-  color: var(--muted);
-  text-wrap: balance;
-}
-
-.empty__icon {
-  display: grid;
-  place-items: center;
-  width: 88px;
-  height: 88px;
-  border-radius: 50%;
-  background: var(--tint-soft);
-  color: var(--tint);
-  font-size: 1.75rem;
-}
-
-/* Hláška přes horní lištu: dole by zakrývala tlačítka otevírání a výběru balíčku. */
+/* Hláška pod horní lištou: přes lištu by zakryla přepínač režimu, dole hlavní akci. */
 .toast {
   position: fixed;
   left: 50%;
-  top: calc(env(safe-area-inset-top) + 6px);
+  top: calc(env(safe-area-inset-top) + var(--topbar-h) + 4px);
   z-index: 60;
+  pointer-events: none;
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100vw - 32px);
   padding: 11px 20px;
-  border-radius: 23px;
-  background: var(--surface-3);
-  color: var(--text);
-  font-size: var(--fs-md);
-  font-weight: 600;
+  border-radius: var(--r-ctl);
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 650;
   text-align: center;
   text-wrap: balance;
   box-shadow: var(--shadow);
@@ -434,8 +402,8 @@ a.chip {
   min-height: 46px;
   padding: 6px 14px;
   border: 1px solid transparent;
-  border-radius: 14px;
-  background-color: var(--surface-2);
+  border-radius: var(--r-ctl);
+  background-color: var(--hole);
   color: var(--text);
   font: inherit;
   /* pod 16 px iPhone stránku při psaní přiblíží */
@@ -456,7 +424,7 @@ a.chip {
 .field select {
   appearance: none;
   padding-right: 32px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a5adc2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c4c8d0' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E");
   background-position: right 9px center;
   background-size: 18px;
   background-repeat: no-repeat;

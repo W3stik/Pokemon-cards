@@ -237,7 +237,7 @@ body.scanning .tabbar {
   aspect-ratio: 245 / 337;
   border-radius: 4.5% / 3.2%;
   background: var(--surface-2);
-  box-shadow: 0 6px 16px rgb(0 0 0 / 0.45);
+  box-shadow: var(--lie);
 }
 
 .real-tile__img--missing {
