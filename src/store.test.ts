@@ -201,3 +201,113 @@ describe("Moje karty (naskenované skutečné karty)", () => {
     expect(store.parseBackup(JSON.stringify({ version: 1, collection: {}, real: { "x-1|normal": 2, "x-2|holo": 1, "x-3|reverse": -1 } })).real).toEqual({ "x-1|normal": 2 });
   });
 });
+
+describe("nová pole stavu a starší zálohy", () => {
+  // stav tak, jak ho ukládala verze před směnou a vitrínou
+  const old = {
+    version: 1,
+    packs: { me1: 2 },
+    collection: { "me1-1|normal": 3, "me1-2|reverse": 1 },
+    firstSeen: { "me1-1": 1700000000000, "me1-2": 1700000000001 },
+    opened: { me1: 4 },
+    godPacks: { me2pt5: 1 },
+    history: [{ setId: "me1", at: 5, cards: [{ id: "me1-1", variant: "normal" }] }],
+    hallOfFame: [{ setId: "me2pt5", at: 4, cards: [{ id: "me2pt5-200", variant: "normal" }], god: true }],
+    shelf: { me1: [{ cards: [{ id: "me1-1", variant: "normal" }] }] },
+    sealed: { me1: [{ cards: [{ id: "me1-2", variant: "reverse" }] }] },
+    real: { "sv08-057|normal": 2 },
+  };
+
+  it("stará záloha se načte beze změny, nová pole jsou prázdná", () => {
+    expect(store.parseBackup(JSON.stringify(old))).toEqual({ ...old, traded: { out: {}, in: {} }, showcase: [] });
+  });
+
+  it("pole z novější verze přežijí načtení, změnu i zálohu", () => {
+    store.importState(JSON.stringify({ ...old, wishes: { "me1-9": 1 }, note: "text", flag: false }));
+    store.addPacks("me1", 1);
+    expect(JSON.parse(storage.get(KEY)!)).toMatchObject({ wishes: { "me1-9": 1 }, note: "text", flag: false, packs: { me1: 3 } });
+    expect(store.parseBackup(store.exportState())).toMatchObject({ wishes: { "me1-9": 1 }, note: "text" });
+  });
+
+  it("neznámá pole předchozí sbírky po nahrazení ani smazání nezůstanou", () => {
+    store.importState(JSON.stringify({ ...old, wishes: { "me1-9": 1 } }));
+    store.importState(JSON.stringify(old));
+    expect(store.getState()).not.toHaveProperty("wishes");
+    store.importState(JSON.stringify({ ...old, wishes: { "me1-9": 1 } }));
+    store.resetState();
+    expect(store.getState()).not.toHaveProperty("wishes");
+  });
+
+  it("příliš velké nebo podivné neznámé pole se vynechá, sbírka zůstane", () => {
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    const s = store.sanitize({ ...old, big: "x".repeat(300_000), cyclic, fn: () => 1, ok: [1] });
+    expect(s).toEqual({ ...old, traded: { out: {}, in: {} }, showcase: [], ok: [1] });
+    const proto = store.parseBackup('{"version":1,"collection":{},"__proto__":{"polluted":1}}');
+    expect((proto as unknown as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it("z knihy směn převezme jen platné položky", () => {
+    const s = store.sanitize({ ...old, traded: { out: { "me1-1|normal": 2, "me1-1": 1, "me1-3|normal": -1 }, in: "x" } });
+    expect(s.traded).toEqual({ out: { "me1-1|normal": 2 }, in: {} });
+    expect(store.pulledCounts(s)).toEqual({ "me1-1|normal": 5, "me1-2|reverse": 1 });
+  });
+});
+
+describe("vitrína", () => {
+  const game = { from: "game" as const, id: "me1-1", variant: "normal" as const };
+  const real = { from: "real" as const, id: "sv08-057", variant: "normal" as const };
+  beforeEach(() =>
+    store.importState(JSON.stringify({ version: 1, collection: { "me1-1|normal": 1, "me1-2|reverse": 1 }, real: { "sv08-057|normal": 1 } })),
+  );
+  const page = () => store.getState().showcase.map((c) => [c.slot, c.id]);
+
+  it("vystaví jen kartu, kterou hráč má, a na platné místo", () => {
+    expect(store.setShowcase(4, game)).toBe(true);
+    expect(store.setShowcase(0, real)).toBe(true);
+    expect(store.setShowcase(1, { ...game, variant: "reverse" })).toBe(false);
+    expect(store.setShowcase(1, { ...real, from: "game" })).toBe(false);
+    for (const slot of [-1, 9, 1.5]) expect(store.setShowcase(slot, game)).toBe(false);
+    expect(store.getState().showcase).toEqual([{ slot: 0, ...real }, { slot: 4, ...game }]);
+  });
+
+  it("stejná karta je na stránce jednou, obsazené místo se nahradí nebo prohodí", () => {
+    store.setShowcase(0, game);
+    store.setShowcase(3, game);
+    expect(page()).toEqual([[3, "me1-1"]]);
+    store.setShowcase(3, real);
+    expect(page()).toEqual([[3, "sv08-057"]]);
+    store.setShowcase(5, game);
+    store.moveShowcase(5, 3);
+    expect(page()).toEqual([[3, "me1-1"], [5, "sv08-057"]]);
+    store.moveShowcase(3, 8);
+    store.moveShowcase(1, 2);
+    expect(page()).toEqual([[5, "sv08-057"], [8, "me1-1"]]);
+    store.removeShowcase(8);
+    expect(page()).toEqual([[5, "sv08-057"]]);
+  });
+
+  it("karta, kterou hráč už nemá, z vitríny zmizí", () => {
+    store.setShowcase(0, game);
+    store.setShowcase(1, real);
+    store.addReal("sv08-057", "normal", -1);
+    expect(page()).toEqual([[0, "me1-1"]]);
+  });
+
+  it("ze zálohy převezme jen platná místa", () => {
+    const s = store.sanitize({
+      version: 1,
+      collection: { "me1-1|normal": 1, "me1-2|reverse": 1 },
+      showcase: [
+        { slot: 7, from: "game", id: "me1-2", variant: "reverse" },
+        { slot: 2, ...game },
+        { slot: 2, from: "game", id: "me1-2", variant: "reverse" },
+        { slot: 3, ...game },
+        { slot: 4, ...real },
+        { slot: 12, ...game },
+        "x",
+      ],
+    });
+    expect(s.showcase).toEqual([{ slot: 2, ...game }, { slot: 7, from: "game", id: "me1-2", variant: "reverse" }]);
+  });
+});

@@ -126,6 +126,16 @@ describe("synchronizace po přihlášení", () => {
     expect(sync.firstSyncAction(a, b)).toBe("ask");
   });
 
+  it("chybějící a prázdné nové pole není rozdíl, vyplněné ano", () => {
+    const a = filled();
+    const { traded: _traded, showcase: _showcase, ...older } = a;
+    expect(sync.firstSyncAction(a, older as typeof a)).toBe("same");
+    expect(sync.firstSyncAction(older as typeof a, a)).toBe("same");
+    expect(sync.firstSyncAction(a, { ...a, wishes: {} } as typeof a)).toBe("same");
+    expect(sync.firstSyncAction(a, { ...a, traded: { out: { "me1-1|normal": 1 }, in: {} } })).toBe("ask");
+    expect(sync.firstSyncAction(a, { ...a, wishes: { x: 0 } } as typeof a)).toBe("ask");
+  });
+
   it("čas z databáze v jiném zápisu je pořád stejný okamžik", () => {
     expect(sync.sameTime("2026-10-22T10:00:00.12+00:00", "2026-10-22T10:00:00.120Z")).toBe(true);
     expect(sync.sameTime("2026-10-22T10:00:01+00:00", "2026-10-22T10:00:00.000Z")).toBe(false);

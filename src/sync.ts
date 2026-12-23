@@ -68,11 +68,19 @@ function setStatus(next: SyncStatus) {
 /** Stejný okamžik: aplikace posílá čas jako „…Z“, databáze ho vrací jako „…+00:00“. */
 export const sameTime = (a: string, b: string | null) => b !== null && Date.parse(a) === Date.parse(b);
 
-/** Stejný obsah bez ohledu na pořadí klíčů (databáze jsonb si je řadí po svém, v seznamech pořadí platí). */
-function sameContent(a: unknown, b: unknown): boolean {
+const isBlank = (v: unknown): boolean => v === null || v === undefined || (typeof v === "object" && Object.values(v).every(isBlank));
+
+/**
+ * Stejný obsah bez ohledu na pořadí klíčů (databáze jsonb si je řadí po svém, v seznamech pořadí platí).
+ * Pole stavu, které chybí, je totéž co prázdné: po přidání nového pole by se jinak
+ * aplikace ptala, kterou sbírku nechat, i když se v ničem neliší.
+ */
+function sameContent(x: object, y: object): boolean {
+  const filled = (o: object) => Object.fromEntries(Object.entries(o).filter(([, v]) => !isBlank(v)));
+  const [a, b] = [filled(x), filled(y)];
   const ordered = (_key: string, value: unknown) =>
     value && typeof value === "object" && !Array.isArray(value)
-      ? Object.fromEntries(Object.entries(value).sort(([x], [y]) => (x < y ? -1 : 1)))
+      ? Object.fromEntries(Object.entries(value).sort(([p], [q]) => (p < q ? -1 : 1)))
       : value;
   return JSON.stringify(a, ordered) === JSON.stringify(b, ordered);
 }

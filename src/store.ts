@@ -16,6 +16,25 @@ export interface PullRecord {
   god?: true;
 }
 
+/** Kolik kusů odešlo a přišlo směnou duplikátů (klíč „id karty|provedení“). */
+export interface TradeLedger {
+  out: Record<string, number>;
+  in: Record<string, number>;
+}
+
+/** Odkud je karta ve vitríně: ze hry (`collection`), nebo skutečná (`real`). */
+export type ShowcaseSource = "game" | "real";
+export interface ShowcaseCard {
+  from: ShowcaseSource;
+  id: string;
+  variant: Variant;
+}
+export interface ShowcaseSlot extends ShowcaseCard {
+  /** Místo na stránce 0–8 (po řádcích 3 × 3). */
+  slot: number;
+}
+export const SHOWCASE_SLOTS = 9;
+
 export interface GameState {
   version: 1;
   /** Neotevřené balíčky podle sady. */
@@ -41,6 +60,10 @@ export interface GameState {
    * Jiná id než `collection` (ta jsou z pokemon-tcg-data) a s hrou se nemíchají.
    */
   real: Record<string, number>;
+  /** Směny duplikátů; měřák štěstí podle nich pozná, co z balíčků opravdu padlo. */
+  traded: TradeLedger;
+  /** Vitrína: nejvýš devět vystavených karet, seřazené podle místa. */
+  showcase: ShowcaseSlot[];
 }
 
 const KEY = "pokemon-packs:state:v1";
@@ -60,6 +83,8 @@ const empty = (): GameState => ({
   shelf: {},
   sealed: {},
   real: {},
+  traded: { out: {}, in: {} },
+  showcase: [],
 });
 
 // --- Kontrola stavu ----------------------------------------------------------
@@ -106,6 +131,53 @@ function packLists(v: unknown): Record<string, SealedPack[]> {
   return out;
 }
 
+/** Vitrína: platná místa bez opakování a jen s kartami, které hráč pořád má. */
+function showcaseSlots(v: unknown, owned: Pick<GameState, "collection" | "real">): ShowcaseSlot[] {
+  if (!Array.isArray(v)) return [];
+  const slots = new Map<number, ShowcaseSlot>();
+  const shown = new Set<string>();
+  for (const c of v) {
+    if (!isObject(c) || typeof c.id !== "string" || !isVariant(c.variant) || !isSlot(c.slot)) continue;
+    if (c.from !== "game" && c.from !== "real") continue;
+    const card: ShowcaseSlot = { slot: c.slot, from: c.from, id: c.id, variant: c.variant };
+    if (slots.has(card.slot) || shown.has(cardOf(card)) || !isOwned(owned, card)) continue;
+    slots.set(card.slot, card);
+    shown.add(cardOf(card));
+  }
+  return [...slots.values()].sort((a, b) => a.slot - b.slot);
+}
+
+const isSlot = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < SHOWCASE_SLOTS;
+const cardOf = (c: ShowcaseCard) => `${c.from}:${c.id}|${c.variant}`;
+const isOwned = (s: Pick<GameState, "collection" | "real">, c: ShowcaseCard) =>
+  Boolean((c.from === "game" ? s.collection : s.real)[collectionKey(c.id, c.variant)]);
+
+/** Kolik znaků smí mít dohromady pole, která tahle verze nezná. */
+const UNKNOWN_LIMIT = 200_000;
+
+/**
+ * Pole, která tahle verze nezná (zapsala je novější verze na jiném zařízení): nechají se
+ * beze změny, jinak by je další uložení a synchronizace smazaly i v účtu. Jen obyčejný
+ * JSON a jen do rozumné velikosti; co se nevejde, se vynechá.
+ */
+function unknownFields(raw: Json): Json {
+  const known = empty() as unknown as Json;
+  const out: Json = {};
+  let left = UNKNOWN_LIMIT;
+  for (const [key, value] of Object.entries(raw)) {
+    if (Object.hasOwn(known, key) || key === "__proto__" || key.length > 64) continue;
+    try {
+      const json = JSON.stringify(value);
+      if (json === undefined || json.length > left) continue;
+      left -= json.length;
+      out[key] = JSON.parse(json);
+    } catch {
+      // není to JSON (cyklus, příliš hluboké zanoření)
+    }
+  }
+  return out;
+}
+
 /** Převede neznámá data na platný stav hry; když to vůbec není stav hry, vyhodí chybu. */
 export function sanitize(raw: unknown): GameState {
   if (!isObject(raw) || raw.version !== 1 || !isObject(raw.collection)) {
@@ -127,10 +199,14 @@ export function sanitize(raw: unknown): GameState {
         })
       : [];
   const history = records(raw.history);
+  const collection = numbers(raw.collection, isCount, isCollectionKey);
+  const real = numbers(raw.real, isCount, isCollectionKey);
+  const traded = isObject(raw.traded) ? raw.traded : {};
   return {
+    ...unknownFields(raw),
     version: 1,
     packs,
-    collection: numbers(raw.collection, isCount, isCollectionKey),
+    collection,
     firstSeen: numbers(raw.firstSeen, isTime),
     opened: numbers(raw.opened, isCount),
     godPacks: numbers(raw.godPacks, isCount),
@@ -141,7 +217,12 @@ export function sanitize(raw: unknown): GameState {
       .slice(0, HALL_LIMIT),
     shelf: packLists(raw.shelf),
     sealed,
-    real: numbers(raw.real, isCount, isCollectionKey),
+    real,
+    traded: {
+      out: numbers(traded.out, isCount, isCollectionKey),
+      in: numbers(traded.in, isCount, isCollectionKey),
+    },
+    showcase: showcaseSlots(raw.showcase, { collection, real }),
   };
 }
 
@@ -177,10 +258,13 @@ function save() {
 /**
  * Každá změna nejdřív načte aktuální uložený stav, takže aplikace otevřená
  * ve dvou oknech (např. nainstalovaná a v prohlížeči) si nepřepíše karty.
+ * Když `fn` vyhodí chybu (musí to být dřív, než něco změní), nic se neuloží.
  */
 function mutate<T>(fn: (s: GameState) => T): T {
   if (!storageBroken) state = readStored() ?? state;
   const result = fn(state);
+  // karta, kterou hráč už nemá, zmizí i z vitríny
+  if (state.showcase.some((c) => !isOwned(state, c))) state.showcase = state.showcase.filter((c) => isOwned(state, c));
   save();
   return result;
 }
@@ -332,6 +416,87 @@ export function realCounts(cardId: string): Partial<Record<Variant, number>> {
   return out;
 }
 
+// --- Směna duplikátů -----------------------------------------------------------
+// Pravidla a ceny jsou v trade.ts; tady je jen zápis a pojistka, že nezmizí poslední kus.
+
+export type TradeErrorCode =
+  | "unknown_card" // kartu, kterou hráč chce, aplikace nezná
+  | "already_owned" // chtěnou kartu už má
+  | "no_price" // chtěná karta nemá cenu
+  | "empty_offer" // nic nenabízí
+  | "offer_no_price" // nabízená karta nemá cenu nebo ji aplikace nezná
+  | "not_enough_copies" // nabízí víc kusů, než má navíc (poslední kus zůstává)
+  | "too_little"; // nabídka na kartu nestačí
+
+export class TradeError extends Error {
+  constructor(public code: TradeErrorCode) {
+    super(code);
+  }
+}
+
+/**
+ * Vymění nabídnuté kusy za jeden kus karty (normální provedení) jedním uložením.
+ * `verify` dostane čerstvě načtený stav a chybou TradeError směnu zastaví; pak se nic nezmění.
+ */
+export function recordTrade(wantedId: string, offer: Record<string, number>, verify: (s: GameState) => void) {
+  mutate((s) => {
+    verify(s);
+    const items = Object.entries(offer);
+    if (items.length === 0) throw new TradeError("empty_offer");
+    if (items.some(([key, n]) => !isCount(n) || n >= (s.collection[key] ?? 0))) throw new TradeError("not_enough_copies");
+    const add = (r: Record<string, number>, key: string, n: number) => (r[key] = (r[key] ?? 0) + n);
+    for (const [key, n] of items) {
+      s.collection[key] -= n;
+      add(s.traded.out, key, n);
+    }
+    const key = collectionKey(wantedId, "normal");
+    add(s.collection, key, 1);
+    add(s.traded.in, key, 1);
+    s.firstSeen[wantedId] ??= Date.now();
+  });
+}
+
+/** Kolik kusů opravdu padlo z balíčků: sbírka bez směn. Z toho počítá měřák štěstí (luck.ts). */
+export function pulledCounts(s: GameState = state): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const key of new Set([...Object.keys(s.collection), ...Object.keys(s.traded.out)])) {
+    const n = (s.collection[key] ?? 0) - (s.traded.in[key] ?? 0) + (s.traded.out[key] ?? 0);
+    if (n > 0) out[key] = n;
+  }
+  return out;
+}
+
+// --- Vitrína --------------------------------------------------------------------
+
+/** Vystaví kartu na místo 0–8 (co tam bylo, nahradí). Vystavená karta se jen přesune. Vrací false, když ji hráč nemá. */
+export function setShowcase(slot: number, card: ShowcaseCard): boolean {
+  return mutate((s) => {
+    if (!isSlot(slot) || !isOwned(s, card)) return false;
+    const { from, id, variant } = card;
+    s.showcase = [...s.showcase.filter((c) => c.slot !== slot && cardOf(c) !== cardOf(card)), { slot, from, id, variant }].sort(
+      (a, b) => a.slot - b.slot,
+    );
+    return true;
+  });
+}
+
+/** Přesune kartu na jiné místo; když je obsazené, karty se prohodí. */
+export function moveShowcase(from: number, to: number) {
+  if (!isSlot(from) || !isSlot(to) || from === to) return;
+  mutate((s) => {
+    if (!s.showcase.some((c) => c.slot === from)) return;
+    s.showcase = s.showcase
+      .map((c) => (c.slot === from ? { ...c, slot: to } : c.slot === to ? { ...c, slot: from } : c))
+      .sort((a, b) => a.slot - b.slot);
+  });
+}
+
+export function removeShowcase(slot: number) {
+  mutate((s) => {
+    s.showcase = s.showcase.filter((c) => c.slot !== slot);
+  });
+}
+
 export function exportState(): string {
   return JSON.stringify(state, null, 1);
 }
@@ -347,12 +512,18 @@ export function parseBackup(json: string): GameState {
   return sanitize(raw);
 }
 
+/** Nahradí celý stav; pole neznámá této verzi nesmí po předchozím hráči zůstat. */
+function replaceState(s: GameState, next: GameState) {
+  for (const key of Object.keys(s)) delete (s as unknown as Json)[key];
+  Object.assign(s, next);
+}
+
 /** Nahradí celý stav zálohou. */
 export function importState(backup: string | GameState) {
   const next = typeof backup === "string" ? parseBackup(backup) : sanitize(backup);
-  mutate((s) => Object.assign(s, next));
+  mutate((s) => replaceState(s, next));
 }
 
 export function resetState() {
-  mutate((s) => Object.assign(s, empty()));
+  mutate((s) => replaceState(s, empty()));
 }
