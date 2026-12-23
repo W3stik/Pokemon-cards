@@ -16,3 +16,20 @@ export function parseTcgdexPricing(pricing) {
   };
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined));
 }
+
+/**
+ * Průměry Cardmarketu za 7 a 30 dní ke stejnému provedení jako `eur` / `eurReverse` výše.
+ * Zvlášť, ať nejsou v prices.json: potřebuje je jen album Moje karty.
+ */
+export function parseTcgdexAverages(pricing) {
+  const cm = pricing?.cardmarket ?? {};
+  // bez ceny normálního provedení se `eur` bere z holo, průměr tedy taky
+  const main = num(cm.trend) ?? num(cm.avg) ? "" : "-holo";
+  const out = {
+    eur7: num(cm[`avg7${main}`]),
+    eur30: num(cm[`avg30${main}`]),
+    eurReverse7: num(cm["avg7-holo"]),
+    eurReverse30: num(cm["avg30-holo"]),
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined));
+}

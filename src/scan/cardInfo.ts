@@ -1,10 +1,12 @@
 // Cena a provedení skutečné karty živě z TCGdex (po jedné kartě), s mezipamětí
 // v localStorage na den – album Moje karty i skener se ptají opakovaně na stejné karty.
 import type { CardPrice } from "../prices";
-import { parseTcgdexPricing } from "../tcgdexPricing.js";
+import { parseTcgdexAverages, parseTcgdexPricing, type PriceAverages } from "../tcgdexPricing.js";
 
 export interface CardInfo {
   price?: CardPrice;
+  /** Průměry za 7 a 30 dní (pohyb ceny, priceMove.ts); údaje stažené dřív je nemají. */
+  averages?: PriceAverages;
   /** Vyšla karta jako reverse holo? (undefined = TCGdex to neuvádí) */
   reverse?: boolean;
   /** Kdy se údaj stáhl (ms). */
@@ -73,7 +75,10 @@ export function cardInfo(id: string): Promise<CardInfo | undefined> {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const card = (await res.json()) as { pricing?: unknown; variants?: { reverse?: boolean } };
         const info: CardInfo = { at: Date.now() };
-        if (card.pricing) info.price = { ...parseTcgdexPricing(card.pricing), source: "tcgdex" };
+        if (card.pricing) {
+          info.price = { ...parseTcgdexPricing(card.pricing), source: "tcgdex" };
+          info.averages = parseTcgdexAverages(card.pricing);
+        }
         if (typeof card.variants?.reverse === "boolean") info.reverse = card.variants.reverse;
         load()[id] = info;
         save();
