@@ -220,13 +220,14 @@ try {
   await page.waitForSelector(".shelf__slot");
   check(JSON.stringify(await shelfOf()) === JSON.stringify(shelf), "regál po obnovení stránky zůstal stejný");
   check((await page.locator(".shelf__slot .packthumb").count()) === 10, "balíčky na regálu jsou lehké náhledy");
-  // Znamení vzácné karty: na podstrčeném regálu se ozve jen balíček, který ji má (SIR a výš, Illustration Rare mlčí), a po vybrání hned
+  // Jiskřička: na podstrčeném regálu ji má jen balíček se SIR (136) a zlatou kartou (141), Illustration Rare (104) ne
   const putShelf = async (packs) => {
     const before = await page.evaluate((next) => {
       const key = "pokemon-packs:state:v1";
       const s = JSON.parse(localStorage.getItem(key));
       const [setId, old] = Object.entries(s.shelf)[0];
-      s.shelf[setId] = next ?? old.map((_, i) => ({ cards: [{ id: `${setId}-${i === 2 ? 141 : i === 5 ? 104 : i + 1}`, variant: "normal" }] }));
+      const cards = { 2: 141, 5: 104, 7: 136 };
+      s.shelf[setId] = next ?? old.map((_, i) => ({ cards: [{ id: `${setId}-${cards[i] ?? i + 1}`, variant: "normal" }] }));
       localStorage.setItem(key, JSON.stringify(s));
       return old;
     }, packs);
@@ -235,20 +236,8 @@ try {
     return before;
   };
   const realShelf = await putShelf(null);
-  await page.evaluate(() => {
-    window.moved = [];
-    const animate = Element.prototype.animate;
-    Element.prototype.animate = function (...args) {
-      if (this.classList.contains("omen")) window.moved.push([...document.querySelectorAll(".omen")].indexOf(this));
-      return animate.apply(this, args);
-    };
-  });
-  const omens = (timeout) => page.waitForFunction(() => window.moved.length > 0, null, { timeout }).then(() => page.evaluate(() => window.moved.splice(0)), () => []);
-  const alone = [...(await omens(8000)), ...(await omens(8000))];
-  check(alone.length > 0 && alone.every((i) => i === 2), "na regálu se ozve jen balíček se SIR nebo vzácnější kartou");
-  await page.waitForTimeout(1600);
-  await page.locator(".shelf__slot").nth(2).click();
-  check((await omens(3000)).includes(2), "vybraný balíček se vzácnou kartou se ozve hned");
+  const sparks = await page.locator(".shelf__slot").evaluateAll((els) => els.flatMap((el, i) => (el.querySelector(".pack3d__twinkle") ? [i] : [])));
+  check(sparks.join() === "2,7", "jiskřičku na regálu má jen balíček se SIR nebo vzácnější kartou");
   await putShelf(realShelf);
   await page.locator(".shelf__slot").nth(2).click();
   check((await page.locator(".shelf__slot.has-model .packgl canvas").count()) === 1, "vybraný balíček na regálu je 3D model");

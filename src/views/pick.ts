@@ -4,10 +4,9 @@ import { t } from "../i18n";
 import { packProfile } from "../odds";
 import { fromSealed, hintLevel, openPack, toSealed } from "../pack";
 import { getState, pickFromShelf, type SealedPack, setShelf } from "../store";
-import type { Card, SetInfo } from "../types";
+import type { Card, PulledCard, SetInfo } from "../types";
 import { h, toast } from "../ui/dom";
 import { openButton } from "../ui/kit";
-import { GLINT_AT, omen, omenMs, type Omen } from "../ui/omen";
 import { PACK_RATIO, packRatio, packThumb } from "../ui/pack";
 import { createPackModel, type PackModel, preparePack } from "../ui/packModel";
 import { backLink } from "../ui/parts";
@@ -15,8 +14,13 @@ import { sfxPick, unlockAudio } from "../ui/sfx";
 import { setFacts, showOdds } from "./shop";
 
 const SHELF_SIZE = 10;
-/** Nejmenší odstup dvou znamení (ms), ať se balíčky neozývají naráz. */
-const OMEN_GAP = 1100;
+
+/** Jiskřička na regálu: jen SIR (zlatá) a vzácnější (duhová). Illustration / Ultra Rare
+    je skoro v každém pátém balíčku, ty se neprozradí. */
+const shelfHint = (cards: PulledCard[]) => {
+  const level = hintLevel(cards);
+  return level >= 2 ? level : 0;
+};
 
 export async function renderPick(root: HTMLElement, setId?: string) {
   const sets = await loadSets();
@@ -51,40 +55,8 @@ export async function renderPick(root: HTMLElement, setId?: string) {
   };
 
   // Sloty se vytvoří jednou; výběr jen přepíná třídu, aby se animace nerestartovaly.
-  const omens: Omen[] = [];
-  const slots = (getState().shelf[set.id] ?? []).map((pack, i) => {
-    const { el, sign } = slot(set, pack, byId, i, () => select(i));
-    omens[i] = sign;
-    return el;
-  });
+  const slots = (getState().shelf[set.id] ?? []).map((pack, i) => slot(set, pack, byId, i, () => select(i)));
   grid.append(...slots);
-
-  // Balíček se vzácnou kartou se občas ozve (ui/omen.ts), a hned po vybrání taky.
-  let lastOmen = 0;
-  const react = (i: number) => {
-    const sign = omens[i];
-    const { level } = sign;
-    if (!level) return;
-    // balíček vybraný uprostřed znamení ho nejdřív dokončí
-    if (sign.busy()) {
-      setTimeout(() => root.isConnected && omens[i] === sign && !sign.busy() && react(i), sign.busy() + 60);
-      return;
-    }
-    lastOmen = performance.now();
-    sign.react();
-    if (shown === i) model?.glint(level, omenMs(level) * GLINT_AT[level], omenMs(level) * 0.6);
-  };
-  const watch = (i: number, wait: number) => {
-    const sign = omens[i];
-    if (!sign.level) return;
-    setTimeout(() => {
-      // jiná obrazovka, nebo je na místě už nový balíček
-      if (!root.isConnected || omens[i] !== sign) return;
-      if (performance.now() - lastOmen < OMEN_GAP) return watch(i, OMEN_GAP);
-      if (!document.hidden) react(i);
-      watch(i, sign.pause());
-    }, wait);
-  };
 
   // Vybraný balíček se ukáže jako skutečný 3D model (WebGL), stejný jako při otevírání;
   // jeden model pro celý regál, při výběru jiného balíčku se jen přesune a resetuje.
@@ -98,10 +70,12 @@ export async function renderPick(root: HTMLElement, setId?: string) {
       model?.el.remove();
       return;
     }
+    const pack = getState().shelf[set.id]?.[i];
+    const hint = pack ? shelfHint(fromSealed(pack, byId) ?? []) : 0;
     // Klepnutí jde na tlačítko slotu (model dotyky nebere), roztržení se tu nespouští.
-    if (model?.usable()) model.reset({ onTear: () => undefined });
-    else if (model !== null) model = createPackModel(set, { onTear: () => undefined, alive: () => root.isConnected });
-    if (!model) return react(i);
+    if (model?.usable()) model.reset({ hint, onTear: () => undefined });
+    else if (model !== null) model = createPackModel(set, { hint, onTear: () => undefined, alive: () => root.isConnected });
+    if (!model) return;
     // Obal 3D modelu stejně vysoký jako náhled: model zabírá 84 % výšky svého obdélníku
     // (poměr 0,62), náhled je vysoký jako balíček s poměrem PACK_RATIO (širší je nižší).
     const thumbRatio = Math.max(packRatio(set.id), PACK_RATIO);
@@ -109,12 +83,11 @@ export async function renderPick(root: HTMLElement, setId?: string) {
     // náhled zůstane, dokud není model hotový: výměna pak není vidět
     const el = model.el;
     el.style.visibility = "hidden";
-    omens[i].el.append(el);
+    slots[i].append(el);
     void model.ready.then(() => {
       if (shown !== i) return;
       el.style.visibility = "";
       slots[i].classList.add("has-model");
-      react(i);
     });
   };
 
@@ -145,12 +118,10 @@ export async function renderPick(root: HTMLElement, setId?: string) {
     toast(t.pick.taken(set.name));
     // Na uvolněné místo přijde nový balíček.
     const fresh = slot(set, replacement, byId, index, () => select(index));
-    fresh.el.classList.add("shelf__slot--new");
+    fresh.classList.add("shelf__slot--new");
+    slots[index].replaceWith(fresh);
+    slots[index] = fresh;
     select(null);
-    slots[index].replaceWith(fresh.el);
-    slots[index] = fresh.el;
-    omens[index] = fresh.sign;
-    watch(index, fresh.sign.pause());
   };
 
   // Tlačítko až s vybraným balíčkem, do té doby lišta radí, co udělat.
@@ -162,7 +133,6 @@ export async function renderPick(root: HTMLElement, setId?: string) {
 
   refreshOwned();
   renderActions();
-  omens.forEach((sign, i) => watch(i, 900 + Math.random() * sign.pause() * 0.6));
   root.append(
     h(
       "section",
@@ -183,13 +153,15 @@ function slot(
   byId: Map<string, Card>,
   index: number,
   onSelect: () => void,
-): { el: HTMLElement; sign: Omen } {
+): HTMLElement {
   const cards = fromSealed(pack, byId) ?? [];
   // Každý balíček se pohupuje jinak, aby regál nepůsobil strojově.
-  const thumb = packThumb(set);
-  const sway = h("div", { class: "shelf__sway", style: `--sway-delay: ${-((index * 1.7) % 5)}s` }, thumb);
-  const sign = omen(hintLevel(cards), thumb, sway);
   const el = h(
+    "div",
+    { class: "shelf__sway", style: `--sway-delay: ${-((index * 1.7) % 5)}s` },
+    packThumb(set, { hint: shelfHint(cards) }),
+  );
+  return h(
     "button",
     {
       class: "shelf__slot",
@@ -197,7 +169,6 @@ function slot(
       "aria-label": t.pick.slot(index + 1),
       onclick: onSelect,
     },
-    sign.el,
+    el,
   );
-  return { el, sign };
 }

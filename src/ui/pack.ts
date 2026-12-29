@@ -94,11 +94,11 @@ function rememberRatio(setId: string, ratio: number) {
 
 /**
  * Lehký náhled balíčku pro seznamy (obchod, inventář, regál): jen fotka s nakláněním
- * a odleskem pod kurzorem. 3D model z CSS
+ * a odleskem pod kurzorem, na regálu i s tajnou jiskřičkou (`hint`). 3D model z CSS
  * vrstev u desítek balíčků naráz zatěžoval telefon; skutečný 3D model (WebGL) má
  * vybraný balíček na regálu a balíček při otevírání.
  */
-export function packThumb(set: SetInfo): HTMLElement {
+export function packThumb(set: SetInfo, opts: { hint?: number } = {}): HTMLElement {
   const art = packArtUrl(set.id);
   const ratio = packRatio(set.id);
   const fallback = () =>
@@ -118,6 +118,7 @@ export function packThumb(set: SetInfo): HTMLElement {
     el.append(fallback());
   }
   el.append(h("div", { class: "packthumb__glare" }));
+  if (opts.hint) el.append(twinkle(opts.hint));
   enableTilt(el, { gyro: false });
   return el;
 }

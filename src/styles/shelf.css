@@ -188,50 +188,6 @@ h1 + h2:has(+ .own-list) {
   }
 }
 
-/* Znamení vzácné karty (ui/omen.ts): balíček se zavrtí, přejede po něm lesk a vylétnou hvězdy.
-   Obaluje náhled i 3D model, takže se hýbou stejně. */
-.omen {
-  position: relative;
-  transform-origin: 50% 100%;
-  /* hvězdy zůstanou za obalem, ale nad regálem */
-  isolation: isolate;
-}
-
-.omen__sheen {
-  position: absolute;
-  inset: -5% auto -5% 0;
-  width: 60%;
-  transform: skewX(-18deg);
-  background: linear-gradient(90deg, transparent, rgb(255 190 40 / 0.85) 38%, #fff6d6 50%, rgb(255 190 40 / 0.85) 62%, transparent);
-  opacity: 0;
-  pointer-events: none;
-}
-
-.omen__sheen--3 {
-  width: 95%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgb(255 90 210 / 0.8) 20%,
-    rgb(255 205 60 / 0.85) 36%,
-    #fff 50%,
-    rgb(70 225 170 / 0.85) 62%,
-    rgb(70 170 255 / 0.8) 80%,
-    transparent
-  );
-}
-
-.omen__star {
-  position: absolute;
-  z-index: -1;
-  top: 8%;
-  width: calc(var(--size) * 100%);
-  aspect-ratio: 1;
-  margin-left: calc(var(--size) * -50%);
-  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
-  pointer-events: none;
-}
-
 /* Vybraný balíček: 3D model (WebGL) přes náhled, obal stejně vysoký. Dotyky jdou
    na tlačítko slotu, model je jen ukazuje. */
 .shelf__slot .packgl {
