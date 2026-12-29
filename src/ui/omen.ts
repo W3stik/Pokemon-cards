@@ -1,12 +1,13 @@
 // Znamení na regálu: balíček se vzácnou kartou se občas sám ozve, jako by karta chtěla ven.
-// Síla je `hintLevel`: 1 se zavrtí a přejede po něm stříbrný lesk, 2 zlatý lesk a pár jisker,
-// 3 (zlaté karty a vzácnější) se přikrčí, vyskočí, duhově se zaleskne a vylétnou hvězdy.
+// Síla je `hintLevel`: 2 (Special Illustration Rare) se zavrtí, zlatě zaleskne a vylétne pár
+// jisker, 3 (zlaté karty a vzácnější) se přikrčí, vyskočí, duhově se zaleskne a vylétnou hvězdy.
+// Úroveň 1 (Illustration / Ultra Rare) mlčí: je skoro v každém pátém balíčku.
 import { h, prefersReducedMotion } from "./dom";
 
 /** Jak dlouho znamení trvá (ms), za jak dlouho se vrací (s) a kolik hvězd vyletí. */
 const LEVELS = [
   { ms: 0, every: [0, 0], stars: 0 },
-  { ms: 900, every: [6, 9], stars: 0 },
+  { ms: 0, every: [0, 0], stars: 0 },
   { ms: 1100, every: [5, 7], stars: 4 },
   { ms: 1500, every: [3.5, 5], stars: 11 },
 ] as const;
@@ -16,6 +17,7 @@ const RAINBOW = ["#ff7ad9", "#ffd84a", "#7ee0b5", "#55c1f2", "#c48af0", "#ffffff
 
 export interface Omen {
   el: HTMLElement;
+  /** 0 = balíček mlčí. */
   level: number;
   /** Přehraje znamení. Zavolej, až minulé doběhne (`busy`). */
   react(): void;
@@ -34,7 +36,7 @@ const rattle = (from: number, to: number, angle: number, turns: number): Keyfram
 
 const MOVES: Keyframe[][] = [
   [],
-  rattle(0, 0.75, 5, 8),
+  [],
   [...rattle(0, 0.42, 6, 6), ...rattle(0.5, 1, 8, 8)],
   rattle(0.2, 0.62, 9, 9),
 ];
@@ -50,10 +52,11 @@ const JUMP: Keyframe[] = [
 ];
 
 /** Kdy v průběhu znamení přejede lesk (podíl délky); model ho pouští ve stejnou chvíli. */
-export const GLINT_AT = [0, 0.1, 0.35, 0.24];
+export const GLINT_AT = [0, 0, 0.35, 0.24];
 export const omenMs = (level: number) => LEVELS[level].ms;
 
-export function omen(level: number, thumb: HTMLElement, ...content: Node[]): Omen {
+export function omen(hint: number, thumb: HTMLElement, ...content: Node[]): Omen {
+  const level = LEVELS[hint].ms ? hint : 0;
   const { ms, every, stars } = LEVELS[level];
   const el = h("div", { class: "omen" }, ...content);
   const sheen = h("div", { class: `omen__sheen omen__sheen--${level}` });

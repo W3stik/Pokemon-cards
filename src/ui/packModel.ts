@@ -34,7 +34,7 @@ export interface PackModel {
    * se tak nevytváří nový kontext WebGL ani se znovu nenahrávají textury.
    */
   reset(next: { hint?: number; onTear: () => void; arrive?: boolean }): void;
-  /** Lesk přejede po obalu (znamení na regálu, ui/omen.ts); `level` 1 stříbrný, 2 zlatý, 3 duhový. */
+  /** Lesk přejede po obalu (znamení na regálu, ui/omen.ts); `level` 2 zlatý, 3 duhový. */
   glint(level: number, delay: number, duration: number): void;
   /** Model jde ještě použít (kontext WebGL nebyl uvolněn ani ztracen). */
   usable(): boolean;
@@ -1050,7 +1050,7 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
     const swept = (now - glint.start) / glint.duration;
     const shines = glint.level > 0 && swept >= 0 && swept <= 1;
     gl.uniform2f(u.glint, reduced ? 0.8 : -0.35 + 2.3 * swept, shines ? (reduced ? Math.sin(Math.PI * swept) : 1) : 0);
-    const [r, g, b] = [[0, 0, 0], [0.9, 0.95, 1], [1, 0.76, 0.2], [-1, 0, 0]][glint.level];
+    const [r, g, b] = [[0, 0, 0], [0, 0, 0], [1, 0.76, 0.2], [-1, 0, 0]][glint.level];
     gl.uniform3f(u.glintColor, r, g, b);
 
     // po roztržení sebou obal lehce trhne dolů a vrátí se

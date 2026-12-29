@@ -202,13 +202,9 @@ h1 + h2:has(+ .own-list) {
   inset: -5% auto -5% 0;
   width: 60%;
   transform: skewX(-18deg);
-  background: linear-gradient(90deg, transparent, rgb(230 240 255 / 0.75) 42%, #fff 50%, rgb(230 240 255 / 0.75) 58%, transparent);
+  background: linear-gradient(90deg, transparent, rgb(255 190 40 / 0.85) 38%, #fff6d6 50%, rgb(255 190 40 / 0.85) 62%, transparent);
   opacity: 0;
   pointer-events: none;
-}
-
-.omen__sheen--2 {
-  background: linear-gradient(90deg, transparent, rgb(255 190 40 / 0.85) 38%, #fff6d6 50%, rgb(255 190 40 / 0.85) 62%, transparent);
 }
 
 .omen__sheen--3 {
