@@ -139,7 +139,7 @@ const SHINY_FULL = make({ ...RAINBOW, strength: 1.5, subject: 0.45, tint: 0.7 })
 // --- XY, Base Set a reprinty ----------------------------------------------------------------
 /** tune: rozteč sloupců (mm), šířka (podíl rozteče), –, – */
 const COLUMNS = make({ material: "columns", where: FACE, subject: 0.3, tune: [11, 0.2, 0, 0], gloss: 0.16, rough: 0.05 });
-const CONFETTI = make({ material: "confetti", where: WINDOW, subject: 0.3, relief: "fingerprint", pitch: 0.5, depth: 0.1, strength: 1.7, gloss: 0.06, rough: 0.18 });
+const CONFETTI = make({ material: "confetti", where: WINDOW, subject: 0.3, relief: "fingerprint", pitch: 0.5, depth: 0.1, strength: 1.6, tint: 0.85, gloss: 0.06, rough: 0.18 });
 
 const PREFIX = (id: string) => id.slice(0, id.lastIndexOf("-"));
 
@@ -186,7 +186,7 @@ const BY_RARITY: Record<string, Pick> = {
   "Mega Attack Rare": always(make({ ...SPECIAL, strength: 1.2, pitch: 0.65, depth: 0.28, subject: 0.8, gloss: 0.1 })),
   "Futuristic Rare": always(make({ ...SPECIAL, material: "wash", tune: [38, 0, 1, 0], subject: 0.9 })), // reliéf je odhad
   "Black White Rare": always(make({ material: "engrave", where: FACE, subject: 1, relief: "contour", pitch: 0.55, depth: 0.3, strength: 0.45, tint: 1, dim: 0.24, lift: 0.025, gloss: 0.06, rough: 0.1, tune: [0.12, 1, 0, 0] })),
-  "Pikachu Rare": always(make({ material: "fireworks", where: FACE, subject: 0.9, strength: 1.8, tint: 0.35 })),
+  "Pikachu Rare": always(make({ material: "fireworks", where: FACE, subject: 0.75, strength: 1.75, tint: 0.55 })),
   "ACE SPEC Rare": always(make({ material: "diamonds", where: FACE, subject: 0.4, relief: "fingerprint", pitch: 0.5, depth: 0.08, grain: 0.3, strength: 0.55, gloss: 0.05, tint: 0.95 })), // velikost kosočtverců je odhad
   "Shiny Rare": always(make({ ...PILLAR_ETCHED, where: [1, 0.35, 1], subject: 0.35 })),
   "Shiny Ultra Rare": always(PILLAR_ETCHED),
@@ -221,17 +221,17 @@ const BY_RARITY: Record<string, Pick> = {
 
   // Classic Collection: podle toho, kde měla fólii původní karta
   "Classic Collection": (card) => {
-    if (PREFIX(card.id) === "me55c") return make({ material: "stardust", where: [0.7, 0, 1], subject: 0.4, relief: "contour", pitch: 0.6, depth: 0.12, tint: 0.5, strength: 2, golden: true }); // ověřená jen Lugia
+    if (PREFIX(card.id) === "me55c") return make({ material: "stardust", where: [1, 0, 1], subject: 0.45, relief: "contour", pitch: 0.6, depth: 0.12, tint: 0.55, strength: 2.6, golden: true }); // ověřená jen Lugia
     return make({ ...CONFETTI, where: fullReprint(card) ? FACE : WINDOW });
   },
 
   "Holo Rare": (_card, era) =>
     era === "base"
       ? make({ material: "starlight", where: WINDOW, subject: 0.1, tint: 0.45, dim: 0.22, lift: 0.03, gloss: 0.1, strength: 2.2 })
-      : make({ material: "starburst", where: WINDOW, subject: 0.12, tint: 0.25, grain: 0.2, strength: 1.7, lift: 0.1 }),
+      : make({ material: "starburst", where: WINDOW, subject: 0.12, tint: 0.7, grain: 0.2, strength: 1.5, lift: 0.08 }),
   "Rare Holo EX": always(COLUMNS),
   "Rare BREAK": always(make({ material: "prism", where: [1, 1, 0.35], subject: 0.25, tint: 0.65, dim: 0.02, strength: 1.15, gloss: 0.15, rough: 0.05 })),
-  "Retro Secret Rare": always(make({ material: "starburst", where: WINDOW, subject: 0.2, tint: 0.25, grain: 0.2, strength: 1.7, lift: 0.1 })), // odhad: hvězdy jako Holo Rare
+  "Retro Secret Rare": always(make({ material: "starburst", where: WINDOW, subject: 0.2, tint: 0.7, grain: 0.2, strength: 1.5, lift: 0.08 })), // odhad: hvězdy jako Holo Rare
 };
 
 /** Rarita, kterou aplikace nezná: hladké vodorovné pruhy v okně. */

@@ -183,6 +183,13 @@ vec2 reliefSlope(vec2 p, vec2 uv, float subject, out float wave) {
 /** Kde má fólie právě odlesk (0–1): jen tam jiskří vločky. */
 float gBand = 1.0;
 
+/** Široký odlesk, který s náklonem putuje po kartě: x = síla, y = vzdálenost od středu pásu. */
+vec2 sweep(vec2 p, vec2 s, float width) {
+  float t = p.y / 60.0 + p.x / 105.0 + dot(s, vec2(2.3, 3.1)) + 0.26 * (smoothNoise(p * 0.035).g - 0.5);
+  float d = fract(t) - 0.5;
+  return vec2(exp(-d * d / width), d);
+}
+
 // --- Fólie ---------------------------------------------------------------------------------
 // p = místo na kartě (mm, y nahoru), s = sklon, jaký by tu musel mít zrcadlový povrch, aby
 // odrazil lampu do oka (0 = přímý odraz). Vrací barvu odraženého světla.
@@ -272,14 +279,18 @@ vec3 foil(vec2 p, vec2 s, vec4 stamp) {
 
   starburst: `
 vec3 foil(vec2 p, vec2 s, vec4 stamp) {
-  vec3 f = vec3(0.1) * exp(-dot(s, s) / 0.09);
-  for (int k = 0; k < 2; k++) {
-    float size = k == 0 ? 6.0 : 3.4;
+  // zrcadlo v jedné rovině: duhový pás a v něm naplno rozsvícené hvězdy, mimo něj jen některé
+  vec2 band = sweep(p, s, 0.032);
+  gBand = band.x;
+  vec3 f = 0.42 * band.x * mix(vec3(1.0), hue(band.y * 1.5 + 0.55) * 1.4, 0.7);
+  for (int k = 0; k < 3; k++) {
+    float size = k == 0 ? 8.4 : k == 1 ? 5.0 : 2.7;
     vec2 q = p / size + float(k) * 9.37, id = floor(q);
     vec4 r = cell(id + float(k) * 60.0), r2 = cell(id + vec2(33.0, 120.0 + float(k)));
     vec2 o = (q - id - 0.5 - (r.xy - 0.5) * 0.45) * size;
     vec2 d = s - (r2.xy - 0.5) * 0.7;
-    f += (k == 0 ? 3.0 : 1.4) * exp(-dot(d, d) / 0.045) * star(o, size * (0.42 + 0.26 * r.z), 1.0) * mix(hue(r2.z), vec3(1.0), 0.2);
+    float lit = exp(-dot(d, d) / 0.05) + 0.7 * band.x * (0.35 + 0.65 * r2.w);
+    f += (k == 0 ? 4.0 : k == 1 ? 2.8 : 1.5) * lit * star(o, size * (0.4 + 0.2 * r.z), 1.0) * mix(hue(r2.z), vec3(1.0), 0.25);
   }
   return f;
 }`,
@@ -298,10 +309,14 @@ vec3 foil(vec2 p, vec2 s, vec4 stamp) {
       if (d < best) { second = best; best = d; who = c; }
       else if (d < second) second = d;
     }
-  vec4 r = cell(who + 5.0);
+  vec4 r = cell(who + 5.0), r2 = cell(who + vec2(61.0, 143.0));
   vec2 d = s - (r.xy - 0.5) * 0.85;
   float gap = smoothstep(0.02, 0.02 + 1.6 * uPx / size, second - best);
-  return gap * (0.07 + 1.5 * exp(-dot(d, d) / 0.018)) * hue(r.z + s.x * 0.6);
+  // v odlesku svítí všechny vločky, každá jinak silně; mimo něj zablýskne jen občas některá
+  vec2 band = sweep(p, s, 0.034);
+  gBand = band.x;
+  float lit = 1.7 * exp(-dot(d, d) / 0.02) + band.x * (0.18 + 1.25 * r2.x * r2.x);
+  return gap * (0.05 + lit) * mix(hue(r.z + s.x * 0.6 + band.y * 0.5) * 1.15, vec3(1.0), 0.12 * band.x);
 }`,
 
   bars: `
@@ -393,31 +408,34 @@ vec3 foil(vec2 p, vec2 s, vec4 stamp) {
 
   fireworks: `
 vec3 foil(vec2 p, vec2 s, vec4 stamp) {
+  vec2 band = sweep(p, s, 0.04);
+  gBand = band.x;
   if (gBorder) {
     // rámeček jsou hranaté vločky, každá v jedné syté barvě
-    float size = max(0.55, 2.6 * uPx);
+    float size = max(0.7, 2.6 * uPx);
     vec4 r = cell(floor(p / size) + 77.0);
     vec2 d = s - (r.xy - 0.5) * 0.8;
-    return hue(r.z + s.x) * (0.1 + 1.8 * exp(-dot(d, d) / 0.02));
+    return hue(r.z + s.x) * (0.1 + 2.2 * exp(-dot(d, d) / 0.03) + 1.3 * band.x * r.w);
   }
-  vec3 f = vec3(0.0);
+  vec3 f = 0.2 * band.x * mix(vec3(1.0, 0.97, 0.8), hue(band.y * 1.4 + 0.1) * 1.3, 0.25);
   for (int k = 0; k < 10; k++) {
     // deset ohnisek rozmístěných po kartě, stejně na všech kartách
     vec4 r = cell(vec2(float(k) * 3.0 + 1.0, 230.0));
     vec2 c = vec2(mod(float(k), 2.0) * 31.0 + 6.0 + r.x * 20.0, (floor(float(k) * 0.5) + 0.15 + 0.7 * r.y) * 17.6);
     vec2 o = p - c;
-    float dist = length(o), R = 6.5 + 3.4 * r.z;
-    if (dist > R || dist < 0.9) continue;
+    float dist = length(o), R = 7.5 + 4.0 * r.z;
+    if (dist > R) continue;
     float ring = floor(dist / 2.0);
     float count = max(6.0, floor(2.0 * PI * (ring + 0.5) * 2.0 / 0.95));
     float a = atan(o.y, o.x) / (2.0 * PI) + 0.5 + ring * 0.37 / count;
-    float dash = (1.0 - smoothstep(0.14, 0.3, abs(fract(a * count) - 0.5))) * (1.0 - smoothstep(0.34, 0.46, abs(dist / 2.0 - ring - 0.5)));
+    float dash = (1.0 - smoothstep(0.18, 0.36, abs(fract(a * count) - 0.5))) * (1.0 - smoothstep(0.36, 0.47, abs(dist / 2.0 - ring - 0.5))) * step(0.9, dist);
     // každá čárka je malá mřížka se svým směrem: rozsvítí se jen část kruhu a při náklonu obíhá
-    float turn = cos(2.0 * PI * a - atan(s.y, s.x) * 1.0 - ring * 0.5 + length(s) * 14.0);
-    vec2 d = s - (r.xy - 0.5) * 0.3;
-    float lit = exp(-dot(d, d) / 0.05) * smoothstep(-0.1, 0.9, turn);
-    vec3 tint = mix(vec3(1.0, 0.94, 0.72), hue(ring * 0.13 + r.w + s.x * 1.6), 0.4);
-    f += 1.7 * dash * lit * tint * (1.0 - smoothstep(R * 0.7, R, dist));
+    float turn = smoothstep(-0.35, 0.8, cos(2.0 * PI * a - atan(s.y, s.x) - ring * 0.5 + length(s) * 14.0));
+    vec2 d = s - (r.xy - 0.5) * 0.4;
+    // výbuch se rozsvítí celý, když je natočený ke světlu, nebo když přes něj jde odlesk
+    float lit = min(1.3, exp(-dot(d, d) / 0.075) + 0.8 * band.x) * (0.25 + 0.75 * turn);
+    vec3 tint = mix(vec3(1.0, 0.95, 0.76), hue(ring * 0.13 + r.w + s.x * 1.6) * 1.3, 0.55);
+    f += lit * tint * (2.3 * dash * (1.0 - smoothstep(R * 0.72, R, dist)) + 1.1 * exp(-dist * dist / 1.1));
   }
   return f;
 }`,
@@ -495,10 +513,20 @@ vec3 foil(vec2 p, vec2 s, vec4 stamp) {
       if (d < best) { second = best; best = d; who = c; }
       else if (d < second) second = d;
     }
-  vec4 r = cell(who + 5.0);
+  vec4 r = cell(who + 5.0), r2 = cell(who + vec2(61.0, 143.0));
   vec2 d = s - (r.xy - 0.5) * 0.85;
   float gap = smoothstep(0.02, 0.02 + 1.6 * uPx / size, second - best);
-  return gap * (0.07 + 1.5 * exp(-dot(d, d) / 0.018)) * hue(r.z + s.x * 0.6);
+  vec2 band = sweep(p, s, 0.034);
+  gBand = band.x;
+  float lit = 1.9 * exp(-dot(d, d) / 0.02) + band.x * (0.2 + 1.1 * r2.x * r2.x);
+  vec3 f = gap * (0.05 + lit) * hue(r.z + s.x * 0.6 + band.y * 0.5);
+  // hvězdičky mezi vločkami
+  const float SIZE = 5.6;
+  vec2 q2 = p / SIZE + 3.3, cellId = floor(q2);
+  vec4 a = cell(cellId + 190.0), b = cell(cellId + vec2(24.0, 88.0));
+  vec2 e = s - (b.xy - 0.5) * 0.7;
+  float shown = exp(-dot(e, e) / 0.05) + 0.8 * band.x * b.w;
+  return f + 3.0 * shown * star((q2 - cellId - 0.5 - (a.xy - 0.5) * 0.45) * SIZE, 1.4 + 1.3 * a.z, 1.0) * mix(hue(b.z), vec3(1.0), 0.4);
 }`,
 
   sheen: `
@@ -583,6 +611,8 @@ vec3 front(vec2 uv, vec3 P, vec3 V) {
     golden = max(golden, 0.75 * smoothstep(0.55, 0.9, base.b));
     where *= mix(0.32, 1.0, golden);
   }
+  // zlatý rámeček Classic Collection: na barevné ilustraci je fólie duhová, ne zlatá
+  if (M_STARDUST == 1) golden = smoothstep(0.35, 0.6, (base.r - base.b) / (peak + 0.03)) * smoothstep(0.05, 0.2, (base.g - base.b) / (peak + 0.03));
   if (M_WASH == 1 && uTune.w > 0.5) {
     // Amazing Rare: fólie je jen v pestré malbě, tělo karty je obyčejný tisk
     float low = min(base.r, min(base.g, base.b));

@@ -238,6 +238,11 @@ nic se nehýbe podle hodin. Tmavý inkoust fólii zakrývá, bílá místa ji po
 Skládání je dvojí: `film` (jemné pruhy se k potisku přičtou) a kov (ostatní; světlo inkoustem násobí). Kov nikdy nesčítej
 s ztmaveným potiskem: průměr mnoha odlesků je šedý a přes kartu vznikne závoj. Mimo odlesk má barva být sytější, ne šedší.
 
+Vzor z vloček, hvězd nebo čárek sám nestačí: v každé poloze svítí jen pár zrnek a fólie vypadá jako obyčejný tisk. Kovová
+fólie proto potřebuje i široký odlesk, který s náklonem putuje po kartě a vzor v sobě rozsvítí (`sweep()` v `shader.ts`,
+používá ho `starburst`, `confetti`, `stardust` a `fireworks`; ostatní mají vlastní pás). Příznak `golden` barví dozlatova jen
+zlatý potisk (`M_GOLD`, `M_STARDUST`), jinak by zežloutla i ilustrace.
+
 Co je odhad, ne ověřený údaj:
 - Tera a Mega ex se poznají podle `subtypes`, éra podle sady. Maska postavy a textu se počítá z obrázku, skutečné masky nemáme.
 - Reliéf Futuristic Rare, velikost kosočtverců ACE SPEC, hvězdy Retro Secret Rare, reverse holo Ascended Heroes (symbol energie),
