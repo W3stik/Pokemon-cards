@@ -362,6 +362,11 @@ try {
   await page.reload();
   await page.waitForSelector(".own");
   check((await page.locator(".own .num").textContent()) === "3" && (await page.locator(".own .packthumb, .own__under").count()) === 3, "zásoba ukazuje počet balíčků sady");
+  const covered = await page.locator(".own .pocket").evaluate((el) => {
+    const bottoms = [...el.querySelectorAll(".pocket__pack *")].map((part) => part.getBoundingClientRect().bottom);
+    return Math.max(...bottoms) > el.querySelector(".pocket__lip").getBoundingClientRect().top;
+  });
+  check(!covered, "kapsa s nápisem nezakrývá obal");
   await page.locator(".own .pocket").click();
   await page.waitForSelector(".packgl canvas, .pack3d--big");
   check(page.url().endsWith("#/open/base1"), "klepnutí na hromádku v zásobě otevře balíček sady");

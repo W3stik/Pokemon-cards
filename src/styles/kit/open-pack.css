@@ -1,10 +1,10 @@
-/* Otevření balíčku (ui/kit/open-pack.ts): obal zasunutý do kapsy a velké tlačítko. */
+/* Otevření balíčku (ui/kit/open-pack.ts): obal s kapsou pod ním a velké tlačítko. */
 
-/* Kapsa: obal z ní kouká, přední stěna nese nápis. Celé je to jedno tlačítko. */
+/* Obal je vidět celý, kapsa s nápisem je hned pod ním. Celé je to jedno tlačítko. */
 .pocket {
   --lip: 48px;
-  /* jak hluboko je obal zasunutý */
-  --in: 26px;
+  /* mezera pod obalem: kapsa ho nesmí zakrýt, ani když leží nakřivo */
+  --drop: 18px;
   display: block;
   width: 100%;
   padding: 0;
@@ -29,7 +29,7 @@
   display: grid;
   place-items: center;
   height: var(--lip);
-  margin-top: calc(var(--in) * -1);
+  margin-top: var(--drop);
   border-radius: var(--r-ctl);
   background: var(--key);
   color: var(--key-ink);

@@ -178,7 +178,7 @@
 /* „Otevřít znovu“ se musí vejít na šířku obalu */
 .hall__pack > .pocket {
   --lip: 40px;
-  --in: 22px;
+  --drop: 10px;
 }
 
 .hall__pack .pocket__lip {

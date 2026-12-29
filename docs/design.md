@@ -12,8 +12,8 @@ obchod (`src/views/shop.ts`).
    leží přímo na podkladu, ne v rámečcích a panelech.
 3. **Jedna výrazná barva na obrazovku.** `--key` je pro hlavní akci, kapsu s balíčkem, aktivní záložku a to, co
    je nové. Nic jiného žluté být nemá.
-4. **Otevírá se samotný balíček.** Obal v kapse s nápisem je doma a klepnutí kamkoli na něj ho otevře;
-   volně ležící obal se teprve bere. Nic jiného v kapse neleží.
+4. **Otevírá se samotný balíček.** Obal s kapsou a nápisem pod sebou je doma a klepnutí kamkoli na něj ho otevře;
+   volně ležící obal se teprve bere. Nic jiného kapsu nemá.
 5. **Barva nikdy nenese význam sama.** Vzácnost je tvar, „nová“ a „chybí“ je i slovo nebo díra.
 6. **Světlo patří otevírání a odhalení.** Ostatní obrazovky nezáří.
 
@@ -62,7 +62,7 @@ Dotyková plocha je aspoň 44 px. Každý pohyb musí obstát i s omezením pohy
 | Spojená tlačítka | `buttonGroup(label, …)` | spřízněné akce |
 | Filtry | `filterButton({ groups, active, result, reset })` → `{ el, update }` | jedno tlačítko, volby v okně |
 | Hlavní akce | `actionBar(…)` | poslední prvek obrazovky, přímo v `root` |
-| Balíček v kapse | `packPocket({ pack, label, onopen, caption })` → `{ el, update }` | obal i popis jsou jedno tlačítko; výšku a hloubku kapsy dává `--lip` a `--in`; bez nápisu leží obal volně |
+| Balíček v kapse | `packPocket({ pack, label, onopen, caption })` → `{ el, update }` | obal i popis jsou jedno tlačítko; výšku kapsy a mezeru nad ní dává `--lip` a `--drop`, obal kapsa nikdy nezakrývá; bez nápisu leží obal volně |
 | Otevřít balíček | `openButton({ label, note, onopen })` → `{ el, update }` | velké hlavní tlačítko do nabídky a do `actionBar` |
 | Nadpis podstránky | `titleRow(href, "Zpět na…", nadpis, …konec)` z `ui/parts` | jeden řádek se šipkou zpět |
 | Prázdno | `emptyState("album" \| "cards" \| "packs", text, akce)` z `ui/parts` | díry na karty nebo na balíček |

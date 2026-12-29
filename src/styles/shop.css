@@ -130,9 +130,9 @@
   min-height: 154px;
 }
 
-/* kapsa pod obalem kousek přečnívá */
+/* obal, mezera a kapsa pod ním */
 .set-row:has(.set-row__home:not([hidden])) {
-  min-height: 170px;
+  min-height: 198px;
 }
 
 .set-row__pack {
@@ -142,7 +142,7 @@
 
 .set-row .pocket {
   --lip: 36px;
-  --in: 20px;
+  --drop: 8px;
 }
 
 .set-row .pocket__lip {

@@ -1,4 +1,4 @@
-// Otevření balíčku. Hlavní ovládání je samotný obal: `packPocket` ho zasune do kapsy s popiskem
+// Otevření balíčku. Hlavní ovládání je samotný obal: `packPocket` pod něj dá kapsu s popiskem
 // a klepnout jde kamkoli na něj. Kde obal není po ruce (nabídka, spodní lišty), je `openButton`.
 import { h } from "../dom";
 
@@ -14,7 +14,7 @@ export interface PackPocketOptions {
   caption?: Content;
 }
 
-/** Obal v kapse. Pod prstem povyjede a zůstane venku, než se vymění obrazovka. */
+/** Obal a pod ním kapsa. Pod prstem povyjede a zůstane venku, než se vymění obrazovka. */
 export function packPocket(opts: PackPocketOptions) {
   const lip = h("span", { class: "pocket__lip" });
   const el = h(
