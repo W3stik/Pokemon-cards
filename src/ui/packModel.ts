@@ -34,6 +34,8 @@ export interface PackModel {
    * se tak nevytváří nový kontext WebGL ani se znovu nenahrávají textury.
    */
   reset(next: { hint?: number; onTear: () => void; arrive?: boolean }): void;
+  /** Lesk přejede po obalu (znamení na regálu, ui/omen.ts); `level` 1 stříbrný, 2 zlatý, 3 duhový. */
+  glint(level: number, delay: number, duration: number): void;
   /** Model jde ještě použít (kontext WebGL nebyl uvolněn ani ztracen). */
   usable(): boolean;
 }
@@ -249,6 +251,8 @@ uniform float uDir;
 uniform float uPiece;     // 0 = horní pruh, 1 = zbytek obalu
 uniform vec3 uSpark;
 uniform vec3 uSparkColor;
+uniform vec2 uGlint;      // přejíždějící lesk: poloha pásu, síla
+uniform vec3 uGlintColor; // záporná červená = duha
 uniform float uGuide;     // světlo běžící po řezu (napoví, kde trhat); mimo 0–1 není vidět
 varying vec3 vNormal;
 varying vec3 vPos;
@@ -304,6 +308,13 @@ void main() {
       + exp(-abs(d.x) * 700.0) * exp(-abs(d.y) * 55.0)
       + exp(-abs(d.y) * 700.0) * exp(-abs(d.x) * 55.0);
     color += uSparkColor * uSpark.z * star;
+  }
+  // znamení na regálu: šikmý pás lesku
+  if (gl_FrontFacing && uGlint.y > 0.0) {
+    float at = vParam.x + vParam.y * 0.6 - uGlint.x;
+    float band = exp(-at * at * (uGlintColor.r < 0.0 ? 9.0 : 26.0));
+    vec3 tint = uGlintColor.r < 0.0 ? 0.6 + 0.5 * cos(at * 8.0 + vec3(0.6, 2.7, 4.8)) : uGlintColor;
+    color = mix(color, tint, band * 0.8 * uGlint.y) + vec3(exp(-at * at * 420.0) * 0.6 * uGlint.y);
   }
   gl_FragColor = vec4(color, uAlpha);
 }`;
@@ -600,6 +611,8 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
     bendRatio: uni("uBendRatio"),
     spark: uni("uSpark"),
     sparkColor: uni("uSparkColor"),
+    glint: uni("uGlint"),
+    glintColor: uni("uGlintColor"),
     guide: uni("uGuide"),
   };
 
@@ -765,6 +778,7 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
   let sparkPeriod = -1;
   let spark = [0.5, 0.5];
   const sparkOffset = Math.random() * 10;
+  let glint = { level: 0, start: 0, duration: 1 };
 
   // Dotyky bere obdélník balíčku (el), ne plátno – to je větší a přesahuje do okolí.
   el.addEventListener("pointerdown", (e) => {
@@ -1033,6 +1047,12 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
       gl.uniform3f(u.spark, 0, 0, 0);
     }
 
+    const swept = (now - glint.start) / glint.duration;
+    const shines = glint.level > 0 && swept >= 0 && swept <= 1;
+    gl.uniform2f(u.glint, reduced ? 0.8 : -0.35 + 2.3 * swept, shines ? (reduced ? Math.sin(Math.PI * swept) : 1) : 0);
+    const [r, g, b] = [[0, 0, 0], [0.9, 0.95, 1], [1, 0.76, 0.2], [-1, 0, 0]][glint.level];
+    gl.uniform3f(u.glintColor, r, g, b);
+
     // po roztržení sebou obal lehce trhne dolů a vrátí se
     const since = tearStart ? now - tearStart - zipMs() * 0.7 : -1;
     const recoil = since > 0 && since < 420 ? Math.sin((Math.PI * since) / 420) * (1 - since / 420) * 0.035 : 0;
@@ -1117,12 +1137,16 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
       touched = false;
       yaw = pitch = vyaw = vpitch = 0;
       sparkPeriod = -1;
+      glint = { level: 0, start: 0, duration: 1 };
       started = lastFrame = performance.now();
       el.classList.remove("is-dragging");
       if (paused && !destroyed) {
         paused = false;
         frame = requestAnimationFrame(tick);
       }
+    },
+    glint: (level, delay, duration) => {
+      glint = { level, start: performance.now() + delay, duration };
     },
     usable: () => !destroyed,
   };

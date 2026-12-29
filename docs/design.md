@@ -15,7 +15,8 @@ obchod (`src/views/shop.ts`).
 4. **Otevírá se samotný balíček.** Obal s kapsou a nápisem pod sebou je doma a klepnutí kamkoli na něj ho otevře;
    volně ležící obal se teprve bere. Nic jiného kapsu nemá.
 5. **Barva nikdy nenese význam sama.** Vzácnost je tvar, „nová“ a „chybí“ je i slovo nebo díra.
-6. **Světlo patří otevírání a odhalení.** Ostatní obrazovky nezáří.
+6. **Světlo patří otevírání a odhalení.** Ostatní obrazovky nezáří; na regálu se jen občas zaleskne
+   balíček se vzácnou kartou (`ui/omen.ts`).
 
 ## Barvy
 
