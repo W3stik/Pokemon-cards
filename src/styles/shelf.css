@@ -1,6 +1,6 @@
 /* --- Balíčky na podkladu: neotevřené doma a regál s deseti ------------------------ */
 
-/* Balíčky doma (open.ts): hromádka, počet se jménem sady a trhací pruh */
+/* Balíčky doma (open.ts): hromádka v kapse, pod ní počet se jménem sady */
 h1 + h2:has(+ .own-list) {
   margin-top: 18px;
 }
@@ -14,16 +14,11 @@ h1 + h2:has(+ .own-list) {
   list-style: none;
 }
 
-.own {
-  display: flex;
-  flex-direction: column;
-}
-
 .own__pile {
   position: relative;
   display: block;
   width: 78%;
-  margin: 0 auto 14px;
+  margin: 0 auto;
   rotate: -1.6deg;
 }
 
@@ -57,8 +52,8 @@ h1 + h2:has(+ .own-list) {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 42px;
-  margin-bottom: 14px;
+  min-height: 44px;
+  margin-top: 6px;
 }
 
 .own__about .num {
@@ -66,14 +61,9 @@ h1 + h2:has(+ .own-list) {
   font-stretch: 62%;
 }
 
-.own__about h3 {
-  margin: 0;
+.own__about .t-name {
+  min-width: 0;
   overflow-wrap: anywhere;
-}
-
-/* pruhy v řadě lícují i pod dvouřádkovým jménem */
-.own > .tear {
-  margin-top: auto;
 }
 
 @media (min-width: 640px) {
@@ -117,7 +107,7 @@ h1 + h2:has(+ .own-list) {
   display: none;
 }
 
-/* Všech deset je vidět najednou (3–4–3) i nad lištou s trhacím pruhem: šířku balíčku určuje
+/* Všech deset je vidět najednou (3–4–3) i nad lištou s tlačítkem: šířku balíčku určuje
    šířka i výška displeje. */
 .shelf {
   --cols: 4;
@@ -232,20 +222,15 @@ h1 + h2:has(+ .own-list) {
   }
 }
 
-/* Rada, po výběru trhací pruh: lišta je pořád stejně vysoká, nic neposkočí. */
+/* Rada, po výběru tlačítka: lišta je pořád stejně vysoká, nic neposkočí. */
 .action-bar.shelf__actions {
-  align-items: flex-end;
-  gap: 0;
-  height: 82px;
-  padding: 0;
-  background: linear-gradient(transparent 24px, var(--hole) 0);
+  height: 76px;
 }
 
 .shelf__actions p {
   display: grid;
   flex: 1;
   place-items: center;
-  height: 58px;
   margin: 0;
   color: var(--soft);
 }

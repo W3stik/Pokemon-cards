@@ -6,7 +6,7 @@ import { fromSealed, hintLevel, openPack, toSealed } from "../pack";
 import { getState, pickFromShelf, type SealedPack, setShelf } from "../store";
 import type { Card, SetInfo } from "../types";
 import { h, toast } from "../ui/dom";
-import { tearStrip } from "../ui/kit";
+import { openButton } from "../ui/kit";
 import { PACK_RATIO, packRatio, packThumb } from "../ui/pack";
 import { createPackModel, type PackModel, preparePack } from "../ui/packModel";
 import { backLink } from "../ui/parts";
@@ -117,11 +117,11 @@ export async function renderPick(root: HTMLElement, setId?: string) {
     select(null);
   };
 
-  // Trhací pruh až s vybraným balíčkem, do té doby lišta radí, co udělat.
-  const tear = tearStrip({ label: t.pick.takeAndOpen, onopen: () => take(true) }).el;
+  // Tlačítko až s vybraným balíčkem, do té doby lišta radí, co udělat.
+  const open = openButton({ label: t.pick.takeAndOpen, onopen: () => take(true) }).el;
   const justTake = h("button", { class: "btn", onclick: () => take(false) }, t.pick.justTake);
   const renderActions = () => {
-    actions.replaceChildren(...(selected === null ? [h("p", null, t.pick.intro)] : [tear, justTake]));
+    actions.replaceChildren(...(selected === null ? [h("p", null, t.pick.intro)] : [open, justTake]));
   };
 
   refreshOwned();

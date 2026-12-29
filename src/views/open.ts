@@ -10,7 +10,7 @@ import type { Card, PulledCard, SetInfo } from "../types";
 import { animationEnd, append, clear, h, prefersReducedMotion, sleep } from "../ui/dom";
 import { CARD_BACK_URL, preload } from "../ui/holo";
 import { groupBySeries } from "../ui/eras";
-import { num, tearStrip } from "../ui/kit";
+import { num, packPocket } from "../ui/kit";
 import { packArtUrl, packRatio, packThumb, prefetchPackArt } from "../ui/pack";
 import { createPackLight, type PackLight } from "../ui/packLight";
 import { createPackModel, type PackModel, preparePack } from "../ui/packModel";
@@ -46,7 +46,7 @@ async function renderInventory(root: HTMLElement) {
   }
 }
 
-/** Balíčky jedné sady: hromádka na podkladu, jejich počet a trhací pruh v barvě sady. */
+/** Balíčky jedné sady: hromádka v kapse v barvě sady, pod ní počet a jméno. Klepnout jde kamkoli. */
 function ownPacks(set: SetInfo, count: number): HTMLElement {
   // Pod prvním balíčkem vykukují další (nejvýš dva), aby byla hromádka vidět i bez čísla.
   const under = Array.from({ length: Math.min(count - 1, 2) }, () => {
@@ -58,16 +58,14 @@ function ownPacks(set: SetInfo, count: number): HTMLElement {
     unlockAudio();
     location.hash = `#/open/${set.id}`;
   };
-  const tear = tearStrip({ label: t.kit.open, small: true, onopen: open });
-  tear.el.setAttribute("aria-label", `${t.kit.openPack}, ${set.name}, ${t.kit.atHome(count)}`);
-  return h(
-    "li",
-    { class: "own themed", style: setStyle(set.id) },
-    // stejná cesta jako trhací pruh pod ním, klávesnice a čtečka ji nepotřebují dvakrát
-    h("a", { class: "own__pile", href: `#/open/${set.id}`, tabindex: "-1", "aria-hidden": "true" }, ...under, packThumb(set)),
-    h("div", { class: "own__about" }, num(count), h("h3", null, set.name)),
-    tear.el,
-  );
+  const pocket = packPocket({
+    pack: [h("span", { class: "own__pile" }, ...under, packThumb(set))],
+    label: t.kit.open,
+    caption: h("span", { class: "own__about" }, num(count), h("span", { class: "t-name" }, set.name)),
+    onopen: open,
+  });
+  pocket.el.setAttribute("aria-label", `${t.kit.openPack}, ${set.name}, ${t.kit.atHome(count)}`);
+  return h("li", { class: "own themed", style: setStyle(set.id) }, pocket.el);
 }
 
 export async function renderOpen(root: HTMLElement, setId?: string) {

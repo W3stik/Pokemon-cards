@@ -6,7 +6,7 @@ import type { SetInfo } from "../types";
 import { h, toast } from "../ui/dom";
 import { openModal } from "../ui/modal";
 import { eraSection, groupBySeries } from "../ui/eras";
-import { buttonGroup, hasMark, ownedCounts, ownedPositions, rarityMark, score, setMap, tearStrip } from "../ui/kit";
+import { buttonGroup, hasMark, openButton, ownedCounts, ownedPositions, packPocket, rarityMark, score, setMap } from "../ui/kit";
 import { formatDate, packThumb } from "../ui/pack";
 import { setStyle, setTheme } from "../ui/theme";
 
@@ -84,7 +84,7 @@ function collected(set: SetInfo, owned: number, rows?: number) {
   return { score: points, map: map.el };
 }
 
-/** Nabídka jedné sady: obal, co z ní mám, balíčky zdarma a trhací pruh na ty, co mám doma. */
+/** Nabídka jedné sady: obal, co z ní mám, balíčky zdarma a velké tlačítko na ty, co mám doma. */
 function offer(set: SetInfo, owned: number): { el: HTMLElement; refresh: Refresh } {
   const mine = collected(set, owned);
   const take = (count: number, label: string, full: string) =>
@@ -101,22 +101,25 @@ function offer(set: SetInfo, owned: number): { el: HTMLElement; refresh: Refresh
       },
       label,
     );
-  const tear = tearStrip({ label: t.kit.openPack, onopen: () => (location.hash = `#/open/${set.id}`) });
-  // Prázdné místo je stejně vysoké jako pruh, takže první balíček nic neposune.
+  const open = openButton({ label: t.kit.openPack, onopen: () => (location.hash = `#/open/${set.id}`) });
+  // Obal dělá totéž co hlavní akce: otevře balíček z domova, a když žádný není, vede na regál.
+  // Klávesnice a čtečka ho nepotřebují, obojí je i na tlačítkách.
+  const pack = h("a", { class: "offer__pack", tabindex: "-1", "aria-hidden": "true" }, packThumb(set));
+  // Prázdné místo je stejně vysoké jako tlačítko, takže první balíček nic neposune.
   const none = h("p", { class: "offer__none" }, t.kit.noneAtHome);
   const refresh = () => {
     const packs = getState().packs[set.id] ?? 0;
-    tear.update(t.kit.openPack, t.kit.atHome(packs));
-    tear.el.hidden = packs === 0;
+    open.update(t.kit.openPack, t.kit.atHome(packs));
+    open.el.hidden = packs === 0;
     none.hidden = packs > 0;
+    pack.href = `#/${packs ? "open" : "pick"}/${set.id}`;
   };
   refresh();
   const box = packProfile(set.id).box !== false;
   const el = h(
     "section",
     { class: "offer", "aria-label": set.name },
-    // stejná cesta jako „1 z regálu“ pod ním, klávesnice a čtečka ji nepotřebují dvakrát
-    h("a", { class: "offer__pack", href: `#/pick/${set.id}`, tabindex: "-1", "aria-hidden": "true" }, packThumb(set)),
+    pack,
     h(
       "div",
       { class: "offer__about" },
@@ -133,30 +136,36 @@ function offer(set: SetInfo, owned: number): { el: HTMLElement; refresh: Refresh
       take(10, "10", t.shop.tenPacks),
       box ? take(36, "Box 36", t.shop.boosterBox) : take(36, "36", t.shop.packs36),
     ),
-    h("div", { class: "offer__open" }, tear.el, none),
+    h("div", { class: "offer__open" }, open.el, none),
   );
   return { el, refresh };
 }
 
-/** Řádek seznamu sad: obal, jméno, skóre s mapou, a když jsou doma balíčky, i trhací pruh. */
+/** Řádek seznamu sad: obal, jméno, skóre s mapou. Obal sady, ze které jsou doma balíčky, je v kapse a otevře se klepnutím. */
 function setRow(set: SetInfo, owned: number, show: (set: SetInfo) => void): { el: HTMLElement; refresh: Refresh } {
   const mine = collected(set, owned, 3);
-  const tear = tearStrip({ label: t.kit.open, small: true, onopen: () => (location.hash = `#/open/${set.id}`) });
-  tear.el.setAttribute("aria-label", `${t.kit.openPack}, ${set.name}`);
+  const pocket = packPocket({
+    pack: [packThumb(set)],
+    label: "",
+    onopen: () => (getState().packs[set.id] ? (location.hash = `#/open/${set.id}`) : show(set)),
+  });
+  const home = h("p", { class: "set-row__home" });
   const refresh = () => {
     const packs = getState().packs[set.id] ?? 0;
-    tear.update(t.kit.open, t.kit.atHome(packs));
-    tear.el.hidden = packs === 0;
+    pocket.update(packs ? t.kit.open : "");
+    pocket.el.setAttribute("aria-label", `${t.kit.openPack}, ${set.name}, ${t.kit.atHome(packs)}`);
+    home.textContent = t.kit.atHome(packs);
+    home.hidden = packs === 0;
   };
   refresh();
   const el = h(
     "li",
     { class: "set-row", "data-set": set.id },
-    h("div", { class: "set-row__pack", onclick: () => show(set) }, packThumb(set)),
+    h("div", { class: "set-row__pack" }, pocket.el),
     h("div", { class: "set-row__name" }, h("h3", null, set.name), mine.score),
     h("button", { class: "btn", type: "button", "aria-label": `${t.shop.take}, ${set.name}`, onclick: () => show(set) }, t.shop.take),
     mine.map,
-    tear.el,
+    home,
   );
   return { el, refresh };
 }

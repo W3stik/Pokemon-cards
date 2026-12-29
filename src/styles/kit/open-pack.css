@@ -1,0 +1,100 @@
+/* Otevření balíčku (ui/kit/open-pack.ts): obal zasunutý do kapsy a velké tlačítko. */
+
+/* Kapsa: obal z ní kouká, přední stěna nese nápis. Celé je to jedno tlačítko. */
+.pocket {
+  --lip: 48px;
+  /* jak hluboko je obal zasunutý */
+  --in: 26px;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  user-select: none;
+  cursor: pointer;
+}
+
+.pocket__pack {
+  position: relative;
+  display: block;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.pocket__lip {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--lip);
+  margin-top: calc(var(--in) * -1);
+  border-radius: var(--r-ctl);
+  background: var(--key);
+  color: var(--key-ink);
+  font-size: 1.2rem;
+  font-weight: 850;
+  font-stretch: 80%;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background var(--dur-fast);
+}
+
+.pocket:focus-visible {
+  outline-offset: 4px;
+}
+
+@media (hover: hover) {
+  .pocket:hover .pocket__pack {
+    transform: translateY(-4px);
+  }
+
+  .pocket:hover .pocket__lip {
+    background: color-mix(in srgb, var(--key) 86%, white);
+  }
+}
+
+.pocket:active .pocket__pack {
+  transform: translateY(-7px);
+}
+
+.pocket.is-out .pocket__pack {
+  transform: translateY(-12px);
+}
+
+.pocket:is(:active, .is-out) .pocket__lip {
+  background: color-mix(in srgb, var(--key) 88%, var(--key-ink));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pocket .pocket__pack {
+    transform: none !important;
+  }
+}
+
+/* Velké tlačítko: nápis a vpravo kolik balíčků zbývá */
+.btn--open {
+  gap: 12px;
+  min-height: 60px;
+  padding-inline: 20px;
+  white-space: nowrap;
+}
+
+.btn--open:has(.btn__note:not([hidden])) {
+  justify-content: space-between;
+}
+
+.btn__label {
+  font-size: 1.44rem;
+  font-weight: 880;
+  font-stretch: 74%;
+  word-spacing: 0.08em;
+  line-height: 1.05;
+}
+
+.btn__note {
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-stretch: 86%;
+}

@@ -9,7 +9,7 @@ import { addToHall, getState, type PullRecord } from "../store";
 import type { Card, SetInfo, Variant } from "../types";
 import { h } from "../ui/dom";
 import { cardEl } from "../ui/holo";
-import { num, pricePair, rarityMark, segment, tearStrip } from "../ui/kit";
+import { num, packPocket, pricePair, rarityMark, segment } from "../ui/kit";
 import { packThumb } from "../ui/pack";
 import { backLink, emptyState } from "../ui/parts";
 import { setStyle } from "../ui/theme";
@@ -124,7 +124,7 @@ function luckSection(sets: SetInfo[], cards: Map<string, Card>): HTMLElement {
 
 // --- Síň slávy ------------------------------------------------------------------
 
-/** Jeden god pack: obal a hodnota, všechny jeho karty a trhací pruh, kterým se otevře znovu. */
+/** Jeden god pack: obal v kapse, kterým se otevře znovu, hodnota a všechny jeho karty. */
 function hallPack(r: PullRecord, set: SetInfo | undefined, cards: Map<string, Card>): { el: HTMLElement; showValue: (total: PriceTotal) => void } {
   const value = pricePair();
   const pulled = r.cards
@@ -133,13 +133,17 @@ function hallPack(r: PullRecord, set: SetInfo | undefined, cards: Map<string, Ca
       return card ? [{ card, variant: ref.variant as Variant }] : [];
     })
     .sort((a, b) => rarityInfo(b.card.rarity).rank - rarityInfo(a.card.rarity).rank);
-  const tear = tearStrip({ label: t.stats.replay, onopen: () => (location.hash = `#/replay/${r.at}`) });
-  tear.el.classList.add("hall__replay");
-  tear.el.setAttribute("aria-label", `${t.stats.replay}, ${set?.name ?? r.setId}`);
+  const pocket = packPocket({
+    pack: [set && packThumb(set)],
+    label: t.stats.replay,
+    onopen: () => (location.hash = `#/replay/${r.at}`),
+  });
+  pocket.el.classList.add("hall__replay");
+  pocket.el.setAttribute("aria-label", `${t.stats.replay}, ${set?.name ?? r.setId}`);
   const el = h(
     "article",
     { class: "hall__pack themed", style: setStyle(r.setId) },
-    h("div", { class: "hall__wrap", "aria-hidden": "true" }, set ? packThumb(set) : null),
+    pocket.el,
     h(
       "div",
       { class: "hall__about" },
@@ -164,7 +168,6 @@ function hallPack(r: PullRecord, set: SetInfo | undefined, cards: Map<string, Ca
         ),
       ),
     ),
-    tear.el,
   );
   return { el, showValue: value.show };
 }

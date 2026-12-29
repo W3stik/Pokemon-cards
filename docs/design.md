@@ -10,9 +10,10 @@ obchod (`src/views/shop.ts`).
    znamená (číslo karty, skóre, cena). Pořadová čísla na ozdobu nepoužívej.
 2. **Karty a balíčky jsou věci, zbytek je podklad.** Zaoblení karty a stín mají jen ony. Text a ovládání
    leží přímo na podkladu, ne v rámečcích a panelech.
-3. **Jedna výrazná barva na obrazovku.** `--key` je pro hlavní akci, trhací pruh, aktivní záložku a to, co
+3. **Jedna výrazná barva na obrazovku.** `--key` je pro hlavní akci, kapsu s balíčkem, aktivní záložku a to, co
    je nové. Nic jiného žluté být nemá.
-4. **Trhací pruh znamená jen „otevřít balíček“.** Nikde jinde nejsou vroubky.
+4. **Otevírá se samotný balíček.** Obal v kapse s nápisem je doma a klepnutí kamkoli na něj ho otevře;
+   volně ležící obal se teprve bere. Nic jiného v kapse neleží.
 5. **Barva nikdy nenese význam sama.** Vzácnost je tvar, „nová“ a „chybí“ je i slovo nebo díra.
 6. **Světlo patří otevírání a odhalení.** Ostatní obrazovky nezáří.
 
@@ -61,7 +62,8 @@ Dotyková plocha je aspoň 44 px. Každý pohyb musí obstát i s omezením pohy
 | Spojená tlačítka | `buttonGroup(label, …)` | spřízněné akce |
 | Filtry | `filterButton({ groups, active, result, reset })` → `{ el, update }` | jedno tlačítko, volby v okně |
 | Hlavní akce | `actionBar(…)` | poslední prvek obrazovky, přímo v `root` |
-| Trhací pruh | `tearStrip({ label, note, onopen, small })` → `{ el, update }` | nad pruhem nech aspoň 20 px |
+| Balíček v kapse | `packPocket({ pack, label, onopen, caption })` → `{ el, update }` | obal i popis jsou jedno tlačítko; výšku a hloubku kapsy dává `--lip` a `--in`; bez nápisu leží obal volně |
+| Otevřít balíček | `openButton({ label, note, onopen })` → `{ el, update }` | velké hlavní tlačítko do nabídky a do `actionBar` |
 | Nadpis podstránky | `titleRow(href, "Zpět na…", nadpis, …konec)` z `ui/parts` | jeden řádek se šipkou zpět |
 | Prázdno | `emptyState("album" \| "cards" \| "packs", text, akce)` z `ui/parts` | díry na karty nebo na balíček |
 
@@ -76,7 +78,7 @@ root.append(
   map.el,
   h("div", { class: "card-grid" }, cardTile(card, { count: 2, price, large: isLarge(card), onclick: open })),
   actionBar(
-    tearStrip({ label: t.kit.openNext, note: t.kit.left(left), onopen: next }).el,
+    openButton({ label: t.kit.openNext, note: t.kit.left(left), onopen: next }).el,
     h("a", { class: "btn", href: `#/album/${set.id}` }, t.common.toAlbum),
   ),
 );

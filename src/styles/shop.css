@@ -44,17 +44,31 @@
   font-weight: 650;
 }
 
-/* trhací pruh jde přes celou šířku své plochy, od kraje ke kraji */
 .offer__open {
-  height: 82px;
-  margin: 22px calc(var(--gutter) * -1) 0;
+  margin-top: 12px;
+}
+
+.offer__open .btn {
+  width: 100%;
+}
+
+/* balíček se zvedne pod prstem i s tlačítkem, které ho otevře */
+.offer__pack {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .offer:has(:is(.offer__pack, .btn--open):active) .offer__pack {
+    transform: translateY(-8px);
+  }
 }
 
 .offer__none {
   display: grid;
   place-items: center;
-  height: 58px;
-  margin: 24px 0 0;
+  height: 60px;
+  margin: 0;
+  border-radius: var(--r-ctl);
   background: var(--hole);
   color: var(--soft);
 }
@@ -84,7 +98,6 @@
 .modal__box--offer {
   --gutter: 20px;
   overflow-x: hidden;
-  padding-bottom: 0;
 }
 
 /* pod zavírací tlačítko v rohu */
@@ -95,10 +108,6 @@
 
 .modal__box--offer .t-hero {
   font-size: 1.85rem;
-}
-
-.modal__box--offer .offer__open {
-  margin-bottom: env(safe-area-inset-bottom);
 }
 
 /* Seznam sad: obaly leží přes sebe jako na stole, jeden překrývá spodek předchozího */
@@ -113,29 +122,46 @@
 .set-row {
   --pitch: 3.4px;
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) auto;
-  grid-template-rows: auto auto auto;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto 1fr;
   align-content: start;
   gap: 8px 16px;
   /* výška obalu (šířka 84 px ÷ PACK_RATIO), ať se obaly pod sebou nepřekrývají */
   min-height: 154px;
 }
 
+/* kapsa pod obalem kousek přečnívá */
+.set-row:has(.set-row__home:not([hidden])) {
+  min-height: 170px;
+}
+
 .set-row__pack {
   grid-row: 1 / span 3;
   height: 0;
+}
+
+.set-row .pocket {
+  --lip: 36px;
+  --in: 20px;
+}
+
+.set-row .pocket__lip {
+  font-size: 1.05rem;
+}
+
+.set-row .packthumb {
+  width: calc(84px * var(--ratio, 0.547) / 0.547);
   rotate: -2deg;
-  cursor: pointer;
 }
 
-.set-row:nth-child(2n) .set-row__pack {
+.set-row:nth-child(2n) .packthumb {
   rotate: 1.6deg;
-  translate: 3px 0;
+  translate: 1px 0;
 }
 
-.set-row:nth-child(3n) .set-row__pack {
+.set-row:nth-child(3n) .packthumb {
   rotate: -0.8deg;
-  translate: -2px 0;
+  translate: -1px 0;
 }
 
 .set-row__name {
@@ -150,13 +176,18 @@
   align-self: start;
 }
 
-.set-row > :is(.set-map, .tear) {
+.set-row > .set-map {
   grid-column: 2 / -1;
 }
 
-/* nadzvednutý roh pruhu nesmí ležet přes mapu */
-.set-row > .set-map + .tear {
-  margin-top: 6px;
+/* počet stojí vedle nápisu na kapse */
+.set-row__home {
+  grid-area: 3 / 2 / auto / -1;
+  align-self: end;
+  margin: 0;
+  font-weight: 700;
+  font-stretch: 86%;
+  line-height: 36px;
 }
 
 .set-row--newest {
@@ -175,10 +206,6 @@
     --gutter: 0px;
     position: sticky;
     top: calc(var(--topbar-h) + var(--banner-h) + 8px);
-  }
-
-  .shop__offer .tear__body {
-    padding-inline: 18px;
   }
 
   .shop__sets > .era:first-child {

@@ -237,23 +237,28 @@ body:has(.action-bar) #view {
   flex: 1.6;
 }
 
-/* trhací pruh v liště jde od kraje ke kraji, vedlejší akce je vedle něj */
-.action-bar:has(> .tear) {
-  align-items: flex-end;
-  gap: 0;
-  padding: 0;
-  background: linear-gradient(transparent 24px, var(--hole) 0);
-}
-
-.action-bar > .tear {
+/* velké tlačítko na otevření si bere, co vedlejší akce nechá */
+.action-bar > .btn--open {
   flex: 1;
 }
 
-.action-bar > .tear ~ .btn {
+.action-bar > .btn--open ~ .btn {
   flex: none;
-  min-height: 58px;
-  border-radius: 0;
-  background: var(--raise);
+}
+
+/* i na 360 px se vedle sebe vejde nápis, počet a vedlejší akce */
+@media (max-width: 420px) {
+  .action-bar > .btn {
+    padding-inline: 14px;
+  }
+
+  .action-bar .btn__label {
+    font-size: 1.3rem;
+  }
+
+  .action-bar .btn__note {
+    font-size: 1rem;
+  }
 }
 
 /* --- Počítač: navigace ve sloupci vlevo, obsah využije šířku --------------------- */

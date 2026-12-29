@@ -189,11 +189,11 @@ try {
   check((await closed.locator(".set-row").count()) > 0, "po rozbalení éry se ukážou její sady");
   check(await noHorizontalScroll(), "obchod nepřetéká do šířky");
   check(await page.evaluate(() => document.fonts.check("16px Archivo", "ař")), "písmo aplikace je načtené i s háčky");
-  // Trhací pruh: bez balíčku není, po vzetí deseti ukáže jejich počet, nedotažený tah nic neotevře
-  const strip = page.locator(".offer .tear");
-  check(await strip.isHidden(), "bez balíčku není co trhat");
+  // Tlačítko na otevření: bez balíčku není, po vzetí deseti ukáže jejich počet
+  const openPack = page.locator(".offer .btn--open");
+  check(await openPack.isHidden(), "bez balíčku není co otevřít");
   await page.locator(".offer").getByRole("button", { name: "10 balíčků" }).click();
-  check((await strip.textContent()).includes("10"), "trhací pruh ukazuje vzaté balíčky");
+  check((await openPack.textContent()).includes("10"), "tlačítko na otevření ukazuje vzaté balíčky");
   // hláška leží v horní liště vedle přepínače režimu, ne přes obsah
   {
     const [toast, topbar, modes] = await Promise.all([".toast", ".topbar", "#modes"].map((s) => page.locator(s).last().boundingBox()));
@@ -201,19 +201,8 @@ try {
   }
   check((await page.locator(".set-row .set-map").count()) === 0, "sady bez karet nemají v seznamu mapu");
   await page.screenshot({ path: join(SHOTS, "1-shop.png") });
-  const stripBox = await strip.boundingBox();
-  const pull = async (part) => {
-    const y = stripBox.y + stripBox.height * 0.6;
-    await page.mouse.move(stripBox.x + 20, y);
-    await page.mouse.down();
-    for (let i = 1; i <= 5; i++) await page.mouse.move(stripBox.x + 20 + (stripBox.width * part * i) / 5, y);
-    await page.mouse.up();
-    await page.waitForTimeout(500);
-  };
-  await pull(0.25);
-  check(page.url().endsWith("#/shop"), "nedotažený pruh balíček neotevře");
-  await pull(0.6);
-  check(page.url().includes("#/open/"), "utržený pruh vede k otevření balíčku");
+  await openPack.click();
+  check(page.url().includes("#/open/"), "tlačítko vede k otevření balíčku");
   await page.goto(url + "#/shop");
   await page.waitForSelector(".offer");
 
@@ -241,9 +230,9 @@ try {
   const topOf = (selector) => page.locator(selector).evaluate((e) => e.getBoundingClientRect().top);
   for (const size of [{ width: 360, height: 780 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(size);
-    check((await bottomOf(".shelf__slot:not(.is-selected)")) <= (await topOf(".shelf__actions .tear")), `lišta na regálu nezakrývá balíčky (${size.width} × ${size.height})`);
+    check((await bottomOf(".shelf__slot:not(.is-selected)")) <= (await topOf(".shelf__actions .btn--open")), `lišta na regálu nezakrývá balíčky (${size.width} × ${size.height})`);
   }
-  await page.locator(".shelf__actions .tear", { hasText: "Vzít a otevřít" }).click();
+  await page.locator(".shelf__actions .btn--open", { hasText: "Vzít a otevřít" }).click();
 
   // Otevření: 3D model (WebGL), roztržení klepnutím, karty jdou odhodit
   await page.waitForSelector(".packgl canvas, .pack3d--big");
@@ -337,7 +326,7 @@ try {
   await page.screenshot({ path: join(SHOTS, "4-summary.png"), fullPage: true });
 
   // Další balíček bez animace: klepnutí zápis přeskočí do konečného stavu a detail karty neotevře
-  await page.locator(".action-bar .tear").click();
+  await page.locator(".action-bar .btn--open").click();
   await page.getByRole("button", { name: "Otevřít bez animace" }).click();
   await page.waitForSelector(".summary.is-playing");
   await page.waitForTimeout(450);
@@ -350,7 +339,7 @@ try {
   await page.keyboard.press("Escape");
   // Zbytek naráz, s omezením pohybu: přehled je hned hotový
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.locator(".action-bar .tear").click();
+  await page.locator(".action-bar .btn--open").click();
   await page.getByRole("button", { name: /^Otevřít vše/ }).click();
   await page.waitForSelector(".summary");
   check((await page.locator(".summary.is-playing").count()) === 0, "s omezením pohybu se zápis nepřehrává");
@@ -361,7 +350,7 @@ try {
   check((await page.getByRole("link", { name: "Vzít další balíčky" }).count()) === 1, "bez dalšího balíčku vede přehled do obchodu");
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
-  // Neotevřené balíčky: prázdno, pak hromádka s počtem a trhacím pruhem
+  // Neotevřené balíčky: prázdno, pak hromádka s počtem v kapse
   await page.goto(`${url}#/open`);
   await page.waitForSelector(".empty__pack");
   await page.evaluate(() => {
@@ -373,9 +362,9 @@ try {
   await page.reload();
   await page.waitForSelector(".own");
   check((await page.locator(".own .num").textContent()) === "3" && (await page.locator(".own .packthumb, .own__under").count()) === 3, "zásoba ukazuje počet balíčků sady");
-  await page.locator(".own .tear").click();
+  await page.locator(".own .pocket").click();
   await page.waitForSelector(".packgl canvas, .pack3d--big");
-  check(page.url().endsWith("#/open/base1"), "trhací pruh v zásobě otevře balíček sady");
+  check(page.url().endsWith("#/open/base1"), "klepnutí na hromádku v zásobě otevře balíček sady");
 
   // Album a 3D detail karty
   await page.goto(`${url}#/album`);

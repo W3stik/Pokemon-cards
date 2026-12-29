@@ -8,7 +8,7 @@ import { collectionKey, getState } from "../store";
 import type { Card, PulledCard, SetInfo } from "../types";
 import { clear, h, prefersReducedMotion, whenIdle } from "../ui/dom";
 import { cardEl } from "../ui/holo";
-import { num, numberSlot, rarityMark, score, segment, setMap, tearStrip } from "../ui/kit";
+import { num, numberSlot, openButton, rarityMark, score, segment, setMap } from "../ui/kit";
 import { unlockAudio } from "../ui/sfx";
 import { openCardModal } from "./cardModal";
 import { type Origins, playFinale, reuseImages } from "./openFinale";
@@ -272,7 +272,7 @@ export function showSummary(ctx: SummaryContext, opened: Opened): Promise<void> 
     ctx.replay
       ? h("button", { class: "btn btn--primary", onclick: next }, t.summary.replayAgain)
       : ctx.left() > 0
-        ? tearStrip({ label: t.kit.openNext, note: t.kit.left(ctx.left()), onopen: next }).el
+        ? openButton({ label: t.kit.openNext, note: t.kit.left(ctx.left()), onopen: next }).el
         : h("a", { class: "btn btn--primary", href: "#/shop" }, t.summary.getMorePacks),
     ctx.replay
       ? h("a", { class: "btn", href: "#/stats" }, t.common.backToHall)

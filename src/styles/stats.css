@@ -165,9 +165,9 @@
 
 .hall__pack {
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
+  grid-template-columns: 124px minmax(0, 1fr);
   gap: 22px 18px;
-  padding: 22px var(--gutter) 0;
+  padding: 22px var(--gutter);
   background: var(--ground);
   color: var(--ink);
   /* dlouhá síň: co není vidět, se nekreslí */
@@ -175,7 +175,18 @@
   contain-intrinsic-block-size: auto 520px;
 }
 
-.hall__wrap {
+/* „Otevřít znovu“ se musí vejít na šířku obalu */
+.hall__pack > .pocket {
+  --lip: 40px;
+  --in: 22px;
+}
+
+.hall__pack .pocket__lip {
+  font-size: 1.05rem;
+}
+
+.hall__pack .packthumb {
+  width: 88%;
   rotate: -2deg;
 }
 
@@ -233,13 +244,6 @@
   font-size: 0.8rem;
 }
 
-.hall__pack > .tear {
-  grid-column: 1 / -1;
-  justify-self: stretch;
-  width: auto;
-  margin: 0 calc(var(--gutter) * -1);
-}
-
 @media (min-width: 900px) {
   .luck {
     grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
@@ -287,16 +291,15 @@
     text-align: left;
   }
 
-  /* obal, jméno a pruh vlevo, karty vpravo */
+  /* obal a jméno vlevo, karty vpravo */
   .hall {
     margin-inline: 0;
   }
 
   .hall__pack {
     grid-template-columns: 150px 218px minmax(0, 1fr);
-    grid-template-rows: 1fr auto;
     gap: 0 24px;
-    padding: 28px var(--gutter) 0;
+    padding: 28px var(--gutter);
     contain-intrinsic-block-size: auto 500px;
   }
 
@@ -305,13 +308,11 @@
   }
 
   .hall__cards {
-    grid-area: 1 / 3 / span 2;
+    grid-column: 3;
     gap: 16px 14px;
-    padding-bottom: 28px;
   }
 
-  .hall__pack > .tear {
-    grid-area: 2 / 1 / auto / span 2;
-    margin: 24px 0 0 calc(var(--gutter) * -1);
+  .hall__pack > .pocket {
+    align-self: start;
   }
 }
