@@ -1,5 +1,6 @@
 // Karta s holo efektem: lesk a odlesk se pohybují podle kurzoru, prstu
 // nebo náklonu telefonu (gyroskop).
+import { cardNumber } from "../data";
 import { rarityInfo } from "../odds";
 import type { Card, Variant } from "../types";
 import { h, prefersReducedMotion } from "./dom";
@@ -215,31 +216,62 @@ export interface CardElOptions {
   missing?: boolean;
 }
 
+/** Po jak dlouhé době se nestažený obrázek zkusí znovu (ms). */
+const RETRY_MS = [600, 1800, 4000, 8000, 15000, 30000];
+
+/**
+ * Obrázek karty, který se nestáhl, zkouší znovu; dokud chybí, je na kartě její číslo a jméno
+ * (`.pcard__inner.is-waiting`). Bez toho zůstala po jediném výpadku sítě tmavá napořád.
+ */
+function keepLoading(img: HTMLImageElement, inner: HTMLElement) {
+  let tries = 0;
+  inner.classList.add("is-waiting");
+  img.addEventListener("load", () => {
+    inner.classList.remove("is-waiting");
+    img.classList.remove("is-broken");
+  });
+  img.addEventListener("error", () => {
+    img.classList.add("is-broken");
+    const again = () => {
+      clearTimeout(timer);
+      window.removeEventListener("online", again);
+      img.src = img.src;
+    };
+    // po vyčerpání pokusů už jen čeká, až se zařízení připojí
+    const timer = tries < RETRY_MS.length ? setTimeout(again, RETRY_MS[tries]) : undefined;
+    tries++;
+    window.addEventListener("online", again);
+  });
+}
+
 /** Obrázek karty s vrstvami pro lesk podle rarity a provedení. */
 export function cardEl(card: Card, variant: Variant, opts: CardElOptions = {}): HTMLElement {
   const info = rarityInfo(card.rarity);
   // Reverse holo se leskne i u běžných karet, normální Common/Uncommon ne.
   const shine = variant !== "normal" && info.shine === "none" ? "holo" : info.shine;
+  const img = h("img", {
+    class: "pcard__img",
+    alt: `${card.name} (${card.rarity})`,
+    loading: opts.large ? "eager" : "lazy",
+    decoding: "async",
+    draggable: "false",
+  });
+  const inner = h(
+    "div",
+    { class: "pcard__inner", dataset: { number: cardNumber(card), name: card.name } },
+    img,
+    h("div", { class: "pcard__shine" }),
+    h("div", { class: "pcard__glare" }),
+  );
+  keepLoading(img, inner);
+  img.src = opts.large ? card.imgLarge : card.img;
   const el = h(
     "div",
     {
       class: `pcard shine-${shine} variant-${variant}${opts.missing ? " pcard--missing" : ""}`,
       style: `--rc: ${info.color}`,
     },
-    h(
-      "div",
-      { class: "pcard__inner" },
-      h("img", {
-        class: "pcard__img",
-        src: opts.large ? card.imgLarge : card.img,
-        alt: `${card.name} (${card.rarity})`,
-        loading: opts.large ? "eager" : "lazy",
-        decoding: "async",
-        draggable: "false",
-      }),
-      h("div", { class: "pcard__shine" }),
-      h("div", { class: "pcard__glare" }),
-    ),
+    inner,
   );
   if (opts.tilt) enableTilt(el, { gyro: opts.gyro });
   return el;
@@ -261,16 +293,20 @@ export function cardBack(): HTMLElement {
   return back;
 }
 
-/** Načte obrázky dopředu, aby se při odhalování neobjevovaly postupně. */
+/** Načte obrázky dopředu, aby se při odhalování neobjevovaly postupně. Výpadek zkusí třikrát znovu. */
 export function preload(urls: string[]): Promise<void> {
   return Promise.all(
     urls.map(
       (src) =>
         new Promise<void>((resolve) => {
           const img = new Image();
+          let tries = 0;
           // i dekódované: karta se pak objeví celá, ne po částech
           img.onload = () => void img.decode().then(resolve, resolve);
-          img.onerror = () => resolve();
+          img.onerror = () => {
+            if (tries === 3) return resolve();
+            setTimeout(() => (img.src = src), RETRY_MS[tries++]);
+          };
           img.src = src;
         }),
     ),

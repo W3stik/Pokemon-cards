@@ -99,6 +99,7 @@ export const cs = {
     replaying: "Přehrávání",
     soldOut: "Balíčky této sady došly.",
     getMore: "Vzít další v obchodě",
+    loadingCards: "Karty se stahují…",
     packHint: "Přejeď prstem přes horní okraj, nebo klepni. Tažením jinde balíčkem otočíš.",
     quickOpen: "Otevřít bez animace",
     openAll: (count: number) => `Otevřít vše (${count})`,

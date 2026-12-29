@@ -95,6 +95,7 @@ export const en: Messages = {
     replaying: "Replay",
     soldOut: "You're out of packs from this set.",
     getMore: "Get more in the shop",
+    loadingCards: "Downloading cards…",
     packHint: "Swipe across the top edge, or tap. Drag elsewhere to turn the pack.",
     quickOpen: "Open without animation",
     openAll: (count) => `Open all (${count})`,

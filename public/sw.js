@@ -115,6 +115,9 @@ async function cacheFirst(request, cacheName) {
 // Obrázky stahujeme v režimu CORS: neprůhledné (opaque) odpovědi by prohlížeč
 // v kvótě úložiště počítal jako několik MB. Když server CORS nepovolí,
 // obrázek se jen zobrazí a neuloží.
+// Zaseknuté spojení (slabý signál) by jinak drželo obrázek donekonečna: po chvíli se zkusí nové.
+const stall = (url) => (AbortSignal.timeout ? { signal: AbortSignal.timeout(isLarge(url) ? 20000 : 8000) } : {});
+
 async function cacheImage(request) {
   const [cacheName, limit] = isLarge(request.url) ? [IMG_LARGE_CACHE, IMG_LARGE_LIMIT] : [IMG_CACHE, IMG_LIMIT];
   const cache = await caches.open(cacheName);
@@ -123,11 +126,11 @@ async function cacheImage(request) {
   try {
     let res;
     try {
-      res = await fetch(request.url, { mode: "cors", credentials: "omit" });
+      res = await fetch(request.url, { mode: "cors", credentials: "omit", ...stall(request.url) });
     } catch {
       // HTTP mezipaměť prohlížeče může mít kopii z dřívějšího požadavku bez CORS (CDN
       // TCGplayeru pak neposílá Vary: Origin) a s ní CORS selže; čerstvá kopie ze sítě projde.
-      res = await fetch(request.url, { mode: "cors", credentials: "omit", cache: "reload" });
+      res = await fetch(request.url, { mode: "cors", credentials: "omit", cache: "reload", ...stall(request.url) });
     }
     if (res.ok) {
       await cache.put(request.url, res.clone());

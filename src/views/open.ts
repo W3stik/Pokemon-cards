@@ -24,6 +24,9 @@ import { showSummary, warmSummary } from "./openSummary";
 
 /** Nejdéle takhle dlouho čekají karty na své obrázky (na pomalé síti se dočtou až v balíku). */
 const IMAGES_LIMIT = 2600;
+/** Když do té doby není ani začátek balíku, čeká se dál (ms); zbytek se dočte, než na něj přijde řada. */
+const FIRST_IMAGES_LIMIT = 9000;
+const FIRST_IMAGES = 3;
 /** Zvuk napětí hraje od roztržení, dokud karty nevyjedou. */
 const TEAR_CHARGE_MS = 1100;
 
@@ -277,7 +280,10 @@ class OpeningStage {
   private async open(target: PackModel | HTMLElement) {
     clear(this.controls);
     const { cards, fresh } = this.draw();
-    const imagesReady = preload([...cards.map((c) => c.card.img), CARD_BACK_URL]);
+    const images = cards.map((c) => c.card.img);
+    const imagesReady = preload(images);
+    const firstReady = preload(images.slice(0, FIRST_IMAGES));
+    void preload([CARD_BACK_URL]);
 
     let torn: Promise<void>;
     if (target instanceof HTMLElement) {
@@ -296,6 +302,11 @@ class OpeningStage {
       }
     }
     await Promise.race([Promise.all([torn, imagesReady]), sleep(IMAGES_LIMIT)]);
+    if (!this.root.isConnected) return;
+    // pomalá síť: karty počkají v obalu, ať nevyjedou prázdné
+    const waiting = setTimeout(() => this.stage.append(h("p", { class: "stage__hint", role: "status" }, t.open.loadingCards)), 150);
+    await Promise.race([firstReady, sleep(FIRST_IMAGES_LIMIT)]);
+    clearTimeout(waiting);
     if (!this.root.isConnected) return;
     // 3D obal zůstane a karty z něj vyjedou (CSS balík bez WebGL už je pryč)
     this.reveal(cards, fresh, target instanceof HTMLElement ? undefined : target, this.light);

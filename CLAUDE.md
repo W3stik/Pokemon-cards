@@ -146,6 +146,10 @@ kopii aplikace pod stejný účet, service worker by mazal mezipaměť té druh�
 
 ## Nástrahy (naučené na vlastní kůži)
 
+- **Obrázek karty se nemusí stáhnout** (pomalý signál, výpadek): `cardEl` ho zkouší znovu (`keepLoading`,
+  i po události `online`) a mezitím je na kartě číslo a jméno (`.is-waiting`). Dřív zůstala tmavá plocha
+  napořád. Karty vyjedou z obalu, až jsou připravené aspoň první tři (`FIRST_IMAGES_LIMIT` v `open.ts`),
+  obrázky balíčku z regálu se stahují už při vybrání a `sw.js` zaseknuté spojení po 8 s utne.
 - **`loading="lazy"` musí být nastavené před `src`** (obrázek se stahuje hned po nastavení src). Helper
   `h()` proto nastavuje `loading`/`decoding` jako první. Do 13. 10. 2026 to bylo obráceně a album
   stahovalo všechny obrázky naráz (Ascended Heroes 244 požadavků, viditelné karty čekaly ve frontě).

@@ -97,6 +97,9 @@ async function signIn(page, name, password) {
   await page.locator(".login").waitFor({ state: "detached", timeout: 5000 });
 }
 
+// CORS hlavička: 3D model balíčku načítá fotku obalu s crossOrigin (textura WebGL).
+const image = (body) => (r) => r.fulfill({ contentType: "image/svg+xml", body, headers: { "Access-Control-Allow-Origin": "*" } });
+
 /**
  * Stránka v prohlížeči s daným jazykem (aplikace se podle něj přepne; bez něj by Playwright
  * převzal jazyk systému). Obrázky a API jsou podvržené.
@@ -104,9 +107,6 @@ async function signIn(page, name, password) {
 async function openPage(locale) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", locale });
   const page = await ctx.newPage();
-  // CORS hlavička: 3D model balíčku načítá fotku obalu s crossOrigin (textura WebGL).
-  const image = (body) => (r) =>
-    r.fulfill({ contentType: "image/svg+xml", body, headers: { "Access-Control-Allow-Origin": "*" } });
   await page.route(/images\.(scrydex|pokemontcg)|assets\.tcgdex\.net/, image(CARD));
   await page.route(/tcgplayer-cdn/, image(PACK));
   await page.route(/tcg\.pokemon\.com/, image(BACK));
@@ -811,6 +811,33 @@ try {
   await enPage.waitForSelector("h1");
   check((await enPage.locator("h1").first().textContent()) === "Více", "ruční volba jazyka přepne na češtinu");
   check(enErrors.length === 0, "anglicky bez chyb JavaScriptu" + (enErrors.length ? ": " + enErrors.join(" | ") : ""));
+
+  // Výpadek sítě při otevírání: karty nezůstanou tmavé, ukážou číslo a jméno a obrázky se doplní
+  const netPage = await openPage("cs-CZ");
+  active = netPage;
+  await netPage.goto(url);
+  await signIn(netPage, "tester", "tajne123");
+  await netPage.waitForSelector(".offer");
+  let online = false;
+  await netPage.route(/assets\.tcgdex\.net/, (r) => (online ? image(CARD)(r) : r.abort()));
+  await netPage.evaluate(() => {
+    const key = "pokemon-packs:state:v1";
+    const s = JSON.parse(localStorage.getItem(key));
+    s.packs = { me6: 1 };
+    s.sealed = { me6: [{ cards: [1, 2, 3, 4, 5].map((n) => ({ id: `me6-${n}`, variant: "normal" })) }] };
+    localStorage.setItem(key, JSON.stringify(s));
+    location.hash = "#/open/me6";
+  });
+  await netPage.reload();
+  await netPage.waitForSelector(".packgl canvas, .pack3d--big");
+  await netPage.keyboard.press("Enter");
+  await netPage.waitForSelector(".pile__item", { timeout: 15000 });
+  const waiting = netPage.locator(".pile__item .pcard__inner.is-waiting");
+  check((await waiting.count()) === 5 && (await waiting.first().getAttribute("data-name")) === "Heracross", "bez signálu je na kartách číslo a jméno");
+  online = true;
+  await netPage.evaluate(() => window.dispatchEvent(new Event("online")));
+  const recovered = await netPage.waitForFunction(() => !document.querySelector(".pile__item .is-waiting"), null, { timeout: 5000 }).then(() => true, () => false);
+  check(recovered, "po obnovení signálu se obrázky karet doplní samy");
 } catch (err) {
   // nečekaná chyba (např. prvek se nedočkal): zapíše se jako selhání, ne jen do logu
   // první řádky chyby Playwrightu: co se dělo a na jaký prvek se čekalo; k tomu adresa

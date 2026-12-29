@@ -6,6 +6,7 @@ import { fromSealed, hintLevel, openPack, toSealed } from "../pack";
 import { getState, pickFromShelf, type SealedPack, setShelf } from "../store";
 import type { Card, PulledCard, SetInfo } from "../types";
 import { h, toast } from "../ui/dom";
+import { preload } from "../ui/holo";
 import { openButton } from "../ui/kit";
 import { PACK_RATIO, packRatio, packThumb } from "../ui/pack";
 import { createPackModel, type PackModel, preparePack } from "../ui/packModel";
@@ -18,7 +19,7 @@ const SHELF_SIZE = 10;
 /** Jiskřička na regálu: jen SIR (zlatá) a vzácnější (duhová). Illustration / Ultra Rare
     je skoro v každém pátém balíčku, ty se neprozradí. */
 const shelfHint = (cards: PulledCard[]) => {
-  const level = hintLevel(cards);
+  const level = cards.length ? hintLevel(cards) : 0;
   return level >= 2 ? level : 0;
 };
 
@@ -71,7 +72,10 @@ export async function renderPick(root: HTMLElement, setId?: string) {
       return;
     }
     const pack = getState().shelf[set.id]?.[i];
-    const hint = pack ? shelfHint(fromSealed(pack, byId) ?? []) : 0;
+    // obrázky karet se začnou stahovat hned, ať na ně při otevření nikdo nečeká
+    const chosen = pack ? (fromSealed(pack, byId) ?? []) : [];
+    void preload(chosen.map((c) => c.card.img));
+    const hint = shelfHint(chosen);
     // Klepnutí jde na tlačítko slotu (model dotyky nebere), roztržení se tu nespouští.
     if (model?.usable()) model.reset({ hint, onTear: () => undefined });
     else if (model !== null) model = createPackModel(set, { hint, onTear: () => undefined, alive: () => root.isConnected });

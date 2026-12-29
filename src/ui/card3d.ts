@@ -48,7 +48,8 @@ export function card3dViewer(card: Card, variant: Variant, opts: { missing?: boo
           fade.onfinish = () => small.remove();
         }),
       );
-    img.decode().then(ready, ready);
+    // velký se nestáhl: malý zůstane, dokud se to nepovede (cardEl to zkouší znovu)
+    img.decode().then(ready, () => (img.complete && img.naturalWidth ? ready() : img.addEventListener("load", ready, { once: true })));
   }
   const edge = (side: string) => h("div", { class: `card3d__edge card3d__edge--${side}` });
   const body = h(

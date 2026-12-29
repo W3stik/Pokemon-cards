@@ -36,7 +36,53 @@
   box-shadow: var(--lie);
 }
 
+/* Obrázek se ještě stahuje (nebo se nestáhl): číslo a jméno karty, ne tmavá plocha. Ukáže se
+   až po chvilce, ať u uloženého obrázku neproblikne; bez vlastní vrstvy (viz výš). */
+.pcard__inner.is-waiting {
+  background: var(--raise);
+  container-type: inline-size;
+}
+
+.pcard__inner.is-waiting::before,
+.pcard__inner.is-waiting::after {
+  position: absolute;
+  left: 9cqw;
+  right: 9cqw;
+  color: var(--ink);
+  visibility: hidden;
+  animation: pcard-wait 1ms 0.25s forwards;
+}
+
+.pcard__inner.is-waiting::before {
+  content: attr(data-number);
+  top: 8cqw;
+  font-size: 34cqw;
+  font-weight: 880;
+  font-stretch: 66%;
+  line-height: 0.95;
+}
+
+.pcard__inner.is-waiting::after {
+  content: attr(data-name);
+  bottom: 9cqw;
+  font-size: max(9.5cqw, 10px);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+@keyframes pcard-wait {
+  to {
+    visibility: visible;
+  }
+}
+
+/* rozbitý obrázek by ukázal ikonu a popisek prohlížeče */
+.pcard__img.is-broken {
+  opacity: 0;
+}
+
 .pcard__img {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
