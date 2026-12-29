@@ -261,6 +261,27 @@ body:has(.action-bar) #view {
   }
 }
 
+@media (max-width: 379px) {
+  .action-bar > .btn {
+    padding-inline: 10px;
+  }
+
+  .action-bar > .btn--open {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .action-bar .btn__label {
+    font-size: 1.15rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .action-bar > .btn--open {
+    max-width: 400px;
+  }
+}
+
 /* --- Počítač: navigace ve sloupci vlevo, obsah využije šířku --------------------- */
 @media (min-width: 900px) {
   :root {

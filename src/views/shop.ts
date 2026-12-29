@@ -102,9 +102,6 @@ function offer(set: SetInfo, owned: number): { el: HTMLElement; refresh: Refresh
       label,
     );
   const open = openButton({ label: t.kit.openPack, onopen: () => (location.hash = `#/open/${set.id}`) });
-  // Obal dělá totéž co hlavní akce: otevře balíček z domova, a když žádný není, vede na regál.
-  // Klávesnice a čtečka ho nepotřebují, obojí je i na tlačítkách.
-  const pack = h("a", { class: "offer__pack", tabindex: "-1", "aria-hidden": "true" }, packThumb(set));
   // Prázdné místo je stejně vysoké jako tlačítko, takže první balíček nic neposune.
   const none = h("p", { class: "offer__none" }, t.kit.noneAtHome);
   const refresh = () => {
@@ -112,14 +109,14 @@ function offer(set: SetInfo, owned: number): { el: HTMLElement; refresh: Refresh
     open.update(t.kit.openPack, t.kit.atHome(packs));
     open.el.hidden = packs === 0;
     none.hidden = packs > 0;
-    pack.href = `#/${packs ? "open" : "pick"}/${set.id}`;
   };
   refresh();
   const box = packProfile(set.id).box !== false;
   const el = h(
     "section",
     { class: "offer", "aria-label": set.name },
-    pack,
+    // stejná cesta jako „1 z regálu“ pod ním, klávesnice a čtečka ji nepotřebují dvakrát
+    h("a", { class: "offer__pack", href: `#/pick/${set.id}`, tabindex: "-1", "aria-hidden": "true" }, packThumb(set)),
     h(
       "div",
       { class: "offer__about" },

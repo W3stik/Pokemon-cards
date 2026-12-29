@@ -52,13 +52,13 @@
   width: 100%;
 }
 
-/* balíček se zvedne pod prstem i s tlačítkem, které ho otevře */
+/* balíček se pod prstem zvedne */
 .offer__pack {
   transition: transform var(--dur-fast) var(--ease-out);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .offer:has(:is(.offer__pack, .btn--open):active) .offer__pack {
+  .offer__pack:active {
     transform: translateY(-8px);
   }
 }
