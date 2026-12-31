@@ -8,35 +8,65 @@ import { icon, type IconName } from "./ui/icons";
 import { emptyState } from "./ui/parts";
 import { changePlace, restorePlace } from "./ui/scroll";
 import { setTheme } from "./ui/theme";
-import { renderAlbum } from "./views/album";
-import { renderCards } from "./views/cards";
-import { renderLogin } from "./views/login";
-import { renderOpen, renderReplay } from "./views/open";
-import { renderPick } from "./views/pick";
-import { renderScan } from "./views/scan";
-import { renderSettings } from "./views/settings";
 import { renderShop } from "./views/shop";
-import { renderShowcase } from "./views/showcase";
-import { renderStats } from "./views/stats";
-import { renderTrade } from "./views/trade";
 import { initSync } from "./sync";
 
 const view = document.getElementById("view")!;
 const packBadge = document.getElementById("pack-badge")!;
 
-const routes: Record<string, (root: HTMLElement, arg?: string) => void | Promise<void>> = {
-  shop: renderShop,
-  open: renderOpen,
-  album: renderAlbum,
-  more: renderSettings,
-  pick: renderPick,
-  stats: renderStats,
-  replay: renderReplay,
-  trade: renderTrade,
-  showcase: renderShowcase,
-  scan: renderScan,
-  cards: renderCards,
+type Render = (root: HTMLElement, arg?: string) => void | Promise<void>;
+
+/** Soubor obrazovky se nepovedlo stáhnout (výpadek sítě, nebo ho nové nasazení smazalo). */
+class ScreenLoadError extends Error {}
+
+/** Obrazovka ve vlastním souboru: při startu se stahuje jen obchod, ostatní až ve volné chvíli. */
+const lazy = <M>(load: () => Promise<M>, pick: (module: M) => Render): Render & { load: () => Promise<M> } =>
+  Object.assign(
+    async (root: HTMLElement, arg?: string) => {
+      const module = await load().catch((err) => {
+        throw new ScreenLoadError(String(err));
+      });
+      // hráč mezitím přešel jinam: obrazovka by přebarvila tu novou
+      if (root.isConnected) await pick(module)(root, arg);
+    },
+    { load },
+  );
+
+const renderLogin = lazy(() => import("./views/login"), (m) => m.renderLogin);
+const screens = {
+  open: lazy(() => import("./views/open"), (m) => m.renderOpen),
+  album: lazy(() => import("./views/album"), (m) => m.renderAlbum),
+  pick: lazy(() => import("./views/pick"), (m) => m.renderPick),
+  trade: lazy(() => import("./views/trade"), (m) => m.renderTrade),
+  stats: lazy(() => import("./views/stats"), (m) => m.renderStats),
+  replay: lazy(() => import("./views/open"), (m) => m.renderReplay),
+  showcase: lazy(() => import("./views/showcase"), (m) => m.renderShowcase),
+  cards: lazy(() => import("./views/cards"), (m) => m.renderCards),
+  scan: lazy(() => import("./views/scan"), (m) => m.renderScan),
+  more: lazy(() => import("./views/settings"), (m) => m.renderSettings),
 };
+const routes: Record<string, Render> = { shop: renderShop, ...screens };
+
+/** Po prvním vykreslení stáhne ostatní obrazovky, jednu po druhé, ať se pak otevírají hned. */
+async function warmScreens() {
+  for (const { load } of Object.values(screens)) {
+    await new Promise<void>((done) => ("requestIdleCallback" in window ? requestIdleCallback(() => done(), { timeout: 3000 }) : setTimeout(done, 200)));
+    await load().catch(() => undefined);
+  }
+}
+
+const RELOADED_KEY = "booster-lab:screen-reloaded";
+/** Soubor obrazovky chybí: nová stránka ze serveru zná nové soubory. Nejvýš jednou za minutu. */
+function reloadForScreen(): boolean {
+  try {
+    if (!navigator.onLine || Date.now() - Number(sessionStorage.getItem(RELOADED_KEY) ?? 0) < 60_000) return false;
+    sessionStorage.setItem(RELOADED_KEY, String(Date.now()));
+  } catch {
+    return false; // bez úložiště by se stránka mohla obnovovat dokola
+  }
+  location.reload();
+  return true;
+}
 
 // Dva režimy aplikace: hra s balíčky a Moje karty (naskenované skutečné karty). Každý má
 // své záložky; Více je společné. Režim se pamatuje a řídí se i otevřenou adresou.
@@ -83,7 +113,7 @@ async function route(top = 0) {
   document.body.classList.toggle("locked", locked());
   if (locked()) {
     setTheme();
-    return renderLogin(freshRoot());
+    return draw(id, renderLogin);
   }
   const [first, arg] = location.hash.replace(/^#\/?/, "").split("/");
   // bez adresy (nebo s neznámou) se otevře domovská obrazovka režimu
@@ -106,6 +136,11 @@ async function route(top = 0) {
   const replayed = name === "replay" ? getState().hallOfFame.find((r) => String(r.at) === arg)?.setId : undefined;
   setTheme(name === "pick" || name === "open" ? arg : replayed);
 
+  await draw(id, render, arg, top);
+}
+
+/** Vykreslí obrazovku do nového kontejneru; chybu ukáže s tlačítkem na nový pokus. */
+async function draw(id: number, render: Render, arg?: string, top = 0) {
   const root = freshRoot();
   try {
     const rendered = Promise.resolve(render(root, arg));
@@ -113,12 +148,14 @@ async function route(top = 0) {
     await rendered;
   } catch (err) {
     if (id !== renderId) return;
+    const missing = err instanceof ScreenLoadError;
+    if (missing && reloadForScreen()) return;
     root.replaceChildren(
       emptyState(
         "sync",
         t.app.loadError,
-        h("p", { class: "small" }, err instanceof Error ? err.message : String(err)),
-        h("button", { class: "btn btn--primary", onclick: () => route() }, t.app.retry),
+        missing ? null : h("p", { class: "small" }, err instanceof Error ? err.message : String(err)),
+        h("button", { class: "btn btn--primary", onclick: () => (missing ? location.reload() : route()) }, t.app.retry),
       ),
     );
   }
@@ -263,7 +300,7 @@ subscribe(protectCollection);
 subscribe(checkStorage);
 updateBadge();
 protectCollection();
-route();
+void route().finally(() => setTimeout(warmScreens, 1000));
 // Aplikace naběhla: případné příští selhání načtení smí stránku zase jednou obnovit (index.html).
 try {
   sessionStorage.removeItem("booster-lab:reloaded");

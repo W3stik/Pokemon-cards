@@ -24,7 +24,8 @@ npm run images     # obrázky karet → WebP z TCGdex (součást npm run data)
 
 Bez frameworku: DOM se staví helperem `h()` z `src/ui/dom.ts`. Routing je hash (`#/shop`,
 `#/shop/:setId` (obchod s nabídkou té sady, když balíčky dojdou), `#/pick/:setId`, `#/open[/:setId]`, `#/album[/:setId]`, `#/trade/:cardId`, `#/showcase`,
-`#/stats`, `#/replay/:at`, `#/more`) v `src/main.ts`.
+`#/stats`, `#/replay/:at`, `#/more`) v `src/main.ts`. Každá obrazovka kromě obchodu má **vlastní soubor** (`lazy` v `main.ts`,
+ostatní se stáhnou ve volné chvíli po startu); z obchodu a `main.ts` proto jiné obrazovky neimportuj staticky, zvětšily by start.
 Styly jsou v `src/styles/` po oblastech; pořadí importů v `index.css` je pořadí kaskády.
 **Vzhled má pravidla v `docs/design.md`** (barvy, písmo, společné díly z `src/ui/kit`, co je zakázané): přečti ho před každou změnou obrazovky.
 Každá obrazovka se kreslí do nového kontejneru (pomalé načítání staré obrazovky nepřepíše novou).
@@ -84,7 +85,7 @@ Každá obrazovka se kreslí do nového kontejneru (pomalé načítání staré 
 | `src/ui/card3d.ts` | 3D model karty (líc, rub, hrany) a prohlížeč s tažením, setrvačností, otočením a gyroskopem. Líc a hranu kreslí `foil/`, bez WebGL zůstávají vrstvy z `holo.ts`. Houpání po 9 s dozní a smyčka usne, dokud se karty někdo nedotkne. |
 | `src/ui/foil/*` | **Povrch velké karty ve WebGL2** (detail, celá obrazovka, odhalená vzácná karta v balíku a příchod karty ze směny přes `enableFoil`). `finish.ts` = data: která karta má jaký materiál, masku a reliéf (`finishOf`); `shader.ts` = fólie pod inkoustem, reliéf, lak, hrana (pro každou dvojici materiál a reliéf vlastní malý program); `analyse.ts` = maska postavy a textu odhadnutá z obrázku; `pattern.ts` = ražené vzory reverse holo; `renderer.ts` = WebGL; `stage.ts` = jediné plátno a kontext pro celou aplikaci (`drawFoil`), textury, kvalita podle změřeného času snímku, ztráta kontextu. Viz „Povrchy karet“. |
 | `src/ui/gyro.ts` | Svolení k náklonu na iPhonu (`askForMotion`): ptá se jednou, z klepnutí na kartu v detailu, odmítnutí si pamatuje v `pokemon-packs:motion`. |
-| `public/sw.js` | Service worker: app shell a soubory buildu (`app-<verze>`), data v mezipaměti `card-data` (stale-while-revalidate, nová verze aplikace je znovu nestahuje, jen doplní chybějící sady a obnoví `sets.json`), stránka ze sítě s limitem 3 s, obrázky cache-first přes CORS (opaque odpovědi se neukládají kvůli kvótě). Malé obrázky v `card-images` (limit 2000), velké (`_hires`, `/large`, `_in_1000x1000`) v `card-images-large` (limit 150). Řádek `const BUILD = …` při buildu přepíše plugin ve `vite.config.ts` (verze = hash sw.js + názvů souborů), takže se verze mění sama a stará mezipaměť se smaže. `main.ts` pak nabídne „Nová verze – Obnovit“. Rub karty (bez CORS) se jako jediný ukládá i neprůhledný. |
+| `public/sw.js` | Service worker: app shell a soubory buildu (`app-<verze>`), data v mezipaměti `card-data` (stale-while-revalidate, nová verze aplikace je znovu nestahuje, jen doplní chybějící sady a obnoví `sets.json`), stránka ze sítě s limitem 3 s, obrázky cache-first přes CORS (opaque odpovědi se neukládají kvůli kvótě). Databáze skeneru má vlastní `card-scan`: adresa nese otisk obsahu (`?v=`, `__SCAN_VERSIONS__` z `vite.config.ts`), stahuje se znovu jen změněný soubor (Pages dá po každém nasazení nový ETag, dřív se denně stahovalo 12,7 MB). Malé obrázky v `card-images` (limit 2000), velké (`_hires`, `/large`, `_in_1000x1000`) v `card-images-large` (limit 150). Řádek `const BUILD = …` při buildu přepíše plugin ve `vite.config.ts` (verze = hash sw.js + názvů souborů), takže se verze mění sama a stará mezipaměť se smaže. `main.ts` pak nabídne „Nová verze – Obnovit“. Rub karty (bez CORS) se jako jediný ukládá i neprůhledný. |
 
 ## Data a externí zdroje (co je ověřené)
 
@@ -215,7 +216,7 @@ kopii aplikace pod stejný účet, service worker by mazal mezipaměť té druh�
 - **Halo kolem karty**: zvětšený `box-shadow` ukáže tvrdý obrys, pokud rozšíření není aspoň tak velké jako rozmazání
   a prvek není o stejný kus menší.
 - Vodorovné ořezání odletujících karet dělá `#view:has(.stage)`, ne `.stage`.
-- Pozadí stránky (`--ground`) patří jen na `html`. Písmo Archivo je v `public/fonts` a musí být i v seznamu v `public/sw.js`, build ho tam sám nepřidá.
+- Pozadí stránky (`--ground`) patří jen na `html`. Písmo Archivo je v `public/fonts` a musí být i v seznamu v `public/sw.js`, build ho tam sám nepřidá. `archivo-cs` má jen česká a slovenská písmena (a ō); když data přinesou jiné, ohlásí to `styles/fonts.test.ts`.
 - Otočený nebo posunutý prvek přes celou šířku natáhne stránku, i když ho `clip-path` ořízne (proto je odtržený kus pruhu jen tak široký, jak daleko je trhlina).
 - Playwright `page.route` vypíná mezipaměť prohlížeče: obrázky na snímcích problikávají prázdné, ve skutečnosti ne.
 - **Model balíčku (WebGL)**: uniformy sdílené vertex a fragment shaderem musí mít stejnou přesnost; fragment shader bez
@@ -284,6 +285,5 @@ Seřazeno podle přínosu:
 2. Skener: vyzkoušet a doladit na skutečných fotkách (prahy v `scan.ts`), japonské karty (TCGdex k nim skoro nemá obrázky – je potřeba jiný zdroj), rozpoznání v Web Workeru (teď blokuje hlavní vlákno ~0,2 s na snímek na počítači), záloha přes AI pro nejisté karty (potřebuje server a placený klíč).
 3. Účty: obnova hesla (dnes nejde, účty nemají e-mail); Supabase je zapnutý (projekt `jgrbyjjcuqgmazlruxak`, URL a publishable klíč v `src/cloudConfig.ts`).
 4. Další starší sady (Hidden Fates, Astral Radiance s Trainer Gallery, Jungle, Fossil, Neo…; u nejstarších nejsou změřené šance) / automatická kontrola nových sad v CI (nová sada bez profilu v `PACKS` použije `DEFAULT_PACK`).
-5. Z auditu 31. 12. 2026: telefon na šířku při otevírání (tlačítka jsou až po posunutí); skener po každém nasazení stahuje
-   12,7 MB znovu (ETag Pages); `archivo-latin-ext` jde zmenšit z 86 na 14 kB; rozdělení balíku JS po obrazovkách; časový limit
-   obrázků v `sw.js` na pomalé síti stahuje dvakrát.
+5. Z auditu 31. 12. 2026: telefon na šířku při otevírání (tlačítka jsou až po posunutí); časový limit obrázků v `sw.js`
+   na pomalé síti stahuje dvakrát.

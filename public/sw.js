@@ -8,6 +8,10 @@ const APP_CACHE = `app-${BUILD.version}`;
 // Data sad a ceny: vlastní mezipaměť nezávislá na verzi aplikace. Dřív je každá nová verze
 // stahovala znovu (~1,7 MB), i když se nezměnila; obnovují se průběžně (stale-while-revalidate).
 const DATA_CACHE = "card-data";
+// Databáze skeneru (12,7 MB): soubory mají v adrese otisk obsahu (?v=…, vite.config.ts), takže se
+// znovu stahují, jen když se opravdu změní. GitHub Pages dá po každém nasazení i stejnému souboru
+// nový ETag a dřívější obnovování na pozadí je kvůli tomu denně stahovalo celé.
+const SCAN_CACHE = "card-scan";
 // Malé obrázky (karty v mřížce, obaly v obchodě) a zvlášť velké (detail karty,
 // otevírání), které zabírají mnohem víc místa. Při nedostatku místa prohlížeč
 // maže data webu vcelku, i se sbírkou, proto mají velké obrázky malý limit.
@@ -46,7 +50,7 @@ self.addEventListener("install", (event) => {
           "icons/icon.svg",
           "icons/icon-192.png",
           "fonts/archivo-latin.woff2",
-          "fonts/archivo-latin-ext.woff2",
+          "fonts/archivo-cs.woff2",
           ...BUILD.assets,
         ].map(fresh),
       );
@@ -76,6 +80,9 @@ self.addEventListener("activate", (event) => {
       // Starší verze ukládaly velké obrázky mezi malé.
       const small = await caches.open(IMG_CACHE);
       for (const req of await small.keys()) if (isLarge(req.url)) await small.delete(req);
+      // Databáze skeneru dřív ležela mezi daty sad, bez otisku v adrese.
+      const data = await caches.open(DATA_CACHE);
+      for (const req of await data.keys()) if (isScan(req.url)) await data.delete(req);
       await self.clients.claim();
     })(),
   );
@@ -145,6 +152,30 @@ async function cacheImage(request) {
   }
 }
 
+const isScan = (url) => new URL(url).pathname.includes("/data/scan/");
+
+/** Soubor databáze skeneru: uložený platí navždy, nová verze nahradí starou. */
+async function scanFile(request) {
+  const cache = await caches.open(SCAN_CACHE);
+  const hit = await cache.match(request.url);
+  if (hit) return hit;
+  let res;
+  try {
+    res = await fetch(request);
+  } catch (err) {
+    // bez připojení poslouží předchozí verze: nové karty se přidávají jen na konec
+    const old = await cache.match(request.url, { ignoreSearch: true });
+    if (old) return old;
+    throw err;
+  }
+  if (res.ok) {
+    const older = (await cache.keys(request.url, { ignoreSearch: true })).filter((r) => r.url !== request.url);
+    await cache.put(request.url, res.clone());
+    await Promise.all(older.map((r) => cache.delete(r)));
+  }
+  return res;
+}
+
 function updateCache(cache, request) {
   return fetch(request).then((res) => {
     if (res.ok) cache.put(request, res.clone());
@@ -198,6 +229,8 @@ self.addEventListener("fetch", (event) => {
   // z mezipaměti a po nasazení mohla zůstat stará verze s odkazy na smazané soubory).
   if (request.mode === "navigate") {
     event.respondWith(navigation(event));
+  } else if (isScan(request.url)) {
+    event.respondWith(scanFile(request));
   } else if (url.pathname.includes("/data/")) {
     event.respondWith(staleWhileRevalidate(event));
   } else {

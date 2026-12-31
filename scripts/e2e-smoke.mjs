@@ -269,6 +269,31 @@ async function navigation() {
   await page.context().close();
 }
 
+/** Obrazovky ve vlastních souborech a databáze skeneru s otiskem obsahu v adrese. */
+async function loading() {
+  const page = await openPage("cs-CZ");
+  active = page;
+  await page.addInitScript(() => {
+    localStorage.setItem("pokemon-packs:session", JSON.stringify({ accessToken: "tok-load", refreshToken: "ref-load", userId: "load", username: "load", expiresAt: Date.now() / 1000 + 9e6 }));
+  });
+  const scanFiles = [];
+  page.on("request", (r) => r.url().includes("/data/scan/") && scanFiles.push(r.url()));
+  await page.route(/assets\/album-/, (r) => r.abort());
+  await page.goto(url + "#/album");
+  const retry = page.getByRole("button", { name: "Zkusit znovu" });
+  await retry.waitFor();
+  check(true, "chybějící soubor obrazovky ukáže tlačítko, stránka se neobnovuje dokola");
+  await page.unroute(/assets\/album-/);
+  await retry.click();
+  await page.waitForSelector(".album-home__sets");
+  check(true, "„Zkusit znovu“ obrazovku načte");
+  await page.goto(url + "#/cards/add");
+  await page.waitForSelector("h1");
+  await page.waitForTimeout(500);
+  check(scanFiles.length > 0 && scanFiles.every((u) => /\?v=[0-9a-f]{10}$/.test(u)), "soubory skeneru mají v adrese otisk obsahu");
+  await page.context().close();
+}
+
 /** Stránka, se kterou test právě pracuje (při pádu se z ní uloží snímek a adresa). */
 let active = null;
 
@@ -768,6 +793,7 @@ try {
 
   await masterSet();
   await navigation();
+  await loading();
 
   // Směna duplikátů a vitrína: vlastní hráč s danou sbírkou a cenami, aby byly výsledky pevné
   const tradePage = await openPage("cs-CZ");

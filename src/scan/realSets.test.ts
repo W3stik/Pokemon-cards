@@ -17,7 +17,7 @@ const DATA = join(__dirname, "../../public/data");
 const read = (path: string) => JSON.parse(readFileSync(join(DATA, path), "utf8"));
 // data aplikace z disku místo sítě; ceny podvržené
 globalThis.fetch = vi.fn(async (url: string) => {
-  const path = String(url).replace(/^.*?data\//, "");
+  const path = String(url).replace(/^.*?data\/|\?.*$/g, "");
   const body = path === "prices.json" ? { updated: "2026-12-23T05:00:00Z", cards: { "sv8-57": { eur: 1.5 }, "sv8-1": { eur: 0.03 } } } : read(path);
   return { ok: true, status: 200, json: async () => body } as Response;
 }) as unknown as typeof fetch;

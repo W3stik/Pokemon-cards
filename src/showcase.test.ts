@@ -10,7 +10,7 @@ globalThis.localStorage = {
 } as Storage;
 // data aplikace z disku místo sítě
 globalThis.fetch = (async (url: string) => {
-  const path = String(url).replace(/^.*?data\//, "");
+  const path = String(url).replace(/^.*?data\/|\?.*$/g, "");
   return { ok: true, status: 200, json: async () => JSON.parse(readFileSync(join(__dirname, "../public/data", path), "utf8")) } as Response;
 }) as unknown as typeof fetch;
 

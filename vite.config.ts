@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
@@ -28,7 +29,14 @@ function serviceWorkerBuild(): Plugin {
   };
 }
 
+/** Otisky souborů databáze skeneru: aplikace je dává do adres, aby se stahovaly jen změněné. */
+function scanVersions(): Record<string, string> {
+  const dir = join(import.meta.dirname, "public/data/scan");
+  return Object.fromEntries(readdirSync(dir).map((name) => [name, createHash("sha256").update(readFileSync(join(dir, name))).digest("hex").slice(0, 10)]));
+}
+
 export default defineConfig({
+  define: { __SCAN_VERSIONS__: JSON.stringify(scanVersions()) },
   // Relativní cesty, aby aplikace fungovala i v podsložce (např. GitHub Pages).
   base: "./",
   build: { target: "es2022" },

@@ -34,13 +34,17 @@ export interface ScanIndex {
   file: IndexFile;
 }
 
-const BASE = `${import.meta.env.BASE_URL}data/scan/`;
+/** Otisky obsahu souborů databáze (vite.config.ts). */
+declare const __SCAN_VERSIONS__: Record<string, string>;
+
+/** Adresa souboru s otiskem obsahu: service worker ho pak znovu stahuje, jen když se změnil. */
+const scanUrl = (name: string) => `${import.meta.env.BASE_URL}data/scan/${name}?v=${__SCAN_VERSIONS__[name]}`;
 
 let index: Promise<ScanIndex> | null = null;
 
 /** Seznam karet, které skener zná. */
 export function loadScanIndex(): Promise<ScanIndex> {
-  index ??= fetch(`${BASE}index.json`)
+  index ??= fetch(scanUrl("index.json"))
     .then((res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json() as Promise<IndexFile>;
@@ -90,11 +94,11 @@ export function loadScanDb(onProgress: (done: number) => void = () => {}): Promi
     const perAtlas = atlasCols * atlasRows;
     let done = 0;
     const step = () => onProgress(++done / (atlases + 1));
-    const fpsLoad = fetch(`${BASE}fps.bin`).then(async (res) => {
+    const fpsLoad = fetch(scanUrl("fps.bin")).then(async (res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const fps = new Int8Array(await res.arrayBuffer());
-      // Nové sady se přidávají na konec (scripts/build-scan-db.mjs). Service worker obnovuje soubory
-      // jednotlivě, takže vedle nového seznamu mohou být ještě staré otisky: pak nové karty počkají.
+      // Nové sady se přidávají na konec (scripts/build-scan-db.mjs). Bez připojení může service
+      // worker vedle nového seznamu vrátit ještě staré otisky: pak nové karty počkají.
       if (!fps.length || fps.length % FP_LEN) throw new Error("fps.bin");
       count = Math.min(count, fps.length / FP_LEN);
       step();
@@ -103,7 +107,7 @@ export function loadScanDb(onProgress: (done: number) => void = () => {}): Promi
     const refs = new Uint8Array(count * REF_W * REF_H);
     const refsLoad = Promise.all(
       Array.from({ length: atlases }, (_, a) =>
-        atlasRefs(`${BASE}refs-${a}.webp`, atlasCols, Math.min(perAtlas, count - a * perAtlas), refs, a * perAtlas * REF_W * REF_H).then(step),
+        atlasRefs(scanUrl(`refs-${a}.webp`), atlasCols, Math.min(perAtlas, count - a * perAtlas), refs, a * perAtlas * REF_W * REF_H).then(step),
       ),
     );
     const [fps] = await Promise.all([fpsLoad, refsLoad]);

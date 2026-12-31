@@ -1,6 +1,6 @@
 /* Archivo (public/fonts, licence v public/fonts/OFL.txt): jedna proměnná rodina s osami tloušťky
    400–900 a šířky 62–125 %. Česká písmena jsou v obou souborech: á é í ó ú ý v latin,
-   č ď ě ň ř š ť ů ž v latin-ext. Soubory přednačítá index.html a offline je drží sw.js. */
+   č ď ě ň ř š ť ů ž v cs (jen česká a slovenská písmena, 14 kB; celá latin-ext měla 86 kB). Soubory přednačítá index.html a offline je drží sw.js. */
 @font-face {
   font-family: "Archivo";
   src: url("/fonts/archivo-latin.woff2") format("woff2");
@@ -12,29 +12,9 @@
 
 @font-face {
   font-family: "Archivo";
-  src: url("/fonts/archivo-latin-ext.woff2") format("woff2");
+  src: url("/fonts/archivo-cs.woff2") format("woff2");
   font-weight: 400 900;
   font-stretch: 62% 125%;
   font-display: swap;
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-/* Náhrada, než se písmo načte: písmo zařízení roztažené na míry Archiva, aby text
-   po výměně neposkočil (naměřeno na větách z aplikace). */
-@font-face {
-  font-family: "Archivo Arial";
-  src: local("Arial");
-  size-adjust: 97%;
-  ascent-override: 90.5%;
-  descent-override: 21.6%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: "Archivo Roboto";
-  src: local("Roboto");
-  size-adjust: 104%;
-  ascent-override: 84.4%;
-  descent-override: 20.2%;
-  line-gap-override: 0%;
+  unicode-range: U+010C-010F, U+011A-011B, U+0139-013A, U+013D-013E, U+0147-0148, U+014C-014D, U+0154-0155, U+0158-0159, U+0160-0161, U+0164-0165, U+016E-016F, U+017D-017E;
 }
