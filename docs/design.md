@@ -65,6 +65,7 @@ Dotyková plocha je aspoň 44 px. Každý pohyb musí obstát i s omezením pohy
 | Filtry | `filterButton({ groups, active, result, reset })` → `{ el, update }` | jedno tlačítko, volby v okně |
 | Hlavní akce | `actionBar(…)` | poslední prvek obrazovky, přímo v `root` |
 | Balíček v kapse | `packPocket({ pack, label, onopen, caption })` → `{ el, update }` | obal i popis jsou jedno tlačítko; výšku kapsy a mezeru nad ní dává `--lip` a `--drop`, obal kapsa nikdy nezakrývá; bez nápisu leží obal volně |
+| Řada balíčků | `packRow(sets, start, { href, onpick })` z `ui/packRow` | jen nahoře v obchodě: vybraný balíček uprostřed, sousední vykukují; stránka převezme jeho barvy |
 | Otevřít balíček | `openButton({ label, note, onopen })` → `{ el, update }` | velké hlavní tlačítko do nabídky a do `actionBar` |
 | Nadpis podstránky | `titleRow(href, "Zpět na…", nadpis, …konec)` z `ui/parts` | jeden řádek se šipkou zpět |
 | Prázdno | `emptyState("album" \| "cards" \| "packs", text, akce)` z `ui/parts` | díry na karty nebo na balíček |

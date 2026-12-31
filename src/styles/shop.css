@@ -34,13 +34,91 @@
   margin-top: 12px;
 }
 
-.offer .link {
+.offer__label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-top: 8px;
 }
 
-.offer__label {
-  margin: 18px 0 8px;
+.offer__label p {
+  margin: 0;
   font-weight: 650;
+}
+
+/* pod řadou balíčků: jméno vlevo, skóre vpravo na stejném řádku, čára pod nimi */
+.offer--row {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.offer--row .offer__about {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0 16px;
+}
+
+.offer--row .offer__about h2 {
+  margin: 0 0 4px;
+}
+
+.offer--row .offer__about .t-note {
+  grid-row: 2;
+  margin: 0;
+}
+
+.offer--row .score {
+  grid-area: 1 / 2 / span 2;
+  font-size: 3rem;
+}
+
+.offer--row .progress {
+  grid-column: 1 / -1;
+}
+
+/* Řada balíčků: vybraný uprostřed v plné velikosti, sousední vykukují zmenšené po stranách */
+.pack-row {
+  --pack-w: min(46vw, 19.5dvh, 200px);
+  position: relative;
+  display: flex;
+  gap: 4px;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 4px calc(50% + var(--gutter) - var(--pack-w) / 2) 20px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.pack-row::-webkit-scrollbar {
+  display: none;
+}
+
+.pack-row__item {
+  flex: none;
+  width: var(--pack-w);
+  aspect-ratio: 0.547;
+  scroll-snap-align: center;
+  scroll-snap-stop: normal;
+  scale: 0.76;
+  opacity: 0.5;
+  transition:
+    scale var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast);
+  -webkit-user-drag: none;
+}
+
+.pack-row__item.is-current {
+  scale: 1;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* barva sady při listování přejde, neskočí */
+  html:has(.pack-row) {
+    transition: background-color 0.3s;
+  }
 }
 
 .offer__open {
@@ -188,10 +266,6 @@
   line-height: 36px;
 }
 
-.shop:not(.shop--asked) .set-row--newest {
-  display: none;
-}
-
 @media (min-width: 900px) {
   .shop {
     display: grid;
@@ -202,16 +276,18 @@
 
   .shop__offer {
     --gutter: 0px;
+    min-width: 0;
     position: sticky;
     top: calc(var(--topbar-h) + var(--banner-h) + 8px);
   }
 
-  .shop__sets > .era:first-child {
-    margin-top: 0;
+  .pack-row {
+    --pack-w: min(190px, 24dvh);
+    mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
   }
 
-  .shop:not(.shop--asked) .set-row--newest {
-    display: grid;
+  .shop__sets > .era:first-child {
+    margin-top: 0;
   }
 
   .set-row.is-shown h3 {

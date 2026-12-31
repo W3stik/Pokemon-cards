@@ -171,6 +171,10 @@
   background: var(--soft);
 }
 
+.progress--none::before {
+  content: none;
+}
+
 /* --- Dvojice cen ----------------------------------------------------------------- */
 
 .price-pair {

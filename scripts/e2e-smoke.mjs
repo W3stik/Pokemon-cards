@@ -416,6 +416,16 @@ try {
     check(toast.y + toast.height <= topbar.y + topbar.height && toast.x + toast.width <= modes.x, "hláška nezakrývá obsah ani přepínač režimu");
   }
   check((await page.locator(".set-row .progress").count()) === 0, "sady bez karet nemají v seznamu čáru");
+  // listování řadou balíčků: nabídka i barvy stránky přejdou na sadu uprostřed
+  const offered = () => page.evaluate(() => `${document.querySelector(".offer h2").textContent} ${document.documentElement.style.getPropertyValue("--ground")}`);
+  const firstOffer = await offered();
+  const swipe = (by) => page.evaluate((n) => { const row = document.querySelector(".pack-row"); row.scrollBy({ left: n * (row.children[1].offsetLeft - row.children[0].offsetLeft), behavior: "smooth" }); }, by);
+  await swipe(1);
+  await page.waitForFunction((old) => document.querySelector(".offer h2").textContent !== old, firstOffer.split(" #")[0], { timeout: 5000 }).catch(() => undefined);
+  check((await offered()).startsWith("30th Celebration") && (await offered()).split(" ").at(-1) !== firstOffer.split(" ").at(-1), "listování balíčky změní nabídku i barvy");
+  await swipe(-1);
+  await page.waitForFunction(() => document.querySelector(".offer h2").textContent === "Delta Reign", null, { timeout: 5000 }).catch(() => undefined);
+  check((await offered()) === firstOffer, "listování zpět vrátí nejnovější sadu");
   await page.screenshot({ path: join(SHOTS, "1-shop.png") });
   await openPack.click();
   check(page.url().includes("#/open/"), "tlačítko vede k otevření balíčku");

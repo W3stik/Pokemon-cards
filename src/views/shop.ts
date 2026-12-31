@@ -8,6 +8,7 @@ import { openModal } from "../ui/modal";
 import { eraSection, groupBySeries } from "../ui/eras";
 import { buttonGroup, hasMark, openButton, ownedCounts, packPocket, progress, rarityMark, score } from "../ui/kit";
 import { formatDate, packThumb } from "../ui/pack";
+import { packRow } from "../ui/packRow";
 import { setStyle, setTheme } from "../ui/theme";
 
 const pct = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 });
@@ -78,8 +79,14 @@ function collected(set: SetInfo, owned: number) {
   return { score: points, bar: owned ? progress(owned, set.total) : null };
 }
 
-/** Nabídka jedné sady: obal, co z ní mám, balíčky zdarma a velké tlačítko na ty, co mám doma. */
-function offer(set: SetInfo, owned: number): { el: HTMLElement; refresh: Refresh } {
+/** Sada, kterou hráč naposledy vybral: po návratu do obchodu zůstane nahoře, po spuštění je tam nejnovější. */
+let lastShown: string | undefined;
+
+/**
+ * Nabídka jedné sady: co z ní mám, balíčky zdarma a velké tlačítko na ty, co mám doma.
+ * V okně nad seznamem má i obal (`withPack`), nahoře v obchodě je nad ní řada balíčků.
+ */
+function offer(set: SetInfo, owned: number, withPack: boolean): { el: HTMLElement; refresh: Refresh } {
   const mine = collected(set, owned);
   const take = (count: number, label: string, full: string) =>
     h(
@@ -108,19 +115,24 @@ function offer(set: SetInfo, owned: number): { el: HTMLElement; refresh: Refresh
   const box = packProfile(set.id).box !== false;
   const el = h(
     "section",
-    { class: "offer", "aria-label": set.name },
+    { class: withPack ? "offer" : "offer offer--row", "aria-label": set.name },
     // stejná cesta jako „1 z regálu“ pod ním, klávesnice a čtečka ji nepotřebují dvakrát
-    h("a", { class: "offer__pack", href: `#/pick/${set.id}`, tabindex: "-1", "aria-hidden": "true" }, packThumb(set)),
+    withPack ? h("a", { class: "offer__pack", href: `#/pick/${set.id}`, tabindex: "-1", "aria-hidden": "true" }, packThumb(set)) : null,
     h(
       "div",
       { class: "offer__about" },
       h("h2", { class: "t-hero" }, set.name),
       h("p", { class: "t-note" }, setFacts(set)),
       mine.score,
-      mine.bar,
+      // v řadě balíčků má místo i prázdná čára, ať se tlačítka při listování nehýbou
+      mine.bar ?? (withPack ? null : progress(0, set.total)),
+    ),
+    h(
+      "div",
+      { class: "offer__label" },
+      h("p", null, t.shop.takeFree),
       h("button", { class: "link", type: "button", onclick: () => showOdds(set) }, t.shop.odds),
     ),
-    h("p", { class: "offer__label" }, t.shop.takeFree),
     buttonGroup(
       t.shop.takeFree,
       h("a", { class: "btn", href: `#/pick/${set.id}` }, t.shop.fromShelf),
@@ -169,29 +181,33 @@ export async function renderShop(root: HTMLElement, setId?: string) {
   const refreshers = new Set<Refresh>();
   const [newest, ...rest] = sets; // sady jsou od nejnovější
 
-  // Nabídka: na telefonu nejnovější sada (nebo ta z adresy), na počítači ta, kterou hráč v seznamu vybral.
-  const panel = h("div", { class: "shop__offer" });
+  // Nabídka: nejnovější sada, ta z adresy, nebo ta, na kterou hráč dolistoval (na počítači i ta ze seznamu).
+  const place = h("div");
   let current: Refresh | undefined;
-  const asked = sets.find((s) => s.id === setId) ?? newest;
+  const asked = sets.find((s) => s.id === (setId ?? lastShown)) ?? newest;
   let shown = asked;
   const showOffer = (set: SetInfo) => {
-    const next = offer(set, counts.get(set.id) ?? 0);
+    const next = offer(set, counts.get(set.id) ?? 0, false);
     if (current) refreshers.delete(current);
     refreshers.add((current = next.refresh));
-    panel.replaceChildren(next.el);
+    place.replaceChildren(next.el);
     setTheme(set.id);
     shown = set;
+    lastShown = set.id;
     for (const row of root.querySelectorAll<HTMLElement>(".set-row")) row.classList.toggle("is-shown", row.dataset.set === set.id);
   };
   const show = (set: SetInfo) => {
-    if (wide.matches) return showOffer(set);
-    const { el, refresh } = offer(set, counts.get(set.id) ?? 0);
+    if (wide.matches) {
+      showOffer(set);
+      return carousel.show(set);
+    }
+    const { el, refresh } = offer(set, counts.get(set.id) ?? 0, true);
     refreshers.add(refresh);
     openModal(el, "modal__box--offer themed", setStyle(set.id));
   };
+  const carousel = packRow(sets, asked, { href: (set) => `#/pick/${set.id}`, onpick: showOffer });
   showOffer(asked);
 
-  // Na počítači je v seznamu i nejnovější sada, aby se k ní dalo vrátit; na telefonu jen, když není nahoře.
   const row = (set: SetInfo) => {
     const { el, refresh } = setRow(set, counts.get(set.id) ?? 0, show);
     refreshers.add(refresh);
@@ -200,10 +216,9 @@ export async function renderShop(root: HTMLElement, setId?: string) {
     return el;
   };
   root.classList.add("shop");
-  root.classList.toggle("shop--asked", asked !== newest);
   root.append(
     h("h1", { class: "visually-hidden" }, t.shop.title),
-    panel,
+    h("div", { class: "shop__offer" }, carousel.el, place),
     h(
       "div",
       { class: "shop__sets" },
