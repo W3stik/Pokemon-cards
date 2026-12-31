@@ -24,8 +24,8 @@ const GAP = 0.7;
 
 /**
  * Mapa sady. Rozteč sloupců dává CSS proměnná `--pitch` (výchozí 6px), takže délka mapy
- * ukazuje i velikost sady; do užšího místa se zmenší. V seznamech sad použij `rows: 3`: pět řad
- * vysokých jako písmeno se v malém čte jako nápis z bodů.
+ * ukazuje i velikost sady; do užšího místa se zmenší. Do seznamů sad patří `progress`:
+ * víc map pod sebou se čte jako šum. `rows` = počet řad (master set jich má víc).
  */
 export function setMap(set: Pick<SetInfo, "total" | "printedTotal">, state: MapState = { owned: new Set() }, { rows: ROWS = DEFAULT_ROWS } = {}) {
   const base = Math.min(set.printedTotal, set.total);

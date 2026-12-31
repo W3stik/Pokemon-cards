@@ -1,6 +1,6 @@
 /* --- Karta a její místo (ui/kit/cards.ts) ---------------------------------------- */
 
-/* Díra po chybějící kartě: stejný tvar jako karta, číslo vyplní šířku */
+/* Díra po chybějící kartě: stejný tvar jako karta, uprostřed číslo */
 .slot {
   container-type: inline-size;
   display: flex;
@@ -15,17 +15,18 @@
   text-align: center;
 }
 
-.slot .num--1 { font-size: 108cqw; }
-.slot .num--2 { font-size: 78cqw; }
-.slot .num--3 { font-size: 70cqw; }
-.slot .num--4 { font-size: 52cqw; }
-.slot .num--5 { font-size: 43cqw; }
+/* číslo je popiska prázdného místa, ne titulek: vedle karet má ustoupit */
+.slot .num { margin-block: auto; }
+.slot .num--1 { font-size: 42cqw; }
+.slot .num--2 { font-size: 40cqw; }
+.slot .num--3 { font-size: 39cqw; }
+.slot .num--4 { font-size: 34cqw; }
+.slot .num--5 { font-size: 31cqw; }
 /* promo karty: „HGSS16“, „SWSH298“ */
-.slot .num--6 { font-size: 32cqw; }
-.slot .num--7 { font-size: 26cqw; }
+.slot .num--6 { font-size: 28cqw; }
+.slot .num--7 { font-size: 24cqw; }
 
 .slot__name {
-  margin-top: auto;
   color: var(--soft);
   font-size: 0.78rem;
   font-weight: 550;
@@ -149,6 +150,25 @@
   font-weight: 700;
   font-stretch: 80%;
   line-height: 1;
+}
+
+/* Čára pod skóre v seznamech sad; i jedna karta je vidět */
+.progress {
+  display: block;
+  height: 6px;
+  border-radius: var(--r-ctl);
+  background: var(--hole);
+  overflow: hidden;
+}
+
+.progress::before {
+  content: "";
+  display: block;
+  width: calc(var(--done) * 100%);
+  min-width: 3px;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--soft);
 }
 
 /* --- Dvojice cen ----------------------------------------------------------------- */

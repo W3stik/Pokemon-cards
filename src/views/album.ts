@@ -10,7 +10,7 @@ import type { Card, SetInfo, Variant } from "../types";
 import { h } from "../ui/dom";
 import { eraSection, groupBySeries } from "../ui/eras";
 import { cardEl, enableTilt } from "../ui/holo";
-import { cardTile, filterButton, isLarge, numberSlot, score, setMap } from "../ui/kit";
+import { cardTile, filterButton, isLarge, progress, score, setMap } from "../ui/kit";
 import { emptyState, titleRow } from "../ui/parts";
 import { setTheme } from "../ui/theme";
 import { openCardModal } from "./cardModal";
@@ -100,7 +100,7 @@ const priceIds = (cards: Card[]) => [...new Set(cards.map((c) => setIdOfCard(c.i
 
 // --- Přehled všech sad -----------------------------------------------------
 // Skóre sad se počítá jen ze sbírky (klíče „id karty|provedení“) a počtů karet v sets.json.
-// Seznam karet sady (mapa, nejvzácnější karta) se načte, až když je její éra rozbalená.
+// Seznam karet sady (nejvzácnější karta) se načte, až když je její éra rozbalená.
 
 interface SetSummary {
   set: SetInfo;
@@ -124,19 +124,15 @@ function summarize(sets: SetInfo[]) {
   return { perSet, entries };
 }
 
-/** Řádek sady: nejvzácnější karta, kterou z ní hráč má, jméno, skóre a mapa. */
+/** Řádek sady: nejvzácnější karta, kterou z ní hráč má, jméno, skóre a čára. */
 function setRow({ set, unique }: SetSummary): HTMLElement {
-  const map = setMap(set, undefined, { rows: 3 });
   const face = h("div", { class: "album-set__card", "aria-hidden": "true" });
   void loadCards(set.id).then((cards) => {
-    const have = new Set<number>();
     let best: Card | undefined;
-    cards.forEach((card, i) => {
-      if (!Object.keys(countsFor(card.id)).length) return;
-      have.add(i + 1);
+    for (const card of cards) {
+      if (!Object.keys(countsFor(card.id)).length) continue;
       if (!best || rarityInfo(card.rarity).rank >= rarityInfo(best.rarity).rank) best = card;
-    });
-    map.update({ owned: have });
+    }
     if (!best) return;
     const variant = (Object.keys(countsFor(best.id)) as Variant[])[0];
     face.append(cardEl(best, variant));
@@ -148,7 +144,7 @@ function setRow({ set, unique }: SetSummary): HTMLElement {
     face,
     h("h3", null, h("a", { href: `#/album/${set.id}` }, set.name)),
     score(unique, set.total),
-    map.el,
+    progress(unique, set.total),
   );
 }
 
@@ -163,7 +159,7 @@ const emptySets = (items: SetSummary[], label: string | null) =>
 
 /** Vitrína v malém: devět míst, prázdná jsou díry. Celá je odkaz. */
 function showcaseLink() {
-  const page = h("span", { class: "album-case__page", "aria-hidden": "true" }, ...Array.from({ length: SHOWCASE_SLOTS }, (_, i) => h("span", null, numberSlot(i + 1))));
+  const page = h("span", { class: "album-case__page", "aria-hidden": "true" }, ...Array.from({ length: SHOWCASE_SLOTS }, () => h("span", null, h("span", { class: "slot" }))));
   if (getState().showcase.length)
     void loadShowcase()
       .then((items) => items.forEach((item, i) => item && page.children[i].replaceChildren(showcaseImage(item))))

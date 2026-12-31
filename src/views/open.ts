@@ -10,7 +10,6 @@ import { getState, nextSealed, recordOpening, recordOpenings } from "../store";
 import type { Card, PulledCard, SetInfo } from "../types";
 import { animationEnd, append, clear, h, prefersReducedMotion, sleep } from "../ui/dom";
 import { CARD_BACK_URL, preload } from "../ui/holo";
-import { groupBySeries } from "../ui/eras";
 import { num, packPocket } from "../ui/kit";
 import { packArtUrl, packRatio, packThumb, prefetchPackArt } from "../ui/pack";
 import { createPackLight, type PackLight } from "../ui/packLight";
@@ -44,10 +43,7 @@ async function renderInventory(root: HTMLElement) {
     return;
   }
   owned.forEach((s) => prefetchPackArt(s.id));
-  // Balíčky podle éry (sady jsou od nejnovější).
-  for (const { series, items } of groupBySeries(owned, (s) => s.series)) {
-    root.append(h("h2", null, series), h("ul", { class: "own-list" }, ...items.map((s) => ownPacks(s, packs[s.id]))));
-  }
+  root.append(h("ul", { class: "own-list" }, ...owned.map((s) => ownPacks(s, packs[s.id]))));
 }
 
 /** Balíčky jedné sady: hromádka v kapse v barvě sady, pod ní počet a jméno. Klepnout jde kamkoli. */

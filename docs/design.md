@@ -7,7 +7,8 @@ obchod (`src/views/shop.ts`).
 ## Zásady
 
 1. **Číslo je hlavní hlas.** Velké, těžké, z jedné rodiny písma; šířka podle počtu číslic. Číslo vždy něco
-   znamená (číslo karty, skóre, cena). Pořadová čísla na ozdobu nepoužívej.
+   znamená (číslo karty, skóre, cena). Pořadová čísla na ozdobu nepoužívej. Číslo chybějící karty je jen
+   popiska uprostřed díry: vedle karet, které hráč má, ustoupí.
 2. **Karty a balíčky jsou věci, zbytek je podklad.** Zaoblení karty a stín mají jen ony. Text a ovládání
    leží přímo na podkladu, ne v rámečcích a panelech.
 3. **Jedna výrazná barva na obrazovku.** `--key` je pro hlavní akci, kapsu s balíčkem, aktivní záložku a to, co
@@ -52,11 +53,12 @@ Dotyková plocha je aspoň 44 px. Každý pohyb musí obstát i s omezením pohy
 
 | Díl | Funkce | Poznámka |
 |---|---|---|
-| Číslo, místo karty | `num(3)`, `numberSlot(3, "Pikachu")` | místo je díra ve tvaru karty |
+| Číslo, místo karty | `num(3)`, `numberSlot(3, "Pikachu")` | místo je díra ve tvaru karty; volné místo ve vitríně má místo čísla plus |
 | Dlaždice | `cardTile(card, { count, variant, fresh, price, large, onclick })` | do `.card-grid`; `count: 0` = chybí; `isLarge(card)` = vzácná |
 | Vzácnost | `rarityMark(rarity, owned)` | velikost podle písma; nová rarita potřebuje kresbu v `rarity.ts` |
 | Skóre | `score(159, 295)` | velikost dává `font-size` |
-| Mapa sady | `setMap(set, { owned, fresh })` → `{ el, update }` | rozteč dává `--pitch`; pořadí karet z `ownedPositions(setId)` nebo `positions(setId, has)`; v seznamu sad `setMap(set, stav, { rows: 3 })` a u sady bez karet žádná mapa |
+| Postup | `progress(159, 295)` | klidná čára pod skóre v seznamech sad a v nabídce obchodu |
+| Mapa sady | `setMap(set, { owned, fresh })` → `{ el, update }` | rozteč dává `--pitch`; pořadí karet z `ownedPositions(setId)` nebo `positions(setId, has)`; jen tam, kde jde o jednu sadu (album sady, přehled po otevření, směna), v seznamu by víc map pod sebou dělalo šum |
 | Ceny | `pricePair()` → `{ el, show }` | hodnoty doplň do hotového prvku, nepřekresluj |
 | Přepínač | `segment(label, options, value, onchange)` | 2–4 volby |
 | Spojená tlačítka | `buttonGroup(label, …)` | spřízněné akce |

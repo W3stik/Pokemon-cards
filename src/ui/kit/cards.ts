@@ -11,6 +11,10 @@ import { rarityMark } from "./rarity";
 /** Číslo jako tvar: čím víc znaků, tím užší písmo, takže každé vyplní zhruba stejné místo. */
 export const num = (value: string | number) => h("span", { class: `num num--${Math.min(7, String(value).length)}` }, value);
 
+/** Kolik ze sady hráč má, jako jedna klidná čára. Do seznamů; čísla vedle říká `score`, proto je jen na pohled. */
+export const progress = (owned: number, total: number) =>
+  h("span", { class: "progress", style: `--done: ${total ? Math.min(1, owned / total) : 0}`, "aria-hidden": "true" });
+
 /** Místo chybějící karty: tmavá díra ve tvaru karty s jejím číslem, případně i jménem. */
 export const numberSlot = (value: string | number, name?: string) =>
   h("span", { class: "slot" }, num(value), name ? h("span", { class: "slot__name" }, name) : null);

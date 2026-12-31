@@ -7,12 +7,16 @@ import { rarityInfo, VARIANT_LABEL } from "../odds";
 import { loadShowcase, showcaseChoices, type ShowcaseItem } from "../showcase";
 import { getState, moveShowcase, realCounts, removeShowcase, setShowcase, SHOWCASE_SLOTS, type ShowcaseSource, subscribe } from "../store";
 import { h, toast } from "../ui/dom";
+import { icon } from "../ui/icons";
 import { cardEl, enableTilt } from "../ui/holo";
-import { num, numberSlot, segment } from "../ui/kit";
+import { num, segment } from "../ui/kit";
 import { openModal } from "../ui/modal";
 import { emptyState, titleRow } from "../ui/parts";
 import { setTheme } from "../ui/theme";
 import { openCardModal } from "./cardModal";
+
+/** Volné místo; první z nich i řekne, že se na něj vybírá karta. */
+const emptySlot = (first: boolean) => h("span", { class: "slot vitrine__empty" }, icon("plus"), first ? h("span", { class: "slot__name" }, t.showcase.add) : null);
 
 /** Obrázek skutečné karty se stejnými vrstvami, jaké má karta ze hry (lesk jen u reverse). */
 function realCardEl(item: ShowcaseItem, large: boolean): HTMLElement {
@@ -129,7 +133,7 @@ export async function renderShowcase(root: HTMLElement) {
             "aria-pressed": editing && item ? String(selected === i) : undefined,
             onclick: () => onslot(i),
           },
-          item ? faceOf(item) : numberSlot(i + 1, i === items.indexOf(null) && !moving ? t.showcase.add : undefined),
+          item ? faceOf(item) : emptySlot(i === items.indexOf(null) && !moving),
         );
         if (item && editing) drag(el, i);
         return el;

@@ -414,7 +414,7 @@ try {
     const [toast, topbar, modes] = await Promise.all([".toast", ".topbar", "#modes"].map((s) => page.locator(s).last().boundingBox()));
     check(toast.y + toast.height <= topbar.y + topbar.height && toast.x + toast.width <= modes.x, "hláška nezakrývá obsah ani přepínač režimu");
   }
-  check((await page.locator(".set-row .set-map").count()) === 0, "sady bez karet nemají v seznamu mapu");
+  check((await page.locator(".set-row .progress").count()) === 0, "sady bez karet nemají v seznamu čáru");
   await page.screenshot({ path: join(SHOTS, "1-shop.png") });
   await openPack.click();
   check(page.url().includes("#/open/"), "tlačítko vede k otevření balíčku");

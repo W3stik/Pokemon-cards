@@ -6,7 +6,7 @@ import type { SetInfo } from "../types";
 import { h, toast } from "../ui/dom";
 import { openModal } from "../ui/modal";
 import { eraSection, groupBySeries } from "../ui/eras";
-import { buttonGroup, hasMark, openButton, ownedCounts, ownedPositions, packPocket, rarityMark, score, setMap } from "../ui/kit";
+import { buttonGroup, hasMark, openButton, ownedCounts, packPocket, progress, rarityMark, score } from "../ui/kit";
 import { formatDate, packThumb } from "../ui/pack";
 import { setStyle, setTheme } from "../ui/theme";
 
@@ -71,17 +71,11 @@ const wide = matchMedia("(min-width: 900px)");
 /** Část obrazovky, která se překreslí, když se změní počet balíčků. */
 type Refresh = () => void;
 
-/**
- * Obsah sbírky z jedné sady: skóre a mapa. Mapu doplní, až se načte seznam karet sady. Bez karet
- * je mapa jen tmavá plocha a skóre ztlumené, ať v seznamu vynikne, co hráč opravdu sbírá.
- */
-function collected(set: SetInfo, owned: number, rows?: number) {
+/** Obsah sbírky z jedné sady: skóre a čára. Bez karet je skóre ztlumené, ať v seznamu vynikne, co hráč opravdu sbírá. */
+function collected(set: SetInfo, owned: number) {
   const points = score(owned, set.total);
   points.classList.toggle("score--none", owned === 0);
-  if (!owned) return { score: points, map: null };
-  const map = setMap(set, undefined, { rows });
-  void ownedPositions(set.id).then((have) => map.update({ owned: have }));
-  return { score: points, map: map.el };
+  return { score: points, bar: owned ? progress(owned, set.total) : null };
 }
 
 /** Nabídka jedné sady: obal, co z ní mám, balíčky zdarma a velké tlačítko na ty, co mám doma. */
@@ -123,9 +117,9 @@ function offer(set: SetInfo, owned: number): { el: HTMLElement; refresh: Refresh
       h("h2", { class: "t-hero" }, set.name),
       h("p", { class: "t-note" }, setFacts(set)),
       mine.score,
+      mine.bar,
       h("button", { class: "link", type: "button", onclick: () => showOdds(set) }, t.shop.odds),
     ),
-    mine.map,
     h("p", { class: "offer__label" }, t.shop.takeFree),
     buttonGroup(
       t.shop.takeFree,
@@ -138,9 +132,9 @@ function offer(set: SetInfo, owned: number): { el: HTMLElement; refresh: Refresh
   return { el, refresh };
 }
 
-/** Řádek seznamu sad: obal, jméno, skóre s mapou. Obal sady, ze které jsou doma balíčky, je v kapse a otevře se klepnutím. */
+/** Řádek seznamu sad: obal, jméno, skóre s čárou. Obal sady, ze které jsou doma balíčky, je v kapse a otevře se klepnutím. */
 function setRow(set: SetInfo, owned: number, show: (set: SetInfo) => void): { el: HTMLElement; refresh: Refresh } {
-  const mine = collected(set, owned, 3);
+  const mine = collected(set, owned);
   const pocket = packPocket({
     pack: [packThumb(set)],
     label: "",
@@ -161,7 +155,7 @@ function setRow(set: SetInfo, owned: number, show: (set: SetInfo) => void): { el
     h("div", { class: "set-row__pack" }, pocket.el),
     h("div", { class: "set-row__name" }, h("h3", null, set.name), mine.score),
     h("button", { class: "btn", type: "button", "aria-label": `${t.shop.take}, ${set.name}`, onclick: () => show(set) }, t.shop.take),
-    mine.map,
+    mine.bar,
     home,
   );
   return { el, refresh };

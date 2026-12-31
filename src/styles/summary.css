@@ -208,7 +208,6 @@
 .summary__spot > .slot {
   position: absolute;
   inset: 0;
-  padding-top: 26%;
 }
 
 .summary__spot > .slot .num {

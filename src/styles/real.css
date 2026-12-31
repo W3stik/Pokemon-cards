@@ -217,7 +217,7 @@
   align-content: start;
 }
 
-.real-set .set-map {
+.real-set .progress {
   grid-column: 2 / -1;
 }
 

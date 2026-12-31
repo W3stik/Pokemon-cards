@@ -1,10 +1,6 @@
 /* --- Balíčky na podkladu: neotevřené doma a regál s deseti ------------------------ */
 
 /* Balíčky doma (open.ts): hromádka v kapse, pod ní počet se jménem sady */
-h1 + h2:has(+ .own-list) {
-  margin-top: 18px;
-}
-
 .own-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -12,6 +8,13 @@ h1 + h2:has(+ .own-list) {
   margin: 14px 0 40px;
   padding: 0;
   list-style: none;
+}
+
+/* jediná sada: jedna velká hromádka uprostřed místo půlky prázdné obrazovky */
+.own:only-child {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(260px, 72%);
 }
 
 .own__pile {
@@ -67,6 +70,11 @@ h1 + h2:has(+ .own-list) {
 }
 
 @media (min-width: 640px) {
+  .own:only-child {
+    justify-self: start;
+    width: 260px;
+  }
+
   .own-list {
     grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
     gap: 40px 44px;
