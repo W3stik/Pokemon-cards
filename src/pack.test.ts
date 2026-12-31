@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { expectedPerPack, PACKS, oddsTable, packProfile, packSize, rarityInfo, RARITIES } from "./odds";
-import { byRarity, fromSealed, hintLevel, isGodPack, openPack, toSealed } from "./pack";
+import { byRarity, energyFirst, fromSealed, hintLevel, isGodPack, isPlainEnergy, openPack, toSealed } from "./pack";
 import { getState, nextSealed, pickFromShelf, recordOpening, resetState, setShelf } from "./store";
 import type { Card, SetInfo } from "./types";
 import { PACK_PRODUCTS } from "./ui/pack";
@@ -19,6 +19,24 @@ function seeded(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+describe("energie v balíčku", () => {
+  it("jde dopředu a pořadí ostatních karet se nezmění", () => {
+    const pools = byRarity(cardsOf("base1"));
+    for (let seed = 0; seed < 50; seed++) {
+      const pack = openPack(packProfile("base1"), pools, seeded(seed));
+      const sorted = energyFirst(pack);
+      expect(sorted.slice(0, 2).every(isPlainEnergy)).toBe(true);
+      expect(sorted.slice(2)).toEqual(pack.filter((c) => !isPlainEnergy(c)));
+      expect(sorted.at(-1)).toBe(pack.at(-1));
+    }
+  });
+
+  it("vzácná a speciální energie zůstává na svém místě", () => {
+    const plain = sets.filter((set) => cardsOf(set.id).some((card) => isPlainEnergy({ card })));
+    expect(plain.map((set) => set.id).sort()).toEqual(["base1", "xy12"]);
+  });
+});
 
 describe("data a konfigurace šancí", () => {
   it("každá sada má profil balíčku i fotku obalu", () => {

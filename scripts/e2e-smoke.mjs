@@ -289,6 +289,34 @@ async function navigation() {
   await page.context().close();
 }
 
+/** Základní energie leží v balíčku vzadu, po vyjetí karet se přeloží dopředu. */
+async function energy() {
+  const page = await openPage("cs-CZ");
+  active = page;
+  page.on("pageerror", (e) => failures.push(String(e)));
+  await page.addInitScript(() => {
+    const pack = { cards: ["base1-50", "base1-51", "base1-97", "base1-98", "base1-4"].map((id) => ({ id, variant: "normal" })) };
+    localStorage.setItem("pokemon-packs:session", JSON.stringify({ accessToken: "tok-energy", refreshToken: "ref-energy", userId: "energy", username: "energy", expiresAt: Date.now() / 1000 + 9e6 }));
+    localStorage.setItem("pokemon-packs:cloud-sync", JSON.stringify({ syncedAt: null, dirty: true, owner: "energy" }));
+    localStorage.setItem("pokemon-packs:state:v1", JSON.stringify({ version: 1, packs: { base1: 1 }, collection: {}, sealed: { base1: [pack] } }));
+    // která karta byla nahoře, v pořadí za sebou
+    window.tops = [];
+    new MutationObserver(() => {
+      const items = [...document.querySelectorAll(".pile__item")];
+      const top = items.findIndex((el) => el.classList.contains("is-current"));
+      if (top >= 0 && window.tops.at(-1) !== top) window.tops.push(top);
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+  });
+  await page.goto(url + "#/open/base1");
+  await page.waitForSelector(".packgl canvas, .pack3d--big");
+  await page.keyboard.press("Enter");
+  const moved = await page.waitForFunction(() => window.tops.at(-1) === 0, null, { timeout: 15000 }).then(() => true, () => false);
+  check(moved && (await page.evaluate(() => window.tops[0])) === 2, "energie se po otevření přeloží zezadu dopředu");
+  await page.waitForFunction(() => /Energy/.test(document.querySelector(".stage [role=status]")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
+  check(/Energy/.test((await page.locator(".stage [role=status]").first().textContent()) ?? ""), "první karta na řadě je energie");
+  await page.context().close();
+}
+
 /** Obrazovky ve vlastních souborech a databáze skeneru s otiskem obsahu v adrese. */
 async function loading() {
   const page = await openPage("cs-CZ");
@@ -813,6 +841,7 @@ try {
 
   await masterSet();
   await navigation();
+  await energy();
   await loading();
 
   // Směna duplikátů a vitrína: vlastní hráč s danou sbírkou a cenami, aby byly výsledky pevné

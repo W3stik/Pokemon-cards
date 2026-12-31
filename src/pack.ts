@@ -78,6 +78,13 @@ export function fromSealed(sealed: { cards: { id: string; variant: PulledCard["v
   return cards;
 }
 
+/** Obyčejná základní energie. V balíčku je jen u starších sad (Base Set, Evolutions), novější ji ve hře nemají. */
+export const isPlainEnergy = ({ card }: { card: Card }): boolean =>
+  card.supertype === "Energy" && !rarityInfo(card.rarity).hit && (card.rarity === "Basic Energy" || card.subtypes.includes("Basic"));
+
+/** Pořadí odhazování: energie, které leží v balíčku vzadu, se přeloží dopředu, vzácná karta zůstane poslední. */
+export const energyFirst = (cards: PulledCard[]): PulledCard[] => [...cards.filter(isPlainEnergy), ...cards.filter((c) => !isPlainEnergy(c))];
+
 /** God pack: všechny karty balíčku jsou vzácné (běžný balíček má vždy Common / Uncommon). */
 export const isGodPack = (cards: { card: Card }[]): boolean =>
   cards.length > 1 && cards.every((c) => rarityInfo(c.card.rarity).hit);

@@ -7,7 +7,7 @@
 import { setIdOfCard } from "../data";
 import { t } from "../i18n";
 import { rarityInfo, VARIANT_LABEL } from "../odds";
-import { isGodPack } from "../pack";
+import { isGodPack, isPlainEnergy } from "../pack";
 import { addPrice, formatEur, formatUsd, loadSetPrices, type PriceTotal, variantPrice } from "../prices";
 import { collectionKey } from "../store";
 import type { PulledCard } from "../types";
@@ -29,7 +29,7 @@ import {
   veil,
   wash,
 } from "../ui/reveal";
-import { sfxCharge, sfxDeal, sfxGodPack, sfxHit, sfxSwipe, unlockAudio } from "../ui/sfx";
+import { sfxCharge, sfxDeal, sfxFlip, sfxGodPack, sfxHit, sfxSwipe, unlockAudio } from "../ui/sfx";
 import { openCardViewer } from "./cardModal";
 
 export interface PileContext {
@@ -59,6 +59,8 @@ const DROP_AT = 520;
 const LIGHT_HOLD = [0, 0, 80, 190, 280];
 /** Karty jdou odhazovat, jakmile obal začne odjíždět. */
 const READY_AFTER_DROP = 200;
+/** Přeložení energie zezadu dopředu (ms). */
+const ENERGY_MS = 860;
 /** Po odhalení vzácné karty se chvíli nedá odhodit (aby neodletěla rozjetým klepáním). */
 const GUARD_MS = [0, 0, 180, 420, 600];
 
@@ -141,10 +143,16 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
   enableTilt(pile, { enabled: () => !dragging && !busy });
   let foil: TiltControl | null = null;
 
+  /** Kolik energií je na začátku; v obalu leží vzadu a dopředu se přeloží až po vyjetí karet. */
+  const energies = reduced ? 0 : cards.filter(isPlainEnergy).length;
+  let energyBehind = energies > 0 && energies < n;
+  /** Dokončí přeložení energie hned (klepnutí, přeskočení na přehled). */
+  let settleEnergy: (() => void) | null = null;
+
   // Pořadí v ruce: vepředu karta, která je na řadě, pod ní další; hlubší se nekreslí.
   const layout = () => {
     items.forEach((item, i) => {
-      const d = i - index;
+      const d = energyBehind ? (i - energies + n) % n : i - index;
       if (d < 0) return;
       item.style.setProperty("--z", `${-Math.min(d, 3) * 16}px`);
       item.style.zIndex = String(n - d);
@@ -265,6 +273,7 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
     ended = true;
     busy = true;
     clearTimeout(holdTimer);
+    settleEnergy?.();
     foil?.off();
     hidden.forEach((a) => a.cancel());
     ctx.done();
@@ -315,6 +324,7 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
 
   /** Klepnutí / klávesa: přeskočí nabíjení, jinak horní karta odletí do strany. */
   const advance = (dir = -1) => {
+    if (settleEnergy) return settleEnergy();
     if (skipCharge) return skipCharge();
     if (busy || index >= n || performance.now() < guardUntil) return;
     // god pack: klepnutí před ohlášením ho neuteče, ale spustí
@@ -343,6 +353,7 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
   };
   pile.addEventListener("pointerdown", (e) => {
     unlockAudio();
+    if (settleEnergy) return settleEnergy();
     if (skipCharge) return skipCharge();
     if (busy || index >= n || drag) return;
     cancelHold();
@@ -458,6 +469,44 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
   });
   ctx.controls.append(h("button", { class: "btn", onclick: finish }, t.open.skip));
 
+  /**
+   * Energie zezadu dopředu, jak se to dělá se skutečným balíčkem: balík uhne doleva, energie vyjede
+   * zpoza něj doprava a položí se navrch. V krajní poloze se nepřekrývají, takže výměna není vidět.
+   */
+  const moveEnergy = () =>
+    new Promise<void>((resolve) => {
+      const moving = items.slice(0, energies);
+      const pose = (x: number, z: number, rot: number) => `translate3d(${x}%, 0, ${z}px) rotateZ(${rot}deg)`;
+      const timing = { duration: ENERGY_MS, fill: "both" as const };
+      const runs = moving.map((item, i) => {
+        item.classList.remove("is-deep");
+        const back = -48 - (i + 1) * 4;
+        const front = 24 - i * 4;
+        return item.animate(
+          [
+            { transform: pose(0, back, 0), easing: "cubic-bezier(0.4, 0, 0.3, 1)" },
+            { transform: pose(106 + i * 3, back, 5 + i * 3), offset: 0.46, easing: "linear" },
+            { transform: pose(106 + i * 3, front, 5 + i * 3), offset: 0.5, easing: "cubic-bezier(0.35, 0, 0.2, 1)" },
+            { transform: pose(0, -i * 16, 0) },
+          ],
+          timing,
+        );
+      });
+      runs.push(
+        stack.animate([{ translate: "0 0", easing: "cubic-bezier(0.4, 0, 0.3, 1)" }, { translate: "-24% 0", offset: 0.48, easing: "cubic-bezier(0.35, 0, 0.2, 1)" }, { translate: "0 0" }], timing),
+      );
+      sfxSwipe(1);
+      settleEnergy = () => {
+        settleEnergy = null;
+        energyBehind = false;
+        layout();
+        runs.forEach((a) => a.cancel());
+        if (!ended) sfxFlip();
+        resolve();
+      };
+      runs[0].finished.then(() => settleEnergy?.(), () => undefined);
+    });
+
   // --- Úvod: karty vyjedou z roztrženého obalu, obal sjede dolů ----------------------------
   const intro = async () => {
     if (ctx.pack && fromPack) {
@@ -520,7 +569,7 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
       const dropped = ctx.pack.drop();
       light?.fade(420);
       // karty dosednou na místo, jakmile je obal pustí, s lehkým doznením
-      stack.animate([{ translate: "0 -31%" }, { translate: "0 0" }], {
+      const landed = stack.animate([{ translate: "0 -31%" }, { translate: "0 0" }], {
         duration: 520,
         delay: 70,
         easing: "cubic-bezier(0.35, 1.25, 0.5, 1)",
@@ -531,14 +580,17 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
       hidden.forEach((a) => a.cancel());
       below.forEach((el) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 120, easing: "ease-out", fill: "backwards" }));
       dropped.then(() => wrap.remove());
+      if (energyBehind) await landed.finished;
     } else if (reduced) {
       light?.el.remove();
       stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
       sfxDeal();
     } else {
       sfxDeal();
-      await sleep(520);
+      await sleep(energyBehind ? 800 : 520);
     }
+    if (!pile.isConnected || ended) return;
+    if (energyBehind) await moveEnergy();
     if (!pile.isConnected || ended) return;
     busy = false;
     reveal();

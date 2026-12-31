@@ -3,7 +3,7 @@
 import { loadCards, loadPools, loadSets, setIdOfCard } from "../data";
 import { t } from "../i18n";
 import { packProfile, rarityInfo } from "../odds";
-import { fromSealed, hintLevel, isGodPack, openPack } from "../pack";
+import { energyFirst, fromSealed, hintLevel, isGodPack, openPack } from "../pack";
 import { type CardPrice, loadSetPrices } from "../prices";
 import { getState, nextSealed, recordOpening, recordOpenings } from "../store";
 import type { Card, PulledCard, SetInfo } from "../types";
@@ -313,7 +313,8 @@ class OpeningStage {
     this.reveal(cards, fresh, target instanceof HTMLElement ? undefined : target, this.light);
   }
 
-  private reveal(cards: PulledCard[], fresh: Set<string>, model?: PackModel, light?: PackLight) {
+  private reveal(drawn: PulledCard[], fresh: Set<string>, model?: PackModel, light?: PackLight) {
+    const cards = energyFirst(drawn);
     showPile(
       {
         stage: this.stage,
