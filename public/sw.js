@@ -122,22 +122,69 @@ async function cacheFirst(request, cacheName) {
 // Obrázky stahujeme v režimu CORS: neprůhledné (opaque) odpovědi by prohlížeč
 // v kvótě úložiště počítal jako několik MB. Když server CORS nepovolí,
 // obrázek se jen zobrazí a neuloží.
-// Zaseknuté spojení (slabý signál) by jinak drželo obrázek donekonečna: po chvíli se zkusí nové.
-const stall = (url) => (AbortSignal.timeout ? { signal: AbortSignal.timeout(isLarge(url) ? 20000 : 8000) } : {});
+// Zaseknuté spojení (slabý signál) by jinak drželo obrázek donekonečna: když ze serveru STALL ms nic
+// nepřijde, zkusí se nové. Hlídá se ticho celého serveru, ne doba jednoho obrázku: na pomalé síti čekají
+// obrázky ve frontě a pevný limit utínal i ty rozjeté, takže se stahovaly dvakrát.
+const STALL = 8000;
+const lastByte = new Map();
+
+async function fetchImage(url, cache = "default") {
+  const { host } = new URL(url);
+  const heard = () => lastByte.set(host, Date.now());
+  const abort = new AbortController();
+  let timer;
+  const watch = (ms) => {
+    timer = setTimeout(() => {
+      const left = lastByte.get(host) + STALL - Date.now();
+      if (left > 0) watch(left);
+      else abort.abort();
+    }, ms);
+  };
+  heard();
+  watch(STALL);
+  try {
+    const res = await fetch(url, { mode: "cors", credentials: "omit", cache, signal: abort.signal });
+    heard();
+    if (!res.ok || !res.body) return res;
+    const parts = [];
+    const reader = res.body.getReader();
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      heard();
+      parts.push(part.value);
+    }
+    return new Response(new Blob(parts), { headers: { "Content-Type": res.headers.get("Content-Type") ?? "" } });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Právě stahované obrázky: přednačtení a karta na obrazovce chtějí tentýž, stáhne se jednou. */
+const loading = new Map();
 
 async function cacheImage(request) {
   const [cacheName, limit] = isLarge(request.url) ? [IMG_LARGE_CACHE, IMG_LARGE_LIMIT] : [IMG_CACHE, IMG_LIMIT];
   const cache = await caches.open(cacheName);
   const hit = await cache.match(request.url);
   if (hit) return hit;
+  // režim požadavku rozhoduje, jestli stránka smí dostat neprůhlednou odpověď
+  const key = `${request.mode} ${request.url}`;
+  let load = loading.get(key);
+  if (!load) {
+    load = loadImage(request, cache, cacheName, limit).finally(() => loading.delete(key));
+    loading.set(key, load);
+  }
+  return (await load).clone();
+}
+
+async function loadImage(request, cache, cacheName, limit) {
   try {
     let res;
     try {
-      res = await fetch(request.url, { mode: "cors", credentials: "omit", ...stall(request.url) });
+      res = await fetchImage(request.url);
     } catch {
       // HTTP mezipaměť prohlížeče může mít kopii z dřívějšího požadavku bez CORS (CDN
       // TCGplayeru pak neposílá Vary: Origin) a s ní CORS selže; čerstvá kopie ze sítě projde.
-      res = await fetch(request.url, { mode: "cors", credentials: "omit", cache: "reload", ...stall(request.url) });
+      res = await fetchImage(request.url, "reload");
     }
     if (res.ok) {
       await cache.put(request.url, res.clone());

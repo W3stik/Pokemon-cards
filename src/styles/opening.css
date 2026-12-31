@@ -368,3 +368,94 @@ body:has(.night:not(.night--off)) .topbar {
     margin-top: 32px;
   }
 }
+
+/* Telefon na šířku: scéna vlevo přes celou výšku, vpravo jméno, rada nebo počítadlo a tlačítka.
+   Přehled a došlé balíčky zůstávají pod sebou. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .opening:has(> .stage__controls):not(:has(> .stage > .empty)) {
+    --scene: calc(100dvh - var(--topbar-h) - var(--safe-top) - var(--tabbar-h) - env(safe-area-inset-bottom) - 20px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 0 24px;
+    height: var(--scene);
+
+    .stage {
+      grid-row: 1 / -1;
+      height: var(--scene);
+      min-height: 0;
+    }
+
+    .open-head {
+      grid-column: 2;
+      margin: 0;
+    }
+
+    /* pevná výška hlavičky: rada pod ní má pevné místo */
+    .open-head h1 {
+      overflow: hidden;
+      font-size: clamp(1.25rem, 3.6vw, 1.8rem);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .packgl {
+      width: calc(var(--scene) * 0.62);
+    }
+
+    .pack3d--big {
+      width: calc(var(--scene) * 0.5);
+    }
+
+    .pack-wrap {
+      padding: 0;
+    }
+
+    /* pod kartou je místo na její štítek */
+    .pile {
+      width: calc((var(--scene) - 44px) * 0.716);
+      margin-top: 4px;
+    }
+
+    :is(.stage__hint, .stage__counter) {
+      position: absolute;
+      left: calc(100% + 24px);
+      top: 70px;
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      text-align: left;
+    }
+
+    .stage__counter ~ .stage__hint {
+      top: 112px;
+    }
+
+    /* nápis rarity na místě počítadla, začíná na kraji pravého sloupce (balík je uprostřed levého) */
+    .rarity-banner {
+      top: 66px;
+      left: calc(50% + (100vw - var(--side) - 2 * var(--gutter) - 24px) / 4 + 24px);
+      translate: none;
+      font-size: clamp(1.2rem, 3.4vw, 1.9rem);
+    }
+
+    .stage__controls {
+      grid-column: 2;
+      align-self: end;
+      flex-wrap: nowrap;
+      justify-content: start;
+      margin: 0;
+    }
+  }
+}
+
+@media (orientation: landscape) and (max-height: 350px) {
+  .opening .stage__counter ~ .stage__hint {
+    display: none;
+  }
+
+  .opening .stage__controls .btn {
+    padding-inline: 10px;
+    font-size: 0.875rem;
+  }
+}

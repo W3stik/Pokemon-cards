@@ -208,22 +208,25 @@ async function navigation() {
   await page.route(/data\/prices\.json/, (r) => r.fulfill({ json: { updated: new Date().toISOString(), source: "TCGdex", cards: prices } }));
   const y = () => page.evaluate(() => Math.round(scrollY));
   const scrolledTo = (top) => page.waitForFunction((t) => Math.abs(scrollY - t) < 30, top, { timeout: 5000 }).then(() => true, () => false);
+  /** Vrátí místo, ze kterého se odcházelo: Playwright si seznam před klepnutím může kousek posunout. */
   const openTrade = async () => {
     await page.locator(".set-album__grid .tile").nth(90).click();
+    await page.waitForSelector(".detail__trade");
+    const top = await y();
     await page.locator(".detail__trade").click();
     await page.waitForSelector(".trade__side");
+    return top;
   };
   await page.goto(url + "#/album/sv8");
   await page.locator(".set-album__grid .tile").first().waitFor();
   await page.locator(".set-album__grid .tile").nth(90).scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
-  const place = await y();
-  await openTrade();
+  let place = await openTrade();
   check(place > 1000 && (await y()) === 0, "směna z alba začíná nahoře");
   await page.evaluate(() => history.back());
   await page.waitForSelector(".set-album__grid .tile");
   check(await scrolledTo(place), "Zpět ze směny vrátí album na stejné místo");
-  await openTrade();
+  place = await openTrade();
   await page.locator(".title-row__back").click();
   await page.waitForSelector(".set-album__grid .tile");
   check(await scrolledTo(place), "šipka zpět ze směny vrátí album na stejné místo");
@@ -247,6 +250,23 @@ async function navigation() {
   check(spoken.includes(", "), `čtečka ohlásí kartu, která přišla nahoru (${spoken})`);
   check(await fits(), "360 × 640: tlačítka pod kartami nezasahují do dolní lišty");
   await page.screenshot({ path: join(SHOTS, "4c-small-phone.png") });
+
+  // telefon na šířku: balíček, karta i tlačítka se vejdou bez posouvání
+  await page.setViewportSize({ width: 740, height: 360 });
+  const visible = (...selectors) =>
+    page.evaluate((list) => {
+      const bar = document.querySelector(".tabbar").getBoundingClientRect().top;
+      return list.every((s) => {
+        const r = document.querySelector(s).getBoundingClientRect();
+        return r.height > 0 && r.top >= 50 && r.bottom <= bar;
+      });
+    }, selectors);
+  check(await visible(".pile", ".stage__counter", ".stage__controls .btn"), "na šířku se karta i tlačítka vejdou nad dolní lištu");
+  await page.screenshot({ path: join(SHOTS, "4d-landscape.png") });
+  await page.reload();
+  await page.waitForSelector(".packgl canvas, .pack3d--big");
+  await page.waitForTimeout(500);
+  check(await visible(".packgl, .pack3d--big", ".stage__hint", ".stage__controls .btn"), "na šířku se balíček i tlačítka vejdou nad dolní lištu");
 
   // balíčky došly: obchod ukáže stejnou sadu a nejnovější zůstane v seznamu
   await page.setViewportSize({ width: 390, height: 844 });

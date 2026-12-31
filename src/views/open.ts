@@ -152,6 +152,7 @@ class OpeningStage {
     };
     document.addEventListener("keydown", onKey);
     this.head.append(h("div", null, h("h1", null, set.name), this.remaining), this.value);
+    root.classList.add("opening");
     root.append(this.night, this.head, this.stage, this.controls);
   }
 
