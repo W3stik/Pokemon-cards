@@ -65,6 +65,27 @@ function setSession(next: Session | null) {
   listeners.forEach((fn) => fn(next));
 }
 
+/** V jiném okně se mezitím přihlásil jiný hráč: sbírka v prohlížeči už není toho, kdo je přihlášený tady. */
+export const accountReplaced = () => {
+  const stored = loadSession();
+  return stored !== null && stored.userId !== session?.userId;
+};
+
+// Přihlášení je společné pro všechna okna. Obnovený token se jen převezme, jiný hráč (nebo
+// odhlášení) stránku načte znovu, aby nic neukazovala ani neukládala pod původním jménem.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key !== SESSION_KEY && e.key !== null) return;
+    const next = loadSession();
+    if (next?.userId === session?.userId) {
+      session = next;
+      return;
+    }
+    session = null;
+    location.reload();
+  });
+}
+
 interface TokenResponse {
   access_token: string;
   refresh_token: string;
@@ -186,14 +207,32 @@ export async function pullCollection(): Promise<RemoteCollection | null> {
   return rows?.[0] ? { state: rows[0].state, updatedAt: rows[0].updated_at } : null;
 }
 
-/** Uloží sbírku do cloudu (založí nebo přepíše záznam hráče). */
-export async function pushCollection(state: unknown, updatedAt: string) {
+/**
+ * Uloží sbírku do cloudu, ale jen když tam je pořád verze `base` (updated_at z posledního stažení
+ * nebo uložení; null = zatím žádná). Vrátí false, když ji mezitím změnilo jiné zařízení: nic se
+ * nepřepíše. Podmínku vyhodnotí databáze při zápisu, takže mezi kontrolu a uložení se nic nevejde.
+ */
+export async function pushCollection(state: unknown, updatedAt: string, base: string | null): Promise<boolean> {
   const userId = session?.userId;
   if (!userId) throw new CloudError("not_signed_in", "Not signed in");
-  await request("/rest/v1/collections?on_conflict=user_id", {
-    method: "POST",
-    auth: true,
-    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify({ user_id: userId, state, updated_at: updatedAt }),
-  });
+  if (base === null) {
+    try {
+      await request("/rest/v1/collections", {
+        method: "POST",
+        auth: true,
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ user_id: userId, state, updated_at: updatedAt }),
+      });
+      return true;
+    } catch (err) {
+      // 23505 = porušená jedinečnost: záznam hráče už existuje
+      if (err instanceof CloudError && err.code === "23505") return false;
+      throw err;
+    }
+  }
+  const rows = await request<unknown[]>(
+    `/rest/v1/collections?user_id=eq.${encodeURIComponent(userId)}&updated_at=eq.${encodeURIComponent(base)}&select=updated_at`,
+    { method: "PATCH", auth: true, headers: { Prefer: "return=representation" }, body: JSON.stringify({ state, updated_at: updatedAt }) },
+  );
+  return Boolean(rows?.length);
 }

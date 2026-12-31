@@ -342,6 +342,47 @@
   content-visibility: auto;
 }
 
+/* Ani řádky s čísly a cenami mimo obrazovku se nerozvrhují (master set má přes 400 míst). Na telefonu
+   jsou v řadě vždy tři karty, výška dlaždice se tak dá spočítat a stránka při posouvání neposkočí. */
+.set-album__list {
+  container-type: inline-size;
+}
+
+.set-album__grid > .tile {
+  --tile-w: calc((100cqi - 16px) / 3);
+  --rows: 50px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto calc(var(--tile-w) * 88 / 63 + var(--rows));
+  overflow-clip-margin: 14px;
+}
+
+.set-album__grid > .tile:has(.tile__sub + .tile__sub) {
+  --rows: 68px;
+}
+
+.set-album__grid > .tile--missing {
+  --rows: 32px;
+}
+
+.set-album__grid > .tile--missing:has(.tile__sub) {
+  --rows: 50px;
+}
+
+.set-album__grid > .tile--large {
+  --tile-w: calc((100cqi - 16px) / 3 * 2 + 8px);
+  --rows: 91px;
+}
+
+@media (min-width: 600px) {
+  .set-album__grid > .tile {
+    --tile-w: 146px;
+  }
+
+  .set-album__grid > .tile--large {
+    --tile-w: 306px;
+  }
+}
+
 .set-album__grid .pcard {
   box-shadow: var(--lie);
 }

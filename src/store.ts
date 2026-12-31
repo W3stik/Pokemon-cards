@@ -241,8 +241,8 @@ function readStored(): GameState | null {
 }
 
 let state = readStored() ?? empty();
-const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((fn) => fn());
+const listeners = new Set<(external: boolean) => void>();
+const notify = (external = false) => listeners.forEach((fn) => fn(external));
 
 function save() {
   try {
@@ -274,7 +274,7 @@ if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
     if (e.key !== KEY && e.key !== null) return;
     state = readStored() ?? empty();
-    notify();
+    notify(true);
   });
 }
 
@@ -283,7 +283,8 @@ export const getState = (): GameState => state;
 /** Poslední uložení se nepovedlo (plné nebo zakázané úložiště): stav je jen v paměti. */
 export const storageFailed = () => storageBroken;
 
-export function subscribe(fn: () => void): () => void {
+/** Hlásí každou změnu stavu; `external` = přišla z jiného okna, které si ji uložilo samo. */
+export function subscribe(fn: (external: boolean) => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }

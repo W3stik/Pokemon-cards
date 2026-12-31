@@ -9,9 +9,11 @@
 //  - při spuštění a návratu do aplikace se stáhne novější verze z jiného zařízení;
 //    když se mezitím změnila i tady, hráč vybere
 // Kterou verzi cloud má, se pozná podle času uložení (updated_at), jen porovnáním na shodu.
-import { CloudError, cloudEnabled, currentSession, onSessionChange, pullCollection, pushCollection, type RemoteCollection } from "./cloud";
+// Uložení je podmíněné: projde, jen když je v cloudu pořád verze, ze které sbírka tady vychází.
+// Jinak se nic nepřepíše a hráč vybere. V okně běží vždy nejvýš jedna synchronizace.
+import { accountReplaced, CloudError, cloudEnabled, currentSession, onSessionChange, pullCollection, pushCollection, type RemoteCollection } from "./cloud";
 import { locale, t } from "./i18n";
-import { exportState, getState, type GameState, importState, resetState, sanitize, stateSummary, subscribe } from "./store";
+import { exportState, getState, type GameState, importState, resetState, sanitize, stateSummary, storageFailed, subscribe } from "./store";
 import { h } from "./ui/dom";
 import { openModal } from "./ui/modal";
 
@@ -27,6 +29,11 @@ interface Meta {
   dirty: boolean;
   /** Komu patří sbírka v prohlížeči (userId); null = sbírka z doby před účty. */
   owner: string | null;
+  /**
+   * Časy odeslaných verzí, na které nepřišla odpověď (zavřená stránka, výpadek). Když je
+   * některá z nich v cloudu, je to naše vlastní verze, ne změna z jiného zařízení.
+   */
+  sent: string[];
 }
 
 function loadMeta(): Meta {
@@ -36,20 +43,35 @@ function loadMeta(): Meta {
       syncedAt: typeof m?.syncedAt === "string" ? m.syncedAt : null,
       dirty: Boolean(m?.dirty),
       owner: typeof m?.owner === "string" ? m.owner : null,
+      sent: Array.isArray(m?.sent) ? m.sent.filter((x: unknown) => typeof x === "string") : [],
     };
   } catch {
-    return { syncedAt: null, dirty: false, owner: null };
+    return { syncedAt: null, dirty: false, owner: null, sent: [] };
   }
 }
 
 let meta = loadMeta();
+/** Tohle okno změnilo sbírku a ještě ji neodeslalo; `changes` pozná změnu během odesílání. */
+let unsent = false;
+let changes = 0;
+
 const saveMeta = () => {
+  // Sbírka se do úložiště nevešla: záznam zůstane u té, která v něm opravdu je. Po novém
+  // spuštění se tak stáhne novější z cloudu a stará se nevydává za uloženou.
+  if (storageFailed()) return;
   try {
     localStorage.setItem(META_KEY, JSON.stringify(meta));
   } catch {
     // nevadí
   }
 };
+
+/** Druhé okno mohlo mezitím synchronizovat: platí jeho záznam. */
+function refreshMeta() {
+  if (storageFailed()) return;
+  const stored = loadMeta();
+  meta = { ...stored, dirty: stored.dirty || unsent };
+}
 
 let status: SyncStatus = "off";
 let lastSync: Date | null = null;
@@ -96,8 +118,8 @@ export function firstSyncAction(local: GameState, remote: GameState | null): "up
   return "ask";
 }
 
-/** Hráč vybere, kterou sbírku si nechat (ze zařízení, nebo z účtu). */
-function askWhich(local: GameState, remote: GameState): Promise<"local" | "remote"> {
+/** Hráč vybere, kterou sbírku si nechat (ze zařízení, nebo z účtu); null = okno zavřel bez volby. */
+function askWhich(local: GameState, remote: GameState): Promise<"local" | "remote" | null> {
   return new Promise((resolve) => {
     const l = stateSummary(local);
     const r = stateSummary(remote);
@@ -127,13 +149,17 @@ function askWhich(local: GameState, remote: GameState): Promise<"local" | "remot
         h("p", null, t.account.conflictText),
         h("div", { class: "keep__options" }, option("remote", t.account.fromAccount, r), option("local", t.account.fromDevice, l)),
       ),
+      "",
+      undefined,
+      () => resolve(null),
     );
   });
 }
 
-/** Prohlížeč a cloud mají stejnou verzi sbírky přihlášeného hráče. */
-function synced(updatedAt: string | null) {
-  meta = { syncedAt: updatedAt, dirty: false, owner: currentSession()?.userId ?? meta.owner };
+/** Cloud má verzi `updatedAt`; `clean` = a prohlížeč přesně tu samou. */
+function synced(updatedAt: string | null, clean = true) {
+  unsent = !clean;
+  meta = { syncedAt: updatedAt, dirty: !clean, owner: currentSession()?.userId ?? meta.owner, sent: [] };
   saveMeta();
 }
 
@@ -156,53 +182,97 @@ function apply(remote: RemoteCollection, state: GameState) {
 
 const failed = (err: unknown) => setStatus(err instanceof CloudError && err.code === "offline" ? "offline" : "error");
 
-let pushing: Promise<void> | null = null;
-/** Odešle sbírku z prohlížeče do cloudu. */
-async function push() {
-  if (!currentSession()) return;
-  if (pushing) return pushing;
-  pushing = (async () => {
-    setStatus("syncing");
-    const updatedAt = new Date().toISOString();
-    try {
-      await pushCollection(JSON.parse(exportState()), updatedAt);
-      synced(updatedAt);
-      setStatus("ok");
-    } catch (err) {
-      failed(err);
-    } finally {
-      pushing = null;
-    }
-  })();
-  return pushing;
+/** Odešle sbírku místo verze `base`. False = v cloudu je mezitím jiná a nic se nepřepsalo. */
+async function send(base: string | null, live: () => boolean): Promise<boolean> {
+  const sentChanges = changes;
+  const updatedAt = new Date().toISOString();
+  meta.sent = [...meta.sent, updatedAt].slice(-5);
+  saveMeta();
+  const saved = await pushCollection(JSON.parse(exportState()), updatedAt, base);
+  // změna během odesílání zůstává neodeslaná
+  if (saved && live()) synced(updatedAt, changes === sentChanges);
+  return saved;
 }
+
+/**
+ * Srovná sbírku v prohlížeči a v cloudu. `check` = podívat se nejdřív do cloudu; jinak se
+ * rovnou odešle a do cloudu se podívá, až když uložení neprojde. False = zůstalo nesrovnané.
+ */
+async function exchange(check: boolean, live: () => boolean): Promise<boolean> {
+  refreshMeta();
+  if (!check && meta.syncedAt && ((await send(meta.syncedAt, live)) || !live())) return true;
+  // víc pokusů: mezi stažením a uložením může uložit jiné zařízení
+  for (let i = 0; i < 3; i++) {
+    const remote = await pullCollection();
+    if (!live()) return false;
+    refreshMeta();
+    if (!remote) {
+      if (await send(null, live)) return true;
+      continue;
+    }
+    const known = sameTime(remote.updatedAt, meta.syncedAt);
+    if (known && !meta.dirty) return true;
+    if (!known && !meta.sent.some((at) => sameTime(remote.updatedAt, at))) {
+      const remoteState = sanitize(remote.state);
+      const action = firstSyncAction(getState(), remoteState);
+      // sbírka z doby před účty: prázdná strana ustoupí bez ptaní
+      const first = meta.owner === null;
+      if (action === "same" || (first ? action === "download" : !meta.dirty)) {
+        apply(remote, remoteState);
+        return true;
+      }
+      if (!(first && action === "upload")) {
+        // změnilo se na obou místech
+        const choice = await askWhich(getState(), remoteState);
+        if (!choice || !live()) return false;
+        if (choice === "remote") {
+          apply(remote, remoteState);
+          return true;
+        }
+      }
+    }
+    if (await send(remote.updatedAt, live)) return true;
+    if (!live()) return false;
+  }
+  return false;
+}
+
+let running: Promise<void> | null = null;
+/** Zvýší se při změně přihlášeného hráče: rozběhnutá synchronizace toho předchozího už nic nezapíše. */
+let epoch = 0;
+
+function run(check: boolean): Promise<void> {
+  const user = currentSession()?.userId;
+  if (!user || accountReplaced()) return Promise.resolve();
+  if (running) return running;
+  const mine = epoch;
+  const live = () => mine === epoch && currentSession()?.userId === user && !accountReplaced();
+  setStatus("syncing");
+  const job = exchange(check, live)
+    .then((ok) => {
+      if (live()) setStatus(ok ? "ok" : "error");
+    })
+    .catch((err) => {
+      if (live()) failed(err);
+    })
+    .finally(() => {
+      if (running === job) running = null;
+      // změna, která přišla během odesílání
+      if (!live() || status !== "ok" || !meta.dirty) return;
+      if (document.hidden) void push();
+      else schedulePush();
+    });
+  running = job;
+  return job;
+}
+
+/** Odešle neodeslané změny. */
+const push = () => run(false);
 
 let pushTimer: ReturnType<typeof setTimeout> | undefined;
 function schedulePush() {
   clearTimeout(pushTimer);
   pushTimer = setTimeout(push, PUSH_DELAY);
-}
-
-/** Po přihlášení: srovná sbírku v prohlížeči a v cloudu. */
-async function firstSync() {
-  setStatus("syncing");
-  try {
-    const remote = await pullCollection();
-    const remoteState = remote ? sanitize(remote.state) : null;
-    const action = firstSyncAction(getState(), remoteState);
-    if (action === "upload") return push();
-    if (action === "same" || action === "download") {
-      apply(remote!, remoteState!);
-      return setStatus("ok");
-    }
-    const choice = await askWhich(getState(), remoteState!);
-    if (choice === "remote") {
-      apply(remote!, remoteState!);
-      setStatus("ok");
-    } else await push();
-  } catch (err) {
-    failed(err);
-  }
 }
 
 /**
@@ -217,32 +287,8 @@ async function switchUser() {
   await syncNow();
 }
 
-/** Při spuštění a návratu do aplikace: převezme novější verzi z jiného zařízení. */
-export async function syncNow() {
-  if (!currentSession()) return;
-  setStatus("syncing");
-  try {
-    const remote = await pullCollection();
-    if (!remote || sameTime(remote.updatedAt, meta.syncedAt)) {
-      // cloud se od posledně nezměnil: stačí odeslat, co se změnilo tady
-      if (meta.dirty || !remote) return push();
-      return setStatus("ok");
-    }
-    const remoteState = sanitize(remote.state);
-    if (!meta.dirty || firstSyncAction(getState(), remoteState) === "same") {
-      apply(remote, remoteState);
-      return setStatus("ok");
-    }
-    // změnilo se na obou místech
-    const choice = await askWhich(getState(), remoteState);
-    if (choice === "remote") {
-      apply(remote, remoteState);
-      setStatus("ok");
-    } else await push();
-  } catch (err) {
-    failed(err);
-  }
-}
+/** Při přihlášení, spuštění a návratu do aplikace: převezme novější verzi z jiného zařízení. */
+export const syncNow = () => run(true);
 
 /**
  * Před odhlášením: hned odešle neodeslané změny. Vrátí false, když se to nepovedlo
@@ -250,33 +296,39 @@ export async function syncNow() {
  */
 export async function flushSync(): Promise<boolean> {
   clearTimeout(pushTimer);
-  if (meta.dirty) await push();
+  // podruhé kvůli změně, která přišla během rozběhnutého odesílání
+  for (let i = 0; i < 2 && meta.dirty; i++) await push();
+  clearTimeout(pushTimer);
   return !meta.dirty;
 }
 
 /** Spustí synchronizaci (jednou při startu aplikace). */
 export function initSync() {
   if (!cloudEnabled()) return;
-  subscribe(() => {
-    if (applying || !currentSession()) return;
-    if (!meta.dirty) {
-      meta.dirty = true;
-      saveMeta();
-    }
+  subscribe((external) => {
+    if (applying) return;
+    changes++;
+    // změnu z jiného okna odešle to okno
+    if (external || !currentSession()) return;
+    unsent = true;
+    refreshMeta();
+    saveMeta();
     schedulePush();
   });
+  const start = (userId: string) => (meta.owner && meta.owner !== userId ? switchUser() : syncNow());
   // reaguje jen na přihlášení jiného účtu / odhlášení (ne na obnovení tokenu či změnu hesla)
   let knownUser = currentSession()?.userId ?? null;
   onSessionChange((s) => {
     if ((s?.userId ?? null) === knownUser) return;
     knownUser = s?.userId ?? null;
+    epoch++;
+    running = null;
+    refreshMeta();
     if (!s) {
       // odhlášení: sbírka zůstane schovaná v prohlížeči (patří dál odhlášenému hráči)
       clearTimeout(pushTimer);
       setStatus("off");
-    } else if (meta.owner === s.userId) syncNow();
-    else if (meta.owner) switchUser();
-    else firstSync();
+    } else start(s.userId);
   });
   document.addEventListener("visibilitychange", () => {
     if (!currentSession()) return;
@@ -291,5 +343,6 @@ export function initSync() {
   window.addEventListener("online", () => {
     if (currentSession() && meta.dirty) push();
   });
-  if (currentSession()) syncNow();
+  const user = currentSession();
+  if (user) start(user.userId);
 }

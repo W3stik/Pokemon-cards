@@ -164,7 +164,7 @@ async function staleWhileRevalidate(event) {
 }
 
 // Stránka aplikace: přednostně ze sítě (kvůli nové verzi), ale nejdéle pár sekund,
-// pak uložená verze. Síťová odpověď mezitím obnoví mezipaměť.
+// pak uložená verze.
 async function navigation(event) {
   const cache = await caches.open(APP_CACHE);
   // Stránka vždy ověřená u serveru, ne z HTTP mezipaměti prohlížeče (mohla by být stará).
@@ -172,7 +172,8 @@ async function navigation(event) {
     // Přesměrovanou odpověď (adresa bez lomítka na konci) prohlížeč pro stránku nepřijme,
     // necháme ho přejít na cílovou adresu.
     if (res.redirected) return Response.redirect(res.url, 302);
-    if (res.ok) cache.put(local("./"), res.clone());
+    // Do mezipaměti se neukládá: patří verzi, která ještě nemusí mít svoje soubory, a bez
+    // připojení by zůstala prázdná. Novou stránku uloží až instalace nové verze i se soubory.
     return res;
   });
   event.waitUntil(network.catch(() => undefined));

@@ -16,7 +16,10 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 export function loadSets(): Promise<SetInfo[]> {
-  setsPromise ??= getJson<SetInfo[]>("sets.json");
+  setsPromise ??= getJson<SetInfo[]>("sets.json").catch((err) => {
+    setsPromise = null; // „Zkusit znovu“ se musí zeptat znovu
+    throw err;
+  });
   return setsPromise;
 }
 

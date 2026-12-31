@@ -18,7 +18,9 @@ function serviceWorkerBuild(): Plugin {
       const assets = Object.keys(bundle)
         .filter((name) => !name.endsWith(".html"))
         .sort();
-      const version = createHash("sha256").update(source).update(assets.join("\n")).digest("hex").slice(0, 10);
+      // i samotná stránka: service worker ji ukládá jen při instalaci nové verze
+      const page = await readFile(join(options.dir ?? "dist", "index.html"), "utf8");
+      const version = createHash("sha256").update(source).update(page).update(assets.join("\n")).digest("hex").slice(0, 10);
       const line = /^const BUILD = .*;$/m;
       if (!line.test(source)) throw new Error("public/sw.js: chybí řádek `const BUILD = …;`");
       await writeFile(file, source.replace(line, `const BUILD = ${JSON.stringify({ version, assets })};`));

@@ -91,15 +91,25 @@ describe("účet jménem a heslem", () => {
     expect(JSON.parse(update.body)).toEqual({ password: "nove1234" });
   });
 
-  it("uložení sbírky jde jako upsert vlastního záznamu", async () => {
+  it("první uložení založí záznam, další projde jen proti známé verzi", async () => {
     fetchMock.mockResolvedValueOnce(json(200, token));
     await cloud.signIn("pepa", "tajne123");
     fetchMock.mockResolvedValueOnce(json(201, null));
-    await cloud.pushCollection({ packs: {} }, "2026-10-22T10:00:00.000Z");
+    expect(await cloud.pushCollection({ packs: {} }, "2026-10-22T10:00:00.000Z", null)).toBe(true);
     const [url, init] = fetchMock.mock.calls[1];
-    expect(url).toBe("https://test.supabase.co/rest/v1/collections?on_conflict=user_id");
-    expect(init.headers.Prefer).toContain("resolution=merge-duplicates");
+    expect(url).toBe("https://test.supabase.co/rest/v1/collections");
+    expect(init.headers.Prefer).not.toContain("merge-duplicates");
     expect(JSON.parse(init.body)).toEqual({ user_id: "u-1", state: { packs: {} }, updated_at: "2026-10-22T10:00:00.000Z" });
+
+    fetchMock.mockResolvedValueOnce(json(409, { code: "23505" }));
+    expect(await cloud.pushCollection({}, "2026-10-22T11:00:00.000Z", null)).toBe(false);
+    fetchMock.mockResolvedValueOnce(json(200, []));
+    expect(await cloud.pushCollection({}, "2026-10-22T11:00:00.000Z", "2026-10-22T10:00:00+00:00")).toBe(false);
+    const [patchUrl, patch] = fetchMock.mock.calls[3];
+    expect(patch.method).toBe("PATCH");
+    expect(new URL(patchUrl).searchParams.get("updated_at")).toBe("eq.2026-10-22T10:00:00+00:00");
+    fetchMock.mockResolvedValueOnce(json(200, [{}]));
+    expect(await cloud.pushCollection({}, "2026-10-22T11:00:00.000Z", "2026-10-22T10:00:00+00:00")).toBe(true);
   });
 
   it("bez připojení je chyba offline", async () => {

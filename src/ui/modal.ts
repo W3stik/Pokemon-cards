@@ -7,9 +7,10 @@ import { icon } from "./icons";
  * Otevře modální okno; zavírá se tlačítkem, klikem mimo obsah, klávesou Esc,
  * tlačítkem Zpět (zavře jen okno, ne obrazovku) a při přechodu na jinou obrazovku
  * (jinak by zůstalo viset přes ni). Tab přepíná jen mezi prvky okna.
+ * `onclose` se zavolá při každém zavření.
  * `style` = barvy sady (setStyle v theme.ts) spolu s třídou `themed`.
  */
-export function openModal(content: Node, extraClass = "", style?: string): () => void {
+export function openModal(content: Node, extraClass = "", style?: string, onclose?: () => void): () => void {
   const previous = document.activeElement as HTMLElement | null;
   const closeBtn = h("button", { class: "btn btn--icon modal__close", "aria-label": t.common.close }, icon("close"));
   const box = h("div", { class: `modal__box ${extraClass}`, role: "dialog", "aria-modal": "true", style }, closeBtn, content);
@@ -25,6 +26,7 @@ export function openModal(content: Node, extraClass = "", style?: string): () =>
     window.removeEventListener("hashchange", close);
     setTimeout(() => overlay.remove(), 180);
     previous?.focus?.();
+    onclose?.();
     return true;
   };
   // Zpět zavře okno samo; při jiném zavření se záznam z historie odebere.

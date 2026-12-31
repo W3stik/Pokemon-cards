@@ -287,7 +287,7 @@ function freshPrints(setId: string, prints: Owned[]): Set<Owned> {
 
 /** Lišta hledání při posunu dolů ustoupí kartám, při posunu nahoru se vrátí (jen na telefonu). */
 function yieldOnScroll(root: HTMLElement, bar: HTMLElement) {
-  let last = window.scrollY;
+  let last = 0; // obrazovka začíná nahoře; čtení scrollY by tu vynutilo rozvržení celé mřížky
   const onScroll = () => {
     if (!root.isConnected) return window.removeEventListener("scroll", onScroll);
     const y = window.scrollY;

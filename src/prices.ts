@@ -44,10 +44,9 @@ let bundled: Promise<Map<string, PriceMap>> | null = null;
 /** Ceny přibalené k aplikaci, rozdělené podle sady. */
 function loadBundled(): Promise<Map<string, PriceMap>> {
   bundled ??= fetch(`${import.meta.env.BASE_URL}data/prices.json`)
-    .then((res) => (res.ok ? (res.json() as Promise<BundledFile>) : null))
+    .then((res) => (res.ok ? (res.json() as Promise<BundledFile>) : Promise.reject(new Error(`HTTP ${res.status}`))))
     .then((file) => {
       const bySet = new Map<string, PriceMap>();
-      if (!file) return bySet;
       for (const [id, price] of Object.entries(file.cards)) {
         const setId = id.slice(0, id.lastIndexOf("-"));
         const map = bySet.get(setId) ?? {};
@@ -56,7 +55,10 @@ function loadBundled(): Promise<Map<string, PriceMap>> {
       }
       return bySet;
     })
-    .catch(() => new Map());
+    .catch(() => {
+      bundled = null; // příští obrazovka ceny zkusí stáhnout znovu
+      return new Map();
+    });
   return bundled;
 }
 

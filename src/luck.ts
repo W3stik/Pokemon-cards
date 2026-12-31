@@ -22,17 +22,26 @@ export function luckRows(state: GameState, sets: SetInfo[], cards: Map<string, C
     if (!r) rows.set(rarity, (r = { rarity, actual: 0, expected: 0 }));
     return r;
   };
+  // počty karet podle sady a rarity jedním průchodem
+  const pools = new Map<string, Map<string, number>>();
+  for (const c of cards.values()) {
+    const id = setOfCard(c.id, sets)?.id;
+    if (!id) continue;
+    if (!pools.has(id)) pools.set(id, new Map());
+    const pool = pools.get(id)!;
+    pool.set(c.rarity, (pool.get(c.rarity) ?? 0) + 1);
+  }
   for (const set of sets) {
     if (setFilter && set.id !== setFilter) continue;
     const packs = state.opened[set.id] ?? 0;
     if (!packs) continue;
-    const pool = new Map<string, number>();
-    for (const c of cards.values()) if (setOfCard(c.id, sets)?.id === set.id) pool.set(c.rarity, (pool.get(c.rarity) ?? 0) + 1);
-    for (const [rarity, perPack] of expectedPerPack(packProfile(set.id), pool)) {
+    for (const [rarity, perPack] of expectedPerPack(packProfile(set.id), pools.get(set.id) ?? new Map())) {
       if (rarityInfo(rarity).rank >= LUCK_MIN_RANK) row(rarity).expected += perPack * packs;
     }
   }
   for (const [key, n] of Object.entries(pulledCounts(state))) {
+    // očekávání počítá jen normální provedení (Holo Rare v Evolutions padá i jako reverse)
+    if (!key.endsWith("|normal")) continue;
     const card = cards.get(key.slice(0, key.lastIndexOf("|")));
     if (!card || rarityInfo(card.rarity).rank < LUCK_MIN_RANK) continue;
     if (setFilter && setOfCard(card.id, sets)?.id !== setFilter) continue;

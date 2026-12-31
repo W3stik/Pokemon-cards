@@ -81,8 +81,13 @@ async function fakeSupabase(route) {
   if (pathname.endsWith("/auth/v1/logout")) return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*" } });
   if (pathname.endsWith("/rest/v1/collections")) {
     if (req.method() === "GET") return json(200, fakeRows.has(user) ? [fakeRows.get(user)] : []);
-    fakeRows.set(body.user_id, { state: asJsonb(body.state), updated_at: body.updated_at.replace("Z", "+00:00") });
-    fakePushes.push(body.user_id);
+    const row = fakeRows.get(user);
+    if (req.method() === "POST" && row) return json(409, { code: "23505", message: "duplicate key value violates unique constraint" });
+    // podmíněný zápis: jen když je v „databázi“ pořád verze z filtru
+    if (req.method() === "PATCH" && (!row || Date.parse(row.updated_at) !== Date.parse(searchParams.get("updated_at").slice(3)))) return json(200, []);
+    fakeRows.set(user, { state: asJsonb(body.state), updated_at: body.updated_at.replace("Z", "+00:00") });
+    fakePushes.push(user);
+    if (req.method() === "PATCH") return json(200, [{ updated_at: body.updated_at }]);
     return route.fulfill({ status: 201, body: "", headers: { "Access-Control-Allow-Origin": "*" } });
   }
   return json(404, { message: "not faked: " + pathname });
