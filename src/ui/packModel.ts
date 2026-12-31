@@ -848,7 +848,16 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
   el.addEventListener("pointercancel", release);
 
   // --- Vykreslování ---------------------------------------------------------
+  // Rozměry se čtou jen po změně velikosti: měření v každém snímku si vynucovalo rozvržení stránky.
+  // Při trhání a vyjíždění karet zůstává i rozlišení (nové plátno by uprostřed animace škublo).
+  let measure = true;
+  let over = 1;
+  const sizes = new ResizeObserver(() => (measure = true));
+  sizes.observe(canvas);
   const resize = () => {
+    if (!measure || (tearStart && canvas.width > 1)) return;
+    measure = false;
+    over = canvas.clientHeight / Math.max(1, el.clientHeight);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
     const hgt = Math.max(1, Math.round(canvas.clientHeight * dpr));
@@ -905,6 +914,7 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
   const destroy = () => {
     destroyed = true;
     cancelAnimationFrame(frame);
+    sizes.disconnect();
     window.removeEventListener("deviceorientation", onOrientation);
     // Uvolnit grafickou paměť hned, ne až po úklidu prohlížeče.
     gl.getExtension("WEBGL_lose_context")?.loseContext();
@@ -974,7 +984,6 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
     const fov = 30 * DEG;
     // vzdálenost kamery: obal zabírá 84 % obdélníku balíčku (el); plátno je větší
     // (přesah pro odlétající pruh), proto se zorné pole zvětší stejným poměrem
-    const over = canvas.clientHeight / Math.max(1, el.clientHeight);
     const fit = over * Math.max(0.5 / PACK_SHARE, (ratio * 0.5) / (PACK_SHARE * aspect));
     const dist = fit / Math.tan(fov / 2) + BULGE;
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -1107,6 +1116,7 @@ export function createPackModel(set: SetInfo, opts: Options): PackModel | null {
       hint = next.hint ?? 0;
       onTear = next.onTear;
       tearStart = dropStart = 0;
+      measure = true;
       tearDone = dropDone = null;
       cut = shownCut = lift = lean = idle = cutAtTear = 0;
       arrives = next.arrive ?? false;

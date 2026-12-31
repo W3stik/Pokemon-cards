@@ -298,7 +298,7 @@ async function energy() {
     const pack = { cards: ["base1-50", "base1-51", "base1-97", "base1-98", "base1-4"].map((id) => ({ id, variant: "normal" })) };
     localStorage.setItem("pokemon-packs:session", JSON.stringify({ accessToken: "tok-energy", refreshToken: "ref-energy", userId: "energy", username: "energy", expiresAt: Date.now() / 1000 + 9e6 }));
     localStorage.setItem("pokemon-packs:cloud-sync", JSON.stringify({ syncedAt: null, dirty: true, owner: "energy" }));
-    localStorage.setItem("pokemon-packs:state:v1", JSON.stringify({ version: 1, packs: { base1: 1 }, collection: {}, sealed: { base1: [pack] } }));
+    localStorage.setItem("pokemon-packs:state:v1", JSON.stringify({ version: 1, packs: { base1: 1, sv8: 1 }, collection: {}, sealed: { base1: [pack] } }));
     // která karta byla nahoře, v pořadí za sebou
     window.tops = [];
     new MutationObserver(() => {
@@ -307,13 +307,19 @@ async function energy() {
       if (top >= 0 && window.tops.at(-1) !== top) window.tops.push(top);
     }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
   });
-  await page.goto(url + "#/open/base1");
-  await page.waitForSelector(".packgl canvas, .pack3d--big");
-  await page.keyboard.press("Enter");
-  const moved = await page.waitForFunction(() => window.tops.at(-1) === 0, null, { timeout: 15000 }).then(() => true, () => false);
-  check(moved && (await page.evaluate(() => window.tops[0])) === 2, "energie se po otevření přeloží zezadu dopředu");
-  await page.waitForFunction(() => /Energy/.test(document.querySelector(".stage [role=status]")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
-  check(/Energy/.test((await page.locator(".stage [role=status]").first().textContent()) ?? ""), "první karta na řadě je energie");
+  for (const [set, behind] of [["base1", 2], ["sv8", 1]]) {
+    await page.goto(url + `#/open/${set}`);
+    await page.evaluate(() => (window.tops.length = 0));
+    await page.waitForSelector(".packgl canvas, .pack3d--big");
+    await page.keyboard.press("Enter");
+    const moved = await page.waitForFunction(() => window.tops.at(-1) === 0, null, { timeout: 15000 }).then(() => true, () => false);
+    check(moved && (await page.evaluate(() => window.tops[0])) === behind, `${set}: energie se po otevření přeloží zezadu dopředu`);
+    await page.waitForFunction(() => /Energy/.test(document.querySelector(".stage [role=status]")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
+    check(/Energy/.test((await page.locator(".stage [role=status]").first().textContent()) ?? ""), `${set}: první karta na řadě je energie`);
+  }
+  await page.screenshot({ path: join(SHOTS, "4e-energy.png") });
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("pokemon-packs:state:v1")));
+  check(saved.opened.sv8 === 1 && !JSON.stringify(saved).match(/"(sve|mee)-/), "energie navíc se do sbírky ani historie nezapíše");
   await page.context().close();
 }
 
@@ -497,6 +503,8 @@ try {
   check((await page.locator(".pile__pack").count()) === 0, "obal po vytažení karet zmizí");
   check((await page.locator(".pile-value").textContent()).startsWith("Hodnota"), "nahoře je hodnota odhalených karet");
   check(await noHorizontalScroll(), "otevírání nepřetéká do šířky");
+  // energie se nejdřív přeloží zezadu dopředu, do té doby se s kartami nedá hýbat
+  await page.waitForFunction(() => /Energy/.test(document.querySelector(".stage [role=status]")?.textContent ?? ""), null, { timeout: 5000 });
   // podržení horní karty ji otevře ve 3D, Esc vrátí
   {
     const b = await page.locator(".pile").boundingBox();
@@ -540,7 +548,7 @@ try {
     pack: JSON.parse(localStorage.getItem("pokemon-packs:state:v1")).history[0].cards.map((c) => `${c.id}|${c.variant}`),
     summary: [...document.querySelectorAll(".summary [data-key]")].map((e) => e.dataset.key),
   }));
-  check(shown.pack.length === pile.length && [...new Set(shown.pack)].sort().join() === shown.summary.sort().join(), "přehled ukazuje všechny karty balíčku");
+  check(shown.pack.length === pile.length - 1 && [...new Set(shown.pack)].sort().join() === shown.summary.sort().join(), "přehled ukazuje všechny karty balíčku");
   /** Skóre přehledu a kolik různých karet je opravdu ve sbírce (hráč zatím otevřel jen tuhle sadu). */
   const written = () =>
     page.evaluate(() => {

@@ -206,9 +206,11 @@ body:has(.night:not(.night--off)) .topbar {
   transition: transform 0.34s var(--ease-spring);
 }
 
-/* Karty hlouběji v balíku nejsou vidět: nekreslí se, šetří to vrstvy a grafickou paměť. */
+/* Karty hlouběji v balíku nejsou vidět: nekreslí se, šetří to vrstvy a grafickou paměť,
+   a obsah se ani nerozvrhuje (stavba balíku jinak škubla uprostřed otevírání). */
 .pile__item.is-deep {
   visibility: hidden;
+  content-visibility: hidden;
 }
 
 /* Karta pod horní je v jejím stínu, rozsvítí se, když přijde na řadu. */

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { expectedPerPack, PACKS, oddsTable, packProfile, packSize, rarityInfo, RARITIES } from "./odds";
+import { drawLooseEnergy, hasLooseEnergy, isLooseEnergy, LOOSE_ENERGIES } from "./energy";
 import { byRarity, energyFirst, fromSealed, hintLevel, isGodPack, isPlainEnergy, openPack, toSealed } from "./pack";
 import { getState, nextSealed, pickFromShelf, recordOpening, resetState, setShelf } from "./store";
 import type { Card, SetInfo } from "./types";
@@ -30,6 +31,16 @@ describe("energie v balíčku", () => {
       expect(sorted.slice(2)).toEqual(pack.filter((c) => !isPlainEnergy(c)));
       expect(sorted.at(-1)).toBe(pack.at(-1));
     }
+  });
+
+  it("energii navíc mají desetikaretní balíčky od Sword & Shield a není v žádné sadě", () => {
+    const without = sets.filter((set) => !hasLooseEnergy(set.id)).map((set) => set.id);
+    expect(without.sort()).toEqual(["base1", "cel25", "me55", "xy12"]);
+    expect(drawLooseEnergy("base1")).toBeNull();
+    expect(new Set(Array.from({ length: 8 }, (_, i) => drawLooseEnergy("sv8", () => i / 8)))).toEqual(new Set(LOOSE_ENERGIES.sve));
+    expect(drawLooseEnergy("me6", () => 0)).toBe(LOOSE_ENERGIES.mee[0]);
+    for (const card of Object.values(LOOSE_ENERGIES).flat()) expect(isPlainEnergy({ card })).toBe(true);
+    for (const set of sets) expect(cardsOf(set.id).some(isLooseEnergy), set.id).toBe(false);
   });
 
   it("vzácná a speciální energie zůstává na svém místě", () => {

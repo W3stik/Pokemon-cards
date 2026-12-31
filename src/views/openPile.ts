@@ -5,6 +5,7 @@
 // horní karty prosvítá barva rarity karty pod ní a efekty (src/ui/reveal.ts) přijdou, když se
 // dostane nahoru – od úrovně 2 po krátkém nabití, které jde klepnutím přeskočit.
 import { setIdOfCard } from "../data";
+import { isLooseEnergy } from "../energy";
 import { t } from "../i18n";
 import { rarityInfo, VARIANT_LABEL } from "../odds";
 import { isGodPack, isPlainEnergy } from "../pack";
@@ -114,12 +115,15 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
         info.hit ? h("span", { class: "pile__rarity" }, rarityMark(pulled.card.rarity), pulled.card.rarity) : null,
         pulled.variant !== "normal" ? h("span", null, VARIANT_LABEL[pulled.variant]) : null,
         isNew ? h("b", null, t.kit.fresh) : null,
+        isLooseEnergy(pulled.card) ? h("span", null, t.open.looseEnergy) : null,
       ),
     );
     // závoj je uvnitř karty, aby se nakláněl s ní
     if (info.hit && tiers[i] >= 2 && !reduced) item.querySelector(".pcard__inner")!.append(veil(info.color, tiers[i]));
     // karty hlouběji v balíku se nekreslí, obrázek ale musí být připravený
-    item.querySelector("img")?.decode().catch(() => undefined);
+    const img = item.querySelector("img")!;
+    img.loading = "eager";
+    img.decode().catch(() => undefined);
     stack.append(item);
     return item;
   });
@@ -480,6 +484,7 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
       const timing = { duration: ENERGY_MS, fill: "both" as const };
       const runs = moving.map((item, i) => {
         item.classList.remove("is-deep");
+        item.classList.add("is-pulled");
         const back = -48 - (i + 1) * 4;
         const front = 24 - i * 4;
         return item.animate(
@@ -499,6 +504,7 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
       settleEnergy = () => {
         settleEnergy = null;
         energyBehind = false;
+        moving.forEach((item) => item.classList.remove("is-pulled"));
         layout();
         runs.forEach((a) => a.cancel());
         if (!ended) sfxFlip();

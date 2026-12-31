@@ -99,6 +99,7 @@ export const en: Messages = {
     packHint: "Swipe across the top edge, or tap. Drag elsewhere to turn the pack.",
     quickOpen: "Open without animation",
     openAll: (count) => `Open all (${count})`,
+    looseEnergy: "Energy doesn’t count towards the album",
     pileHint: "Tap a card or flick it aside. Hold it to take a closer look.",
     packValue: "Value",
     skip: "Skip to summary",

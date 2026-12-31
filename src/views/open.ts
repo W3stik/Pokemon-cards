@@ -1,6 +1,7 @@
 // Otevírání balíčků: výběr sady, 3D balíček a jeho roztržení, pak balík karet
 // (openPile.ts) a přehled (openSummary.ts). Přehrávání god packu ze Síně slávy.
 import { loadCards, loadPools, loadSets, setIdOfCard } from "../data";
+import { drawLooseEnergy } from "../energy";
 import { t } from "../i18n";
 import { packProfile, rarityInfo } from "../odds";
 import { energyFirst, fromSealed, hintLevel, isGodPack, openPack } from "../pack";
@@ -122,6 +123,8 @@ class OpeningStage {
   private night = h("div", { class: "night" });
   /** Obsah dalšího balíčku, vylosovaný dopředu, aby se obrázky karet stáhly ještě před roztržením. */
   private pending: PulledCard[] | null = null;
+  /** Základní energie navíc pro další balíček (jen na ukázku, do sbírky nejde). */
+  private energy: Card | null = null;
   /** 3D model balíčku (WebGL) – jeden pro celou obrazovku; null = WebGL není, undefined = zatím nezkoušeno. */
   private model: PackModel | null | undefined = undefined;
   /** Světlo z trhliny právě otevíraného balíčku. */
@@ -265,8 +268,9 @@ class OpeningStage {
       return;
     }
     if (this.pending || this.left() === 0) return;
+    this.energy = drawLooseEnergy(this.set.id);
     this.pending = this.sealedCards() ?? openPack(packProfile(this.set.id), this.pools);
-    preload([...this.pending.map((c) => c.card.img), CARD_BACK_URL]);
+    preload([...this.pending.map((c) => c.card.img), CARD_BACK_URL, ...(this.energy ? [this.energy.img] : [])]);
   }
 
   private draw(): { cards: PulledCard[]; fresh: Set<string> } {
@@ -314,14 +318,16 @@ class OpeningStage {
   }
 
   private reveal(drawn: PulledCard[], fresh: Set<string>, model?: PackModel, light?: PackLight) {
-    const cards = energyFirst(drawn);
+    // god pack energii navíc nemá: jen samé vzácné karty
+    const energy = this.energy && !isGodPack(drawn) ? [{ card: this.energy, variant: "normal" as const }] : [];
+    const cards = energyFirst([...drawn, ...energy]);
     showPile(
       {
         stage: this.stage,
         controls: this.controls,
         setKeys: (fn) => (this.keys = fn),
         // karty z balíku přejedou na svá místa v přehledu
-        done: () => void this.summary(cards, fresh, gatherPile(this.stage, cards)),
+        done: () => void this.summary(drawn, fresh, gatherPile(this.stage, cards)),
         value: this.value,
         pack: model && { el: model.el, ratio: packRatio(this.set.id), drop: () => model.drop(), light },
       },

@@ -231,10 +231,21 @@ export function sanitize(raw: unknown): GameState {
 /** Když se uložení nepovede (plné úložiště), platí dál stav v paměti a z úložiště se nečte. */
 let storageBroken = false;
 
-function readStored(): GameState | null {
+/** Text v úložišti, kterému odpovídá `state` v paměti. */
+let storedRaw: string | null = null;
+
+/**
+ * Stav z úložiště. Když se od posledního čtení nebo uložení nezměnil, stačí ten v paměti: načíst a
+ * zkontrolovat velkou sbírku trvá na telefonu přes 100 ms a při roztržení balíčku to bylo vidět.
+ */
+function readStored(current?: GameState): GameState | null {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw === null ? null : sanitize(JSON.parse(raw));
+    if (raw === null) return null;
+    if (current && raw === storedRaw) return current;
+    const next = sanitize(JSON.parse(raw));
+    storedRaw = raw;
+    return next;
   } catch {
     return null;
   }
@@ -246,7 +257,9 @@ const notify = (external = false) => listeners.forEach((fn) => fn(external));
 
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    const raw = JSON.stringify(state);
+    localStorage.setItem(KEY, raw);
+    storedRaw = raw;
     storageBroken = false;
   } catch {
     // Plné nebo zakázané úložiště: hra běží dál, jen se stav neuloží.
@@ -261,7 +274,7 @@ function save() {
  * Když `fn` vyhodí chybu (musí to být dřív, než něco změní), nic se neuloží.
  */
 function mutate<T>(fn: (s: GameState) => T): T {
-  if (!storageBroken) state = readStored() ?? state;
+  if (!storageBroken) state = readStored(state) ?? state;
   const result = fn(state);
   // karta, kterou hráč už nemá, zmizí i z vitríny
   if (state.showcase.some((c) => !isOwned(state, c))) state.showcase = state.showcase.filter((c) => isOwned(state, c));
