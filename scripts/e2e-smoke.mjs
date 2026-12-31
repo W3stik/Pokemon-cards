@@ -269,10 +269,11 @@ async function navigation() {
   check(await visible(".packgl, .pack3d--big", ".stage__hint", ".stage__controls .btn"), "na šířku se balíček i tlačítka vejdou nad dolní lištu");
 
   // balíčky došly: obchod ukáže stejnou sadu a nejnovější zůstane v seznamu
+  // (sbírka je pevná: z náhodného balíčku mohla padnout sv8-2, kterou má níž chtít směna)
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => {
     const key = "pokemon-packs:state:v1";
-    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), packs: {}, sealed: {} }));
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), packs: {}, sealed: {}, collection: { "sv8-1|normal": 5 } }));
   });
   await page.reload();
   await page.getByRole("link", { name: "Vzít další v obchodě" }).click();
