@@ -83,7 +83,9 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
   const value = ctx.value ?? h("div", { class: "pile-value" });
   value.replaceChildren(h("span", null, t.open.packValue), valueAmount);
   value.classList.remove("hidden");
-  stage.append(h("div", { class: "stage__ambient" }), pile, counter, hint);
+  // čtečka: co právě přišlo nahoru (vzácná karta až po odhalení)
+  const spoken = h("p", { class: "visually-hidden", role: "status" });
+  stage.append(h("div", { class: "stage__ambient" }), pile, counter, hint, spoken);
   if (!ctx.value) stage.prepend(value);
 
   const n = cards.length;
@@ -220,6 +222,9 @@ export function showPile(ctx: PileContext, cards: PulledCard[], fresh: Set<strin
     const count = () => {
       shown = i;
       updateValue(true);
+      const { card, variant } = cards[i];
+      const isNew = fresh.has(collectionKey(card.id, variant));
+      spoken.textContent = [card.name, card.rarity, variant !== "normal" && VARIANT_LABEL[variant], isNew && t.kit.fresh].filter(Boolean).join(", ");
     };
     if (!infos[i].hit) {
       count();

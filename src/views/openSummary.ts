@@ -273,7 +273,7 @@ export function showSummary(ctx: SummaryContext, opened: Opened): Promise<void> 
       ? h("button", { class: "btn btn--primary", onclick: next }, t.summary.replayAgain)
       : ctx.left() > 0
         ? openButton({ label: t.kit.openNext, note: t.kit.left(ctx.left()), onopen: next }).el
-        : h("a", { class: "btn btn--primary", href: "#/shop" }, t.summary.getMorePacks),
+        : h("a", { class: "btn btn--primary", href: `#/shop/${ctx.set.id}` }, t.summary.getMorePacks),
     ctx.replay
       ? h("a", { class: "btn", href: "#/stats" }, t.common.backToHall)
       : h("a", { class: "btn", href: `#/album/${ctx.set.id}` }, t.common.toAlbum),

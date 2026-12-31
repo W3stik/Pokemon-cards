@@ -349,7 +349,7 @@ async function arrive(root: HTMLElement, card: Card, set: SetInfo) {
       { class: "arrival__text" },
       title,
       h("div", { class: "arrival__score" }, score(owned.size, set.total), map.el),
-      h("div", { class: "row" }, h("a", { class: "btn btn--primary", href: `#/album/${set.id}` }, t.common.toAlbum), h("a", { class: "btn", href: "#/showcase" }, t.showcase.title)),
+      h("div", { class: "row" }, h("a", { class: "btn btn--primary", href: `#/album/${set.id}`, "data-back": "" }, t.common.toAlbum), h("a", { class: "btn", href: "#/showcase" }, t.showcase.title)),
     ),
   );
   enableFoil(face, card, "normal");

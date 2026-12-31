@@ -180,7 +180,7 @@ class OpeningStage {
         emptyState(
           "packs",
           t.open.soldOut,
-          h("a", { class: "btn btn--primary", href: "#/shop" }, t.open.getMore),
+          h("a", { class: "btn btn--primary", href: `#/shop/${this.set.id}` }, t.open.getMore),
           h("a", { class: "btn", href: `#/album/${this.set.id}` }, t.common.toAlbum),
         ),
       );

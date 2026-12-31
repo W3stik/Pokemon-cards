@@ -167,17 +167,19 @@ function setRow(set: SetInfo, owned: number, show: (set: SetInfo) => void): { el
   return { el, refresh };
 }
 
-export async function renderShop(root: HTMLElement) {
+/** `setId` = sada, jejíž nabídka se má ukázat (`#/shop/:setId`, z otevírání, když balíčky dojdou). */
+export async function renderShop(root: HTMLElement, setId?: string) {
   const sets = await loadSets();
   const packs = getState().packs;
   const counts = ownedCounts(sets);
   const refreshers = new Set<Refresh>();
   const [newest, ...rest] = sets; // sady jsou od nejnovější
 
-  // Nabídka: na telefonu vždy nejnovější sada, na počítači ta, kterou hráč v seznamu vybral.
+  // Nabídka: na telefonu nejnovější sada (nebo ta z adresy), na počítači ta, kterou hráč v seznamu vybral.
   const panel = h("div", { class: "shop__offer" });
   let current: Refresh | undefined;
-  let shown = newest;
+  const asked = sets.find((s) => s.id === setId) ?? newest;
+  let shown = asked;
   const showOffer = (set: SetInfo) => {
     const next = offer(set, counts.get(set.id) ?? 0);
     if (current) refreshers.delete(current);
@@ -193,9 +195,9 @@ export async function renderShop(root: HTMLElement) {
     refreshers.add(refresh);
     openModal(el, "modal__box--offer themed", setStyle(set.id));
   };
-  showOffer(newest);
+  showOffer(asked);
 
-  // Na počítači je v seznamu i nejnovější sada, aby se k ní dalo vrátit; na telefonu je nahoře.
+  // Na počítači je v seznamu i nejnovější sada, aby se k ní dalo vrátit; na telefonu jen, když není nahoře.
   const row = (set: SetInfo) => {
     const { el, refresh } = setRow(set, counts.get(set.id) ?? 0, show);
     refreshers.add(refresh);
@@ -204,6 +206,7 @@ export async function renderShop(root: HTMLElement) {
     return el;
   };
   root.classList.add("shop");
+  root.classList.toggle("shop--asked", asked !== newest);
   root.append(
     h("h1", { class: "visually-hidden" }, t.shop.title),
     panel,

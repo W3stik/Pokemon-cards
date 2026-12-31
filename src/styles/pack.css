@@ -369,7 +369,7 @@
 .packgl {
   position: relative;
   /* na nízkém displeji menší: tlačítka pod balíčkem nesmí skončit za dolní lištou */
-  width: max(150px, min(76vw, 330px, (100dvh - var(--topbar-h) - var(--tabbar-h) - 236px) * 0.62));
+  width: max(110px, min(76vw, 330px, (100dvh - var(--topbar-h) - var(--tabbar-h) - 236px) * 0.62));
   aspect-ratio: 0.62;
   cursor: grab;
   touch-action: none;

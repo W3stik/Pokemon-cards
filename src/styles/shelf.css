@@ -115,7 +115,7 @@ h1 + h2:has(+ .own-list) {
   --gap: 10px;
   --chrome: 264px;
   --pack-w: max(
-    54px,
+    44px,
     min(
       (100vw - var(--side) - 2 * var(--gutter) - (var(--cols) - 1) * var(--gap)) / var(--cols),
       (100dvh - var(--topbar-h) - var(--tabbar-h) - var(--chrome)) / var(--rows) * 0.547

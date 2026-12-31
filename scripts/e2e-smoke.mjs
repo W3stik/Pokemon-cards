@@ -192,6 +192,83 @@ async function masterSet() {
   await page.context().close();
 }
 
+/** Návrat na místo v seznamu, nabídka stejné sady po otevření a otevírání na malém telefonu. */
+async function navigation() {
+  const page = await openPage("cs-CZ");
+  active = page;
+  page.on("pageerror", (e) => failures.push(String(e)));
+  await page.addInitScript(() => {
+    if (localStorage.getItem("pokemon-packs:session")) return;
+    localStorage.setItem("pokemon-packs:session", JSON.stringify({ accessToken: "tok-nav", refreshToken: "ref-nav", userId: "nav", username: "nav", expiresAt: Date.now() / 1000 + 9e6 }));
+    localStorage.setItem("pokemon-packs:cloud-sync", JSON.stringify({ syncedAt: null, dirty: true, owner: "nav" }));
+    localStorage.setItem("pokemon-packs:state:v1", JSON.stringify({ version: 1, packs: { sv8: 2 }, collection: { "sv8-1|normal": 5 } }));
+  });
+  // bez ceny karta na směnu nejde
+  const prices = Object.fromEntries(Array.from({ length: 252 }, (_, i) => [`sv8-${i + 1}`, { eur: 1 }]));
+  await page.route(/data\/prices\.json/, (r) => r.fulfill({ json: { updated: new Date().toISOString(), source: "TCGdex", cards: prices } }));
+  const y = () => page.evaluate(() => Math.round(scrollY));
+  const scrolledTo = (top) => page.waitForFunction((t) => Math.abs(scrollY - t) < 30, top, { timeout: 5000 }).then(() => true, () => false);
+  const openTrade = async () => {
+    await page.locator(".set-album__grid .tile").nth(90).click();
+    await page.locator(".detail__trade").click();
+    await page.waitForSelector(".trade__side");
+  };
+  await page.goto(url + "#/album/sv8");
+  await page.locator(".set-album__grid .tile").first().waitFor();
+  await page.locator(".set-album__grid .tile").nth(90).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const place = await y();
+  await openTrade();
+  check(place > 1000 && (await y()) === 0, "směna z alba začíná nahoře");
+  await page.evaluate(() => history.back());
+  await page.waitForSelector(".set-album__grid .tile");
+  check(await scrolledTo(place), "Zpět ze směny vrátí album na stejné místo");
+  await openTrade();
+  await page.locator(".title-row__back").click();
+  await page.waitForSelector(".set-album__grid .tile");
+  check(await scrolledTo(place), "šipka zpět ze směny vrátí album na stejné místo");
+  await page.locator('.tabbar a[data-route="shop"]').click();
+  await page.waitForSelector(".offer");
+  await page.waitForTimeout(300);
+  check((await y()) === 0, "záložka otevře obrazovku nahoře");
+
+  // malý telefon: tlačítka pod balíčkem i pod kartami jsou nad dolní lištou
+  await page.setViewportSize({ width: 360, height: 640 });
+  const fits = () => page.evaluate(() => document.querySelector(".stage__controls").getBoundingClientRect().bottom <= document.querySelector(".tabbar").getBoundingClientRect().top);
+  await page.goto(url + "#/open/sv8");
+  await page.waitForSelector(".packgl canvas, .pack3d--big");
+  await page.waitForTimeout(500);
+  check(await fits(), "360 × 640: tlačítka pod balíčkem nezasahují do dolní lišty");
+  // Enter by jinak stiskl záložku, na kterou test klepl
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(".pile__item", { timeout: 15000 });
+  const spoken = await page.waitForFunction(() => document.querySelector('.stage [role="status"]')?.textContent, null, { timeout: 15000 }).then((h) => h.jsonValue(), () => "");
+  check(spoken.includes(", "), `čtečka ohlásí kartu, která přišla nahoru (${spoken})`);
+  check(await fits(), "360 × 640: tlačítka pod kartami nezasahují do dolní lišty");
+  await page.screenshot({ path: join(SHOTS, "4c-small-phone.png") });
+
+  // balíčky došly: obchod ukáže stejnou sadu a nejnovější zůstane v seznamu
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    const key = "pokemon-packs:state:v1";
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), packs: {}, sealed: {} }));
+  });
+  await page.reload();
+  await page.getByRole("link", { name: "Vzít další v obchodě" }).click();
+  await page.waitForSelector(".offer");
+  check((await page.locator(".offer h2").textContent()) === "Surging Sparks", "„Vzít další“ ukáže v obchodě stejnou sadu");
+  check(await page.locator(".set-row--newest").isVisible(), "nejnovější sada je pak v seznamu");
+  await page.screenshot({ path: join(SHOTS, "1c-shop-same-set.png") });
+
+  // lišta směny na užším počítači: tlačítka na jeden řádek
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto(url + "#/trade/sv8-2");
+  await page.waitForSelector(".trade__actions .btn");
+  check((await page.locator(".trade__actions .btn").evaluateAll((els) => els.every((el) => el.offsetHeight < 50 && el.offsetWidth > 140))), "lišta směny má na 1024 px dost široká tlačítka");
+  await page.context().close();
+}
+
 /** Stránka, se kterou test právě pracuje (při pádu se z ní uloží snímek a adresa). */
 let active = null;
 
@@ -690,6 +767,7 @@ try {
   check(Object.keys(JSON.parse(await progress())[0]).length > 0, "po novém přihlášení je sbírka zpátky");
 
   await masterSet();
+  await navigation();
 
   // Směna duplikátů a vitrína: vlastní hráč s danou sbírkou a cenami, aby byly výsledky pevné
   const tradePage = await openPage("cs-CZ");

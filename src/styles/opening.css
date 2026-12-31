@@ -6,7 +6,8 @@
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  min-height: 60vh;
+  /* na nízkém displeji menší: tlačítka pod scénou se musí vejít nad dolní lištu */
+  min-height: min(60vh, 100dvh - var(--topbar-h) - var(--tabbar-h) - 152px);
 }
 
 /* Světla a odlétající karty nesmí rozšířit stránku (vodorovný posuvník), oříznou se ale až
@@ -168,7 +169,7 @@ body:has(.night:not(.night--off)) .topbar {
 .pile {
   position: relative;
   /* na nízkém displeji menší, ať se pod ni vejde počítadlo i tlačítko */
-  width: max(150px, min(68vw, 300px, (100dvh - 410px) * 0.716));
+  width: max(110px, min(68vw, 300px, (100dvh - 410px) * 0.716));
   aspect-ratio: var(--card-ratio);
   margin-top: 8px;
   perspective: 1100px;
@@ -349,5 +350,21 @@ body:has(.night:not(.night--off)) .topbar {
   .stage__controls .btn {
     padding-inline: 12px;
     font-size: 0.9375rem;
+  }
+}
+
+@media (max-width: 340px) {
+  .stage__controls {
+    flex-wrap: nowrap;
+  }
+
+  .stage__controls .btn {
+    padding-inline: 8px;
+  }
+}
+
+@media (max-height: 700px) {
+  .stage__counter {
+    margin-top: 32px;
   }
 }

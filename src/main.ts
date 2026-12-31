@@ -6,6 +6,7 @@ import { getState, stateSummary, storageFailed, subscribe, unopenedTotal } from 
 import { clear, h, toast } from "./ui/dom";
 import { icon, type IconName } from "./ui/icons";
 import { emptyState } from "./ui/parts";
+import { changePlace, restorePlace } from "./ui/scroll";
 import { setTheme } from "./ui/theme";
 import { renderAlbum } from "./views/album";
 import { renderCards } from "./views/cards";
@@ -77,7 +78,7 @@ function freshRoot(): HTMLElement {
 /** Bez přihlášení se do aplikace nejde (když jsou účty zapnuté). */
 const locked = () => cloudEnabled() && !currentSession();
 
-async function route() {
+async function route(top = 0) {
   const id = ++renderId;
   document.body.classList.toggle("locked", locked());
   if (locked()) {
@@ -107,7 +108,9 @@ async function route() {
 
   const root = freshRoot();
   try {
-    await render(root, arg);
+    const rendered = Promise.resolve(render(root, arg));
+    restorePlace(top, rendered);
+    await rendered;
   } catch (err) {
     if (id !== renderId) return;
     root.replaceChildren(
@@ -254,7 +257,7 @@ onSessionChange((s) => {
   signedUser = s?.userId ?? null;
   route();
 });
-window.addEventListener("hashchange", route);
+window.addEventListener("hashchange", () => route(changePlace()));
 subscribe(updateBadge);
 subscribe(protectCollection);
 subscribe(checkStorage);

@@ -327,30 +327,28 @@
   }
 
   .trade__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 24px;
     grid-column: 2;
     margin-inline: 0;
     padding: 8px 16px 12px;
   }
 
   .trade__meter {
+    flex: 0 0 calc(100% + 32px);
     margin-inline: -16px;
   }
 
+  /* vedle sebe, a když se nevejdou, tlačítka pod součtem přes celou šířku */
   .trade__sum {
-    justify-content: start;
+    flex: 1 1 230px;
+    margin: 6px 0;
   }
 
   .trade__actions {
-    max-width: 420px;
-  }
-
-  .trade__bar .trade__sum {
-    float: left;
-    margin-top: 12px;
-  }
-
-  .trade__bar .trade__actions {
-    margin-left: auto;
+    flex: 1 1 340px;
   }
 
   .arrival {
