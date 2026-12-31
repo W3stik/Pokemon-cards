@@ -51,6 +51,7 @@ export function cardTile(card: Card, opts: CardTileOptions): HTMLElement {
       ? h("span", { class: "tile__row" }, num(number), rarityMark(card.rarity))
       : h("span", { class: "tile__row" }, rarityMark(card.rarity, false), price),
     owned ? h("span", { class: "tile__sub" }, h("span", null, large ? card.name : t.kit.copies(count)), price) : null,
+    !owned && tilted ? h("span", { class: "tile__sub" }, tilted) : null,
     owned && (fresh || tilted || large)
       ? h("span", { class: "tile__sub" }, h("span", null, [fresh && t.kit.fresh, tilted, large && t.kit.copies(count)].filter(Boolean).join(", ")))
       : null,

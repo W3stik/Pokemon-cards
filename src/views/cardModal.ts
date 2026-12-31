@@ -2,8 +2,8 @@
 // čísla sady (i ta, která chybí). Otevírá se z alba, přehledu balíčku i Síně slávy.
 import { cardNumber, loadCards, setIdOfCard } from "../data";
 import { locale, t } from "../i18n";
-import { hasReverse, packProfile, VARIANT_LABEL } from "../odds";
-import { type CardPrice, formatEur, formatUsd, loadSetPrices, tcgdexPrice, variantPrice } from "../prices";
+import { packProfile, printsOf, VARIANT_LABEL } from "../odds";
+import { type CardPrice, formatEur, formatUsd, loadSetPrices, missingPrintPrice, tcgdexPrice, variantPrice } from "../prices";
 import { countsFor, getState, totalCount } from "../store";
 import { tradeCents } from "../trade";
 import type { Card, SetInfo, Variant } from "../types";
@@ -80,8 +80,8 @@ const tool = (name: IconName, label: string, onclick: () => void) => h("button",
  */
 function priceTable(card: Card, set: SetInfo) {
   const counts = countsFor(card.id);
-  const reverse = hasReverse(packProfile(set.id), card.rarity);
-  const prints = (Object.keys(VARIANT_LABEL) as Variant[]).filter((v) => v === "normal" || counts[v] || (v === "reverse" && reverse));
+  const possible = printsOf(packProfile(set.id), card.rarity);
+  const prints = (Object.keys(VARIANT_LABEL) as Variant[]).filter((v) => counts[v] || possible.includes(v));
   const single = prints.length === 1;
   const rows = prints.map((variant) => {
     const count = counts[variant] ?? 0;
@@ -116,8 +116,7 @@ function priceTable(card: Card, set: SetInfo) {
     for (const { variant, eur, usd } of rows) {
       // Bez vlastní ceny provedení se cena normální karty za něj nevydává (jen když ho hráč má,
       // počítá se s ní i v hodnotě sbírky).
-      const own = variant === "reverse" && !counts.reverse;
-      const p = own ? { eur: price?.eurReverse, usd: price?.usdReverse } : variantPrice(price, variant);
+      const p = (counts[variant] ? variantPrice : missingPrintPrice)(price, variant);
       eur.textContent = formatEur(p.eur);
       usd.textContent = formatUsd(p.usd);
     }
@@ -125,13 +124,13 @@ function priceTable(card: Card, set: SetInfo) {
   return { el, show };
 }
 
-/** Obsah detailu jedné karty; `showPrices` pak dotáhne ceny. */
-function detail(card: Card, set: SetInfo) {
+/** Obsah detailu jedné karty; `showPrices` pak dotáhne ceny. `print` = provedení, které má být vidět (když ho hráč má). */
+function detail(card: Card, set: SetInfo, print?: Variant) {
   const owned = Object.keys(countsFor(card.id)) as Variant[];
   const missing = owned.length === 0;
   const since = getState().firstSeen[card.id];
-  // Ve 3D ukážeme nejlepší vlastněné provedení (reverse / vzorované holo má přednost).
-  const variant = owned.find((v) => v !== "normal") ?? "normal";
+  // Jinak ve 3D ukážeme nejlepší vlastněné provedení (reverse / vzorované holo má přednost).
+  const variant = print && owned.includes(print) ? print : owned.find((v) => v !== "normal") ?? "normal";
   const viewer = card3dViewer(card, variant, { missing });
   const table = priceTable(card, set);
   const source = h("p", { class: "t-note detail__source" });
@@ -201,7 +200,7 @@ function detail(card: Card, set: SetInfo) {
   return { el, showPrices };
 }
 
-export function openCardModal(card: Card, set: SetInfo) {
+export function openCardModal(card: Card, set: SetInfo, print?: Variant) {
   const view = h("div");
   const side = (step: -1 | 1) => h("button", { class: `near__card${step > 0 ? " near__card--next" : ""}`, type: "button", hidden: true, onclick: () => go(step) });
   const previous = side(-1);
@@ -219,8 +218,8 @@ export function openCardModal(card: Card, set: SetInfo) {
     button.setAttribute("aria-label", `${word}: ${cardNumber(neighbour)}, ${neighbour.name}, ${state}`);
     button.replaceChildren(num(cardNumber(neighbour)), h("span", null, h("span", null, neighbour.name), h("span", null, state)));
   };
-  const show = (shown: Card) => {
-    const content = detail(shown, set);
+  const show = (shown: Card, print?: Variant) => {
+    const content = detail(shown, set, print);
     view.replaceChildren(content.el);
     const box = view.closest(".modal__box");
     if (box) box.scrollTop = 0;
@@ -246,7 +245,7 @@ export function openCardModal(card: Card, set: SetInfo) {
     else if (e.key === "ArrowRight") go(1);
   };
 
-  show(card);
+  show(card, print);
   openModal(h("div", { class: "detail-sheet" }, view, near), "modal__box--card themed", setStyle(set.id));
   document.addEventListener("keydown", onKey);
   // sousední čísla podle seznamu sady (včetně karet podsady, ty jsou ve stejném souboru)

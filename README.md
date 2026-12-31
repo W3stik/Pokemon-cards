@@ -36,6 +36,7 @@ a karty Pokémon TCG, šance na tah podle reálných měření a tržní ceny ka
   Velká karta má povrch podle skutečné fólie své sady a rarity, v klidu vypadá jako čistý tisk.
 - **Album**: přehled všech sad se skóre a mapkou, která ukazuje, co máš. V albu sady má každá karta své místo,
   chybějící je díra s jejím číslem. Filtry (mám / chybí / duplikáty, rarita), hledání podle jména i čísla a řazení.
+  Tlačítko **Master set** dá místo každému provedení karty, které může z balíčku padnout (reverse holo, Poké Ball, Master Ball).
 - **Směna duplikátů**: chybějící kartu dostaneš za přebytečné kusy. Duplikáty se počítají za polovinu tržní
   ceny a poslední kus ti vždycky zůstane.
 - **Vitrína**: stránka s devíti místy pro oblíbené karty z balíčků i skutečné.

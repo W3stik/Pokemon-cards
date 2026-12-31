@@ -157,6 +157,12 @@ export const cs = {
     },
     count: (count: number) => cards(count),
     noMatch: "Žádná karta neodpovídá filtru.",
+    master: "Master set",
+    print: "Provedení",
+    allPrints: "Všechna",
+    printCount: (count: number) => `${count} provedení`,
+    showPrints: (count: number) => `Ukázat ${count} provedení`,
+    masterMap: (owned: number, total: number) => `Máš ${owned} ${fromPrep(total)} ${total} provedení karet`,
     empty: "Zatím nemáš žádnou kartu. Otevři první balíček a album se začne plnit.",
   },
   stats: {

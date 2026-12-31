@@ -1009,9 +1009,12 @@ export function expectedPerPack(profile: PackProfile, poolSizes: Map<string, num
   return out;
 }
 
-/** Jestli karta téhle rarity v balíčcích sady padá i jako reverse holo (nebo se vzorem). */
-export const hasReverse = (profile: PackProfile, rarity: string): boolean =>
-  profile.slots.some((s) => [s.base, ...s.hits].some((o) => o.variant !== "normal" && o.rarities.includes(rarity)));
+/** Provedení, ve kterých karta téhle rarity z balíčků sady padá (i z god packu), v pořadí pro album: jedno místo v master setu za každé. */
+export function printsOf(profile: PackProfile, rarity: string): Variant[] {
+  const outcomes = [...profile.slots, ...(profile.godPack?.slots ?? [])].flatMap((s) => [s.base, ...s.hits]);
+  const found = new Set(outcomes.filter((o) => o.rarities.includes(rarity)).map((o) => o.variant));
+  return found.size ? (Object.keys(VARIANT_LABEL) as Variant[]).filter((v) => found.has(v)) : ["normal"];
+}
 
 /** Celkový počet karet v balíčku. */
 export const packSize = (profile: PackProfile): number =>

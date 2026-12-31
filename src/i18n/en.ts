@@ -152,6 +152,12 @@ export const en: Messages = {
     },
     count: (count) => cards(count),
     noMatch: "No card matches the filter.",
+    master: "Master set",
+    print: "Version",
+    allPrints: "All",
+    printCount: (count) => n(count, "version", "versions"),
+    showPrints: (count) => `Show ${n(count, "version", "versions")}`,
+    masterMap: (owned, total) => `You have ${owned} of ${total} card versions`,
     empty: "You have no cards yet. Open your first pack and the album starts to fill up.",
   },
   stats: {

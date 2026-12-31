@@ -133,6 +133,60 @@ const foilDrawn = (page) =>
     return false;
   });
 
+/** Master set v albu sady se čtyřmi provedeními (Black Bolt), na vlastní stránce s vlastním hráčem. */
+async function masterSet() {
+  const page = await openPage("cs-CZ");
+  active = page;
+  page.on("pageerror", (e) => failures.push(String(e)));
+  // sbírka je v prohlížeči dřív, než se aplikace poprvé spustí (žádné obnovení uprostřed ukládání)
+  await page.addInitScript(() => {
+    if (localStorage.getItem("pokemon-packs:session")) return;
+    localStorage.setItem("pokemon-packs:session", JSON.stringify({ accessToken: "tok-master", refreshToken: "ref-master", userId: "master", username: "master", expiresAt: Date.now() / 1000 + 9e6 }));
+    localStorage.setItem("pokemon-packs:cloud-sync", JSON.stringify({ syncedAt: null, dirty: true, owner: "master" }));
+    localStorage.setItem("pokemon-packs:state:v1", JSON.stringify({ version: 1, packs: {}, collection: { "zsv10pt5-1|normal": 1, "zsv10pt5-1|pokeball": 3 } }));
+  });
+  await page.goto(url + "#/album/base1");
+  await page.locator(".set-album__grid .tile").first().waitFor();
+  check((await page.locator(".set-album__master").count()) === 0, "sada s jediným provedením karet tlačítko Master set nemá");
+  await page.goto(url + "#/album/zsv10pt5");
+  const tiles = page.locator(".set-album__grid .tile");
+  const toggle = page.getByRole("button", { name: "Master set", exact: true });
+  await toggle.waitFor();
+  const cards = await tiles.count();
+  check((await tiles.first().boundingBox()).y < 844 / 3 + 5, "album s tlačítkem Master set začíná kartami v horní třetině obrazovky");
+  check((await toggle.boundingBox()).y + (await toggle.boundingBox()).height <= (await page.locator(".set-album__facts").boundingBox()).y, "tlačítko Master set nezakrývá hodnotu sbírky");
+  await page.screenshot({ path: join(SHOTS, "5c-album-cards.png") });
+  await toggle.click();
+  const labels = await tiles.evaluateAll((els) => els.slice(0, 4).map((el) => el.getAttribute("aria-label")));
+  check(
+    (await tiles.count()) > cards && labels[1].includes("Reverse holo, chybí") && labels[2].includes("Poké Ball holo, 3 ks") && labels[3].includes("Master Ball holo, chybí"),
+    "master set má místo za každé provedení karty",
+  );
+  check((await page.locator(".set-album .score .num").textContent()) === "2", "skóre master setu počítá provedení");
+  check((await page.locator(".set-album__prints li").count()) === 4, "master set vypíše každé provedení zvlášť");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "master set nepřetéká do šířky");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: join(SHOTS, "5d-master-set.png") });
+  await tiles.first().click();
+  await page.waitForSelector(".modal .detail__prices");
+  check((await page.locator(".detail__prices tbody tr").count()) === 4, "detail karty vypíše i chybějící provedení");
+  await page.keyboard.press("Escape");
+  await page.locator(".modal").waitFor({ state: "detached" });
+  await page.locator(".find .btn", { hasText: "Filtry" }).click();
+  await page.locator(".modal").getByRole("button", { name: "Master Ball holo", exact: true }).click();
+  await page.screenshot({ path: join(SHOTS, "5e-master-filters.png") });
+  await page.locator(".modal .btn--primary").click();
+  await page.locator(".modal").waitFor({ state: "detached" });
+  check((await tiles.evaluateAll((els) => els.every((el) => el.getAttribute("aria-label").includes("Master Ball holo")))) && (await tiles.count()) > 0, "filtr ukáže jen jedno provedení");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(SHOTS, "5f-master-desktop.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await toggle.click();
+  check((await tiles.count()) === cards, "přepnutí zpět ukáže zase každou kartu jednou");
+  await page.context().close();
+}
+
 /** Stránka, se kterou test právě pracuje (při pádu se z ní uloží snímek a adresa). */
 let active = null;
 
@@ -629,6 +683,8 @@ try {
   check((await page.locator(".account__error").textContent()) === "Špatné jméno nebo heslo", "špatné heslo se ohlásí");
   await signIn(page, "tester", "tajne123");
   check(Object.keys(JSON.parse(await progress())[0]).length > 0, "po novém přihlášení je sbírka zpátky");
+
+  await masterSet();
 
   // Směna duplikátů a vitrína: vlastní hráč s danou sbírkou a cenami, aby byly výsledky pevné
   const tradePage = await openPage("cs-CZ");

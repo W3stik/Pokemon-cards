@@ -73,6 +73,12 @@ export function variantPrice(price: CardPrice | undefined, variant: Variant): { 
   return { eur: price.eurReverse ?? price.eur, usd: price.usdReverse ?? price.usd };
 }
 
+/** Cena provedení, které hráč nemá: jen jeho vlastní, cena jiného provedení by u něj mátla. */
+export function missingPrintPrice(price: CardPrice | undefined, variant: Variant): { eur?: number; usd?: number } {
+  if (variant === "normal") return variantPrice(price, variant);
+  return variant === "reverse" ? { eur: price?.eurReverse, usd: price?.usdReverse } : {};
+}
+
 // --- Záloha: TCGdex, jen pro jednotlivou kartu -----------------------------
 
 let tcgdexSets: Promise<{ id: string; name: string }[]> | null = null;

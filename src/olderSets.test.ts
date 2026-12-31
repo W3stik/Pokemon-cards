@@ -2,7 +2,7 @@
 // Evolutions a Base Set. Šance se srovnávají s čísly ze zdrojů (1 : N balíčků) simulací.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { expectedPerPack, hasReverse, PACKS, packProfile, packSize, rarityInfo } from "./odds";
+import { expectedPerPack, PACKS, packProfile, packSize, printsOf, rarityInfo } from "./odds";
 import { byRarity, hintLevel, isGodPack, openPack } from "./pack";
 import { isGallery, printedNumber } from "./tcgdexSets.js";
 import type { Card, SetInfo } from "./types";
@@ -225,11 +225,29 @@ describe("rarity a čísla", () => {
     }
   });
 
-  it("cena reverse se nabízí jen u karet, které v tomhle provedení padají", () => {
-    expect(hasReverse(packProfile("base1"), "Holo Rare")).toBe(false);
-    expect(hasReverse(packProfile("swsh45"), "Shiny Vault Gold")).toBe(false);
-    expect(hasReverse(packProfile("swsh45"), "Rare Holo")).toBe(true);
-    expect(hasReverse(packProfile("me2"), "Common")).toBe(true);
+  it("provedení karty jsou ta, která z balíčků sady padají", () => {
+    expect(printsOf(packProfile("base1"), "Holo Rare")).toEqual(["normal"]);
+    expect(printsOf(packProfile("swsh45"), "Shiny Vault Gold")).toEqual(["normal"]);
+    expect(printsOf(packProfile("swsh45"), "Rare Holo")).toEqual(["normal", "reverse"]);
+    expect(printsOf(packProfile("me2"), "Common")).toEqual(["normal", "reverse"]);
+    expect(printsOf(packProfile("zsv10pt5"), "Rare")).toEqual(["normal", "reverse", "pokeball", "masterball"]);
+    expect(printsOf(packProfile("zsv10pt5"), "Ultra Rare")).toEqual(["normal"]);
+  });
+
+  it("master set má místo za každé provedení, které může z balíčku padnout, a žádné navíc", () => {
+    for (const { id } of sets) {
+      const profile = packProfile(id);
+      const pools = byRarity(cardsOf(id));
+      const possible = new Set([...pools.keys()].flatMap((r) => printsOf(profile, r).map((v) => `${r}|${v}`)));
+      // vzácné sloty zesílené, ať padnou všechny výsledky (součet šancí slotu zůstává pod 1)
+      const boost = (slots: typeof profile.slots) => slots.map((s) => ({ ...s, hits: s.hits.map((o) => ({ ...o, p: 0.9 / s.hits.length })) }));
+      const godPack = profile.godPack && { ...profile.godPack, p: 0.2, slots: boost(profile.godPack.slots) };
+      const pulled = new Set<string>();
+      const rng = seeded(7);
+      for (let i = 0; i < 3000; i++)
+        for (const c of openPack({ ...profile, slots: boost(profile.slots), godPack }, pools, rng)) pulled.add(`${c.card.rarity}|${c.variant}`);
+      expect([...pulled].sort(), id).toEqual([...possible].sort());
+    }
   });
 
   it("sady bez měření jsou označené", () => {

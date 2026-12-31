@@ -2,8 +2,8 @@
 // každá karta své číslo a místo. Co chybí, je díra s číslem.
 import { cardNumber, loadCards, loadSets, setIdOfCard, setOfCard } from "../data";
 import { t } from "../i18n";
-import { RARITIES, rarityInfo } from "../odds";
-import { addPrice, type CardPrice, formatEur, formatUsd, loadSetPrices, type PriceTotal, sortValue, variantPrice } from "../prices";
+import { packProfile, printsOf, RARITIES, rarityInfo, VARIANT_LABEL } from "../odds";
+import { addPrice, type CardPrice, formatEur, formatUsd, loadSetPrices, missingPrintPrice, type PriceTotal, sortValue, variantPrice } from "../prices";
 import { loadShowcase } from "../showcase";
 import { countsFor, getState, SHOWCASE_SLOTS } from "../store";
 import type { Card, SetInfo, Variant } from "../types";
@@ -23,10 +23,15 @@ interface Prefs {
   filter: Filter;
   sort: Sort;
   rarity: string;
+  /** Jen jedno provedení (v master setu). */
+  print: Variant | "";
+  /** Master set: místo v seznamu má každé provedení karty, ne jen karta. */
+  master: boolean;
 }
 
 const PREFS_KEY = "pokemon-packs:album-prefs";
-const defaultPrefs: Prefs = { filter: "all", sort: "number", rarity: "" };
+const noFilters = { filter: "all", sort: "number", rarity: "", print: "" } as const;
+const defaultPrefs: Prefs = { ...noFilters, master: false };
 
 function loadPrefs(): Prefs {
   try {
@@ -48,6 +53,8 @@ interface Owned {
   card: Card;
   counts: Partial<Record<Variant, number>>;
   total: number;
+  /** V master setu je položkou jedno provedení karty; `counts` a `total` jsou pak jen jeho kusy. */
+  print?: Variant;
 }
 
 function ownedOf(cards: Card[]): Owned[] {
@@ -55,6 +62,17 @@ function ownedOf(cards: Card[]): Owned[] {
     const counts = countsFor(card.id);
     const total = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
     return { card, counts, total };
+  });
+}
+
+/** Master set: každé provedení, které z balíčků sady padá (a navíc to, které už hráč má). */
+function ownedPrints(owned: Owned[], setId: string): Owned[] {
+  const profile = packProfile(setId);
+  return owned.flatMap(({ card, counts }) => {
+    const possible = printsOf(profile, card.rarity);
+    return (Object.keys(VARIANT_LABEL) as Variant[])
+      .filter((v) => counts[v] || possible.includes(v))
+      .map((print): Owned => ({ card, counts: counts[print] ? { [print]: counts[print] } : {}, total: counts[print] ?? 0, print }));
   });
 }
 
@@ -70,7 +88,10 @@ function collectionValue(owned: Owned[], prices: Record<string, CardPrice>): Pri
 }
 
 /** Provedení, které ukazuje dlaždice v albu (reverse / vzorované holo má přednost před normálním); podle něj i cena. */
-const shownVariant = (o: Owned): Variant => (Object.keys(o.counts) as Variant[]).find((v) => v !== "normal") ?? "normal";
+const shownVariant = (o: Owned): Variant => o.print ?? (Object.keys(o.counts) as Variant[]).find((v) => v !== "normal") ?? "normal";
+
+/** Cena zobrazeného provedení. */
+const shownPrice = (o: Owned, prices: Record<string, CardPrice>) => (o.total ? variantPrice : missingPrintPrice)(prices[o.card.id], shownVariant(o));
 
 /** Částka jedním číslem: eura, a když je žádná karta nemá, dolary. */
 const oneValue = ({ eur, usd }: PriceTotal) => (eur !== undefined ? formatEur(eur) : usd !== undefined ? formatUsd(usd) : "");
@@ -210,16 +231,14 @@ function sortOwned(list: Owned[], sort: Sort, prices: Record<string, CardPrice>)
     number: byNumber,
     rarity: (a, b) => rarityInfo(b.card.rarity).rank - rarityInfo(a.card.rarity).rank || byNumber(a, b),
     name: (a, b) => a.card.name.localeCompare(b.card.name, "cs") || byNumber(a, b),
-    price: (a, b) =>
-      sortValue(variantPrice(prices[b.card.id], shownVariant(b))) - sortValue(variantPrice(prices[a.card.id], shownVariant(a))) ||
-      byNumber(a, b),
+    price: (a, b) => sortValue(shownPrice(b, prices)) - sortValue(shownPrice(a, prices)) || byNumber(a, b),
     count: (a, b) => b.total - a.total || byNumber(a, b),
   };
   return [...list].sort(cmp[sort]);
 }
 
 /** Cena zobrazeného provedení karty (EUR, jinak USD), nebo prázdný text. */
-const priceText = (o: Owned, prices: Record<string, CardPrice>) => oneValue(variantPrice(prices[o.card.id], shownVariant(o)));
+const priceText = (o: Owned, prices: Record<string, CardPrice>) => oneValue(shownPrice(o, prices));
 
 /** Bez háčků a velkých písmen: „flabebe“ najde Flabébé. */
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -258,6 +277,14 @@ function freshIds(setId: string, owned: Owned[]): Set<string> {
   return new Set(owned.filter((o) => o.total > 0 && (firstSeen[o.card.id] ?? 0) >= last).map((o) => o.card.id));
 }
 
+/** Totéž pro master set: nové je provedení, jehož všechny kusy jsou z posledního balíčku. */
+function freshPrints(setId: string, prints: Owned[]): Set<Owned> {
+  const last = getState().history.find((r) => r.setId === setId);
+  if (!last || Date.now() - last.at > 24 * 3600 * 1000) return new Set();
+  const pulled = (o: Owned) => last.cards.filter((c) => c.id === o.card.id && c.variant === o.print).length;
+  return new Set(prints.filter((o) => o.total > 0 && pulled(o) >= o.total));
+}
+
 /** Lišta hledání při posunu dolů ustoupí kartám, při posunu nahoru se vrátí (jen na telefonu). */
 function yieldOnScroll(root: HTMLElement, bar: HTMLElement) {
   let last = window.scrollY;
@@ -282,19 +309,26 @@ async function renderSetAlbum(root: HTMLElement, setId: string) {
   setTheme(set.id);
   const cards = await loadCards(set.id);
   const owned = ownedOf(cards);
+  const prints = ownedPrints(owned, set.id);
+  // sada, kde má každá karta jediné provedení (Base Set): master set je totéž co karty
+  const hasMaster = prints.length > owned.length;
   const unique = owned.filter((o) => o.total > 0).length;
-  const extra = owned.reduce((n, o) => n + Math.max(0, o.total - 1), 0);
-  const missing = owned.length - unique;
   const opened = getState().opened[set.id] ?? 0;
   const gods = getState().godPacks[set.id] ?? 0;
-  const fresh = freshIds(set.id, owned);
+  const freshCards = freshIds(set.id, owned);
+  const fresh = new Set([...owned.filter((o) => freshCards.has(o.card.id)), ...freshPrints(set.id, prints)]);
   const prefs = loadPrefs();
+  const isMaster = () => hasMaster && prefs.master;
+  /** Položky seznamu: karty, nebo jejich provedení. */
+  const items = () => (isMaster() ? prints : owned);
   let query = "";
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let prices: Record<string, CardPrice> = {};
 
   const rarities = [...new Set(cards.map((c) => c.rarity))].sort((a, b) => (RARITIES[a]?.rank ?? 0) - (RARITIES[b]?.rank ?? 0));
   if (!rarities.includes(prefs.rarity)) prefs.rarity = "";
+  const variants = (Object.keys(VARIANT_LABEL) as Variant[]).filter((v) => prints.some((o) => o.print === v));
+  if (!hasMaster || (prefs.print && !variants.includes(prefs.print))) prefs.print = "";
 
   const value = h("b", { class: "t-fig" }, unique ? "…" : formatEur(0));
   const grid = h("div", { class: "card-grid set-album__grid" });
@@ -304,7 +338,8 @@ async function renderSetAlbum(root: HTMLElement, setId: string) {
   const matching = () => {
     const q = fold(query.trim());
     const number = foldNumber(query.trim());
-    return owned.filter((o) => {
+    return items().filter((o) => {
+      if (isMaster() && prefs.print && o.print !== prefs.print) return false;
       if (prefs.rarity && o.card.rarity !== prefs.rarity) return false;
       if (prefs.filter === "owned" && o.total === 0) return false;
       if (prefs.filter === "missing" && o.total > 0) return false;
@@ -319,10 +354,10 @@ async function renderSetAlbum(root: HTMLElement, setId: string) {
     const el = cardTile(item.card, {
       count: item.total,
       variant: shownVariant(item),
-      fresh: fresh.has(item.card.id),
+      fresh: fresh.has(item),
       price,
       large,
-      onclick: () => openCardModal(item.card, set),
+      onclick: () => openCardModal(item.card, set, item.print),
     });
     if (col) el.classList.add(`at-${col}`);
     const card = el.querySelector<HTMLElement>(".pcard");
@@ -333,8 +368,8 @@ async function renderSetAlbum(root: HTMLElement, setId: string) {
   const render = () => {
     savePrefs(prefs);
     const list = matching();
-    const narrowed = Boolean(query.trim() || prefs.rarity || prefs.filter !== "all");
-    countEl.textContent = t.album.count(list.length);
+    const narrowed = Boolean(query.trim() || prefs.rarity || (isMaster() && prefs.print) || prefs.filter !== "all");
+    countEl.textContent = (isMaster() ? t.album.printCount : t.album.count)(list.length);
     countEl.classList.toggle("visually-hidden", !narrowed);
     missingBtn.setAttribute("aria-pressed", String(prefs.filter === "missing"));
     filters.update();
@@ -350,20 +385,14 @@ async function renderSetAlbum(root: HTMLElement, setId: string) {
     if (top < 0) window.scrollBy({ top: top - 156, behavior: "instant" });
   };
 
-  const missingBtn = h(
-    "button",
-    {
-      class: "btn find__missing",
-      type: "button",
-      onclick: () => {
-        prefs.filter = prefs.filter === "missing" ? "all" : "missing";
-        rerender();
-      },
+  const missingBtn = h("button", {
+    class: "btn find__missing",
+    type: "button",
+    onclick: () => {
+      prefs.filter = prefs.filter === "missing" ? "all" : "missing";
+      rerender();
     },
-    t.album.missing(missing),
-  );
-  // kompletní sada: nic nechybí, tlačítko by jen vyprázdnilo seznam
-  missingBtn.hidden = missing === 0;
+  });
   const change = <T,>(set: (v: T) => void) => (v: T) => (set(v), rerender());
   const filters = filterButton({
     groups: () => [
@@ -385,17 +414,69 @@ async function renderSetAlbum(root: HTMLElement, setId: string) {
         value: prefs.rarity,
         onchange: change((v: string) => (prefs.rarity = v)),
       },
+      ...(isMaster()
+        ? [
+            {
+              label: t.album.print,
+              options: [{ value: "", label: t.album.allPrints }, ...variants.map((v) => ({ value: v as string, label: VARIANT_LABEL[v] }))],
+              value: prefs.print as string,
+              onchange: change((v: string) => (prefs.print = v as Prefs["print"])),
+            },
+          ]
+        : []),
     ],
-    active: () => Number(prefs.filter !== "all") + Number(prefs.sort !== "number") + Number(prefs.rarity !== ""),
-    result: () => t.kit.showCards(matching().length),
+    active: () => Number(prefs.filter !== "all") + Number(prefs.sort !== "number") + Number(prefs.rarity !== "") + Number(isMaster() && prefs.print !== ""),
+    result: () => (isMaster() ? t.album.showPrints : t.kit.showCards)(matching().length),
     reset: () => {
-      Object.assign(prefs, defaultPrefs);
+      Object.assign(prefs, noFilters);
       rerender();
     },
   });
 
-  const listed = (has: (id: string) => boolean) => new Set(cards.flatMap((c, i) => (has(c.id) ? [i + 1] : [])));
-  const have = new Set(owned.filter((o) => o.total > 0).map((o) => o.card.id));
+  // Skóre, mapa a kusy navíc podle toho, co se počítá (karty, nebo provedení).
+  const scoreSlot = h("div", { class: "set-album__score" });
+  const mapSlot = h("div", { class: "set-album__map" });
+  const dupes = h("span");
+  const summary = () => {
+    const list = items();
+    const have = list.filter((o) => o.total > 0).length;
+    masterBtn.setAttribute("aria-pressed", String(isMaster()));
+    const missing = list.length - have;
+    scoreSlot.replaceChildren(score(have, list.length));
+    dupes.textContent = t.album.dupeCount(list.reduce((n, o) => n + Math.max(0, o.total - 1), 0));
+    missingBtn.textContent = t.album.missing(missing);
+    // kompletní sada: nic nechybí, tlačítko by jen vyprázdnilo seznam
+    missingBtn.hidden = missing === 0;
+    const at = (has: (o: Owned) => boolean) => new Set(list.flatMap((o, i) => (has(o) ? [i + 1] : [])));
+    const marks = { owned: at((o) => o.total > 0), fresh: at((o) => fresh.has(o)) };
+    if (!isMaster()) return mapSlot.replaceChildren(setMap(set, marks).el);
+    // víc míst než karet: mapa přidá řady, aby dílky zůstaly čitelné
+    const base = new Set(cards.slice(0, set.printedTotal));
+    const size = { total: list.length, printedTotal: list.filter((o) => base.has(o.card)).length };
+    const map = setMap(size, marks, { rows: Math.min(9, Math.round((5 * list.length) / cards.length)) }).el;
+    map.setAttribute("aria-label", t.album.masterMap(have, list.length));
+    const parts = variants.map((v) => {
+      const all = list.filter((o) => o.print === v);
+      return h("li", null, `${VARIANT_LABEL[v]} `, h("b", null, all.filter((o) => o.total > 0).length), ` ${t.kit.of(all.length)}`);
+    });
+    mapSlot.replaceChildren(map, h("ul", { class: "set-album__prints" }, ...parts));
+  };
+  const masterBtn = h(
+    "button",
+    {
+      class: "btn set-album__master",
+      type: "button",
+      onclick: () => {
+        prefs.master = !prefs.master;
+        // „Chybí“ v kompletní sadě karet by ukázalo prázdno a tlačítko na zrušení je schované
+        if (prefs.filter === "missing" && items().every((o) => o.total > 0)) prefs.filter = "all";
+        summary();
+        rerender();
+      },
+    },
+    t.album.master,
+  );
+
   const find = h(
     "div",
     { class: "find", role: "search" },
@@ -424,21 +505,22 @@ async function renderSetAlbum(root: HTMLElement, setId: string) {
       h(
         "div",
         { class: "set-album__head" },
-        titleRow("#/album", t.album.allSets, set.name),
-        score(unique, owned.length),
+        titleRow("#/album", t.album.allSets, set.name, hasMaster ? masterBtn : null),
+        scoreSlot,
         h(
           "div",
           { class: "set-album__facts" },
           value,
           h("span", null, [t.album.packCount(opened), gods && t.album.godPackCount(gods)].filter(Boolean).join(", ")),
-          h("span", null, t.album.dupeCount(extra)),
+          dupes,
         ),
-        setMap(set, { owned: listed((id) => have.has(id)), fresh: listed((id) => fresh.has(id)) }).el,
+        mapSlot,
       ),
       find,
     ),
     h("div", { class: "set-album__list" }, countEl, grid),
   );
+  summary();
   render();
   yieldOnScroll(root, find);
 

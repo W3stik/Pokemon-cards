@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hasReverse, packProfile, RARITIES } from "../../odds";
+import { packProfile, printsOf, RARITIES } from "../../odds";
 import type { Card, Variant } from "../../types";
 import { askForMotion } from "../gyro";
 import { analyse, MAP_H, MAP_W } from "./analyse";
@@ -43,7 +43,7 @@ describe("volba povrchu", () => {
   });
 
   it("reverse holo má fólii vždy, i u běžné karty", () => {
-    for (const { id, cards } of sets) for (const c of cards) if (hasReverse(packProfile(id), c.rarity)) expect(hasFoil(finishOf(c, "reverse"))).toBe(true);
+    for (const { id, cards } of sets) for (const c of cards) for (const v of printsOf(packProfile(id), c.rarity)) if (v !== "normal") expect(hasFoil(finishOf(c, v))).toBe(true);
   });
 
   it("nerozhoduje jen rarita, ale i druh karty a sada", () => {
