@@ -35,6 +35,14 @@ export interface ShowcaseSlot extends ShowcaseCard {
 }
 export const SHOWCASE_SLOTS = 9;
 
+/** Pozadí stojanu: číslo karty, barva sady, ilustrace karty, obal sady. */
+export type Backdrop = "number" | "color" | "art" | "pack";
+const BACKDROPS: Backdrop[] = ["number", "color", "art", "pack"];
+/** Jedna karta na stojanu nad stránkou vitríny; může být i na stránce. */
+export interface ShowcaseStand extends ShowcaseCard {
+  backdrop: Backdrop;
+}
+
 export interface GameState {
   version: 1;
   /** Neotevřené balíčky podle sady. */
@@ -64,6 +72,8 @@ export interface GameState {
   traded: TradeLedger;
   /** Vitrína: nejvýš devět vystavených karet, seřazené podle místa. */
   showcase: ShowcaseSlot[];
+  /** Stojan ve vitríně; null = prázdný. */
+  stand: ShowcaseStand | null;
 }
 
 const KEY = "pokemon-packs:state:v1";
@@ -85,6 +95,7 @@ const empty = (): GameState => ({
   real: {},
   traded: { out: {}, in: {} },
   showcase: [],
+  stand: null,
 });
 
 // --- Kontrola stavu ----------------------------------------------------------
@@ -145,6 +156,13 @@ function showcaseSlots(v: unknown, owned: Pick<GameState, "collection" | "real">
     shown.add(cardOf(card));
   }
   return [...slots.values()].sort((a, b) => a.slot - b.slot);
+}
+
+/** Stojan: jen platná karta, kterou hráč pořád má; neznámé pozadí (z novější verze) je číslo. */
+function standCard(v: unknown, owned: Pick<GameState, "collection" | "real">): ShowcaseStand | null {
+  if (!isObject(v) || typeof v.id !== "string" || !isVariant(v.variant) || (v.from !== "game" && v.from !== "real")) return null;
+  const card: ShowcaseCard = { from: v.from, id: v.id, variant: v.variant };
+  return isOwned(owned, card) ? { ...card, backdrop: BACKDROPS.find((b) => b === v.backdrop) ?? "number" } : null;
 }
 
 const isSlot = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < SHOWCASE_SLOTS;
@@ -223,6 +241,7 @@ export function sanitize(raw: unknown): GameState {
       in: numbers(traded.in, isCount, isCollectionKey),
     },
     showcase: showcaseSlots(raw.showcase, { collection, real }),
+    stand: standCard(raw.stand, { collection, real }),
   };
 }
 
@@ -278,6 +297,7 @@ function mutate<T>(fn: (s: GameState) => T): T {
   const result = fn(state);
   // karta, kterou hráč už nemá, zmizí i z vitríny
   if (state.showcase.some((c) => !isOwned(state, c))) state.showcase = state.showcase.filter((c) => isOwned(state, c));
+  if (state.stand && !isOwned(state, state.stand)) state.stand = null;
   save();
   return result;
 }
@@ -511,6 +531,27 @@ export function moveShowcase(from: number, to: number) {
 export function removeShowcase(slot: number) {
   mutate((s) => {
     s.showcase = s.showcase.filter((c) => c.slot !== slot);
+  });
+}
+
+/** Postaví kartu na stojan (pozadí zůstane). Vrací false, když ji hráč nemá. */
+export function setStand({ from, id, variant }: ShowcaseCard): boolean {
+  return mutate((s) => {
+    if (!isOwned(s, { from, id, variant })) return false;
+    s.stand = { from, id, variant, backdrop: s.stand?.backdrop ?? "number" };
+    return true;
+  });
+}
+
+export function setBackdrop(backdrop: Backdrop) {
+  mutate((s) => {
+    if (s.stand) s.stand = { ...s.stand, backdrop };
+  });
+}
+
+export function removeStand() {
+  mutate((s) => {
+    s.stand = null;
   });
 }
 

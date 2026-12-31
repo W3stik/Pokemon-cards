@@ -36,6 +36,29 @@ describe("karty pro vitrínu", () => {
     expect(await showcase.showcaseChoices("real")).toEqual([]);
   });
 
+  it("stojan drží jen kartu, kterou hráč má, a pamatuje si pozadí", async () => {
+    store.importState(JSON.stringify({ version: 1, collection: { "sv8-57|normal": 1, "sv8-1|normal": 1 } }));
+    expect(store.getState().stand).toBeNull();
+    expect(store.setStand({ from: "game", id: "sv8-99", variant: "normal" })).toBe(false);
+    store.setStand({ from: "game", id: "sv8-57", variant: "normal" });
+    store.setBackdrop("art");
+    store.setStand({ from: "game", id: "sv8-1", variant: "normal" });
+    expect(store.getState().stand).toEqual({ from: "game", id: "sv8-1", variant: "normal", backdrop: "art" });
+    expect(await showcase.loadStand()).toMatchObject({ card: { id: "sv8-1" }, setName: "Surging Sparks" });
+    // na stojan jde i karta, která je na stránce
+    store.setShowcase(0, { from: "game", id: "sv8-57", variant: "normal" });
+    expect((await showcase.showcaseChoices("game", false)).map((c) => c.id).sort()).toEqual(["sv8-1", "sv8-57"]);
+
+    const saved = JSON.parse(store.exportState());
+    store.importState(JSON.stringify({ ...saved, stand: { ...saved.stand, backdrop: "z budoucna" } }));
+    expect(store.getState().stand?.backdrop).toBe("number");
+    store.importState(JSON.stringify({ ...saved, collection: { "sv8-57|normal": 1 } }));
+    expect(store.getState().stand).toBeNull();
+    store.importState(JSON.stringify(saved));
+    store.removeStand();
+    expect(store.getState().stand).toBeNull();
+  });
+
   it("sbírka s vitrínou se načte i při dalším spuštění", async () => {
     store.importState(JSON.stringify({ version: 1, collection: { "sv8-57|normal": 1 } }));
     store.setShowcase(4, { from: "game", id: "sv8-57", variant: "normal" });

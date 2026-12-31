@@ -46,10 +46,16 @@ export async function loadShowcase(): Promise<(ShowcaseItem | null)[]> {
   return page;
 }
 
-/** Karty, které jde vystavit (všechny, co hráč má a ještě vystavené nejsou), podle jména. */
-export async function showcaseChoices(from: ShowcaseSource): Promise<ShowcaseItem[]> {
+/** Karta na stojanu; null = prázdný, nebo kartu data neznají. */
+export async function loadStand(): Promise<ShowcaseItem | null> {
+  const { stand } = getState();
+  return stand ? (await resolve([stand]))[0] : null;
+}
+
+/** Karty, které jde vystavit, podle jména: všechny, co hráč má; na stránku (`page`) jen ty, které na ní ještě nejsou. */
+export async function showcaseChoices(from: ShowcaseSource, page = true): Promise<ShowcaseItem[]> {
   const { showcase, collection, real } = getState();
-  const shown = new Set(showcase.filter((c) => c.from === from).map((c) => collectionKey(c.id, c.variant)));
+  const shown = new Set((page ? showcase : []).filter((c) => c.from === from).map((c) => collectionKey(c.id, c.variant)));
   const refs = Object.keys(from === "game" ? collection : real)
     .filter((key) => !shown.has(key))
     .map((key): ShowcaseCard => {

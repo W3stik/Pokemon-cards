@@ -219,7 +219,7 @@ describe("nová pole stavu a starší zálohy", () => {
   };
 
   it("stará záloha se načte beze změny, nová pole jsou prázdná", () => {
-    expect(store.parseBackup(JSON.stringify(old))).toEqual({ ...old, traded: { out: {}, in: {} }, showcase: [] });
+    expect(store.parseBackup(JSON.stringify(old))).toEqual({ ...old, traded: { out: {}, in: {} }, showcase: [], stand: null });
   });
 
   it("pole z novější verze přežijí načtení, změnu i zálohu", () => {
@@ -242,7 +242,7 @@ describe("nová pole stavu a starší zálohy", () => {
     const cyclic: Record<string, unknown> = {};
     cyclic.self = cyclic;
     const s = store.sanitize({ ...old, big: "x".repeat(300_000), cyclic, fn: () => 1, ok: [1] });
-    expect(s).toEqual({ ...old, traded: { out: {}, in: {} }, showcase: [], ok: [1] });
+    expect(s).toEqual({ ...old, traded: { out: {}, in: {} }, showcase: [], stand: null, ok: [1] });
     const proto = store.parseBackup('{"version":1,"collection":{},"__proto__":{"polluted":1}}');
     expect((proto as unknown as Record<string, unknown>).polluted).toBeUndefined();
   });

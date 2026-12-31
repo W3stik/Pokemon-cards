@@ -453,6 +453,12 @@ export const cs = {
   showcase: {
     title: "Vitrína",
     intro: "Devět karet, které chceš mít na očích.",
+    stand: "Stojan",
+    standHint: "Místo pro tvoji nejoblíbenější kartu.",
+    standReplace: "Jiná karta",
+    standRemove: "Sundat",
+    backdrop: "Pozadí",
+    backdrops: { number: "Číslo", color: "Barva", art: "Ilustrace", pack: "Obal" },
     empty: "Prázdné místo",
     edit: "Upravit",
     done: "Hotovo",

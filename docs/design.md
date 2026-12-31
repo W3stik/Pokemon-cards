@@ -57,6 +57,7 @@ Dotyková plocha je aspoň 44 px. Každý pohyb musí obstát i s omezením pohy
 | Dlaždice | `cardTile(card, { count, variant, fresh, price, large, onclick })` | do `.card-grid`; `count: 0` = chybí; `isLarge(card)` = vzácná |
 | Vzácnost | `rarityMark(rarity, owned)` | velikost podle písma; nová rarita potřebuje kresbu v `rarity.ts` |
 | Skóre | `score(159, 295)` | velikost dává `font-size` |
+| Stojan | `standView(…)` z `views/showcaseStand` | jen ve vitríně: jediné místo, kde smí být za kartou obrázek (krytí 34 %) nebo velké číslo |
 | Postup | `progress(159, 295)` | klidná čára pod skóre v seznamech sad a v nabídce obchodu |
 | Mapa sady | `setMap(set, { owned, fresh })` → `{ el, update }` | rozteč dává `--pitch`; pořadí karet z `ownedPositions(setId)` nebo `positions(setId, has)`; jen tam, kde jde o jednu sadu (album sady, přehled po otevření, směna), v seznamu by víc map pod sebou dělalo šum |
 | Ceny | `pricePair()` → `{ el, show }` | hodnoty doplň do hotového prvku, nepřekresluj |

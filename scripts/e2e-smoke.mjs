@@ -984,6 +984,26 @@ try {
   await tradePage.waitForTimeout(300);
   check((await layout()) === "3:game,5:real" && (await tradePage.locator(".picker, .is-selected").count()) === 0, "kartu ve vitríně jde přetáhnout na jiné místo");
   await tradePage.screenshot({ path: join(SHOTS, "14-showcase.png") });
+  // stojan: výběr karty, pozadí, uložení a sundání
+  await tradePage.locator(".stand__card").click();
+  await tradePage.locator(".picker").getByRole("button", { name: "Skutečné" }).click();
+  await tradePage.locator('.picker__grid button[aria-label*="Charizard"]').click();
+  await tradePage.waitForSelector(".stand__card .pcard");
+  check((await tradePage.locator(".stand__tools .segment button").count()) === 3, "skutečná karta na stojanu nenabízí obal ze hry");
+  await tradePage.locator(".stand__tools").getByRole("button", { name: "Ilustrace" }).click();
+  await tradePage.waitForSelector(".stand__pic--art");
+  await tradePage.screenshot({ path: join(SHOTS, "14b-stand.png") });
+  await tradePage.reload();
+  await tradePage.waitForSelector(".stand__card .pcard");
+  check((await saved()).stand?.backdrop === "art" && (await tradePage.locator(".stand__pic--art").count()) === 1, "karta na stojanu i pozadí zůstanou po obnovení");
+  await tradePage.locator(".stand__card").click();
+  await tradePage.waitForSelector(".vitrine-real");
+  await tradePage.keyboard.press("Escape");
+  await tradePage.locator(".modal").waitFor({ state: "detached" });
+  await tradePage.getByRole("button", { name: "Upravit" }).click();
+  await tradePage.getByRole("button", { name: "Sundat" }).click();
+  await tradePage.waitForSelector(".stand__card .slot");
+  check((await saved()).stand === null && (await layout()) === "3:game,5:real", "sundání ze stojanu nechá kartu na stránce");
   await slots.nth(5).click();
   await tradePage.getByRole("button", { name: "Odebrat" }).click();
   await tradePage.waitForTimeout(300);

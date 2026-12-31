@@ -447,6 +447,12 @@ export const en: Messages = {
   showcase: {
     title: "Showcase",
     intro: "Nine cards you want to keep in sight.",
+    stand: "Stand",
+    standHint: "A place for your favourite card.",
+    standReplace: "Another card",
+    standRemove: "Take down",
+    backdrop: "Backdrop",
+    backdrops: { number: "Number", color: "Colour", art: "Artwork", pack: "Pack" },
     empty: "Empty slot",
     edit: "Edit",
     done: "Done",

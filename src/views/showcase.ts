@@ -1,19 +1,20 @@
-// Vitrína (#/showcase): jedna stránka alba s devíti kartami, které chce hráč ukazovat. Mohou být
+// Vitrína (#/showcase): nahoře stojan s jednou kartou (showcaseStand.ts), pod ním jedna stránka alba s devíti kartami, které chce hráč ukazovat. Mohou být
 // z balíčků i skutečné. V klidu jsou na ní jen karty; úpravy (výměna, přesun, odebrání) se
 // zapínají tlačítkem a jdou prstem, tažením i klávesnicí.
 import { cardNumber } from "../data";
 import { t } from "../i18n";
 import { rarityInfo, VARIANT_LABEL } from "../odds";
-import { loadShowcase, showcaseChoices, type ShowcaseItem } from "../showcase";
-import { getState, moveShowcase, realCounts, removeShowcase, setShowcase, SHOWCASE_SLOTS, type ShowcaseSource, subscribe } from "../store";
+import { loadShowcase, loadStand, showcaseChoices, type ShowcaseItem } from "../showcase";
+import { getState, moveShowcase, realCounts, removeShowcase, setShowcase, setStand, SHOWCASE_SLOTS, type ShowcaseSource, subscribe } from "../store";
 import { h, toast } from "../ui/dom";
 import { icon } from "../ui/icons";
-import { cardEl, enableTilt } from "../ui/holo";
+import { cardEl, enableFoil, enableTilt } from "../ui/holo";
 import { num, segment } from "../ui/kit";
 import { openModal } from "../ui/modal";
 import { emptyState, titleRow } from "../ui/parts";
 import { setTheme } from "../ui/theme";
 import { openCardModal } from "./cardModal";
+import { standView } from "./showcaseStand";
 
 /** Volné místo; první z nich i řekne, že se na něj vybírá karta. */
 const emptySlot = (first: boolean) => h("span", { class: "slot vitrine__empty" }, icon("plus"), first ? h("span", { class: "slot__name" }, t.showcase.add) : null);
@@ -56,6 +57,10 @@ export async function renderShowcase(root: HTMLElement) {
   const page = h("div", { class: "vitrine__page", role: "group", "aria-label": t.showcase.title });
   const tools = h("div", { class: "vitrine__tools" });
   let items: (ShowcaseItem | null)[] = Array(SHOWCASE_SLOTS).fill(null);
+  const stand = h("div");
+  let onStand: ShowcaseItem | null = null;
+  /** Karta na stojanu je zvlášť: stejná může být i na stránce. */
+  let standFace: { key: string; el: HTMLElement } | null = null;
   let editing = false;
   /** Vybrané místo při úpravách a jestli se z něj karta právě přesouvá. */
   let selected: number | null = null;
@@ -75,7 +80,7 @@ export async function renderShowcase(root: HTMLElement) {
   };
 
   root.classList.add("vitrine");
-  root.append(h("div", { class: "vitrine__side" }, titleRow(back[0], back[1], t.showcase.title, editBtn), summary, tools), page);
+  root.append(h("div", { class: "vitrine__side" }, titleRow(back[0], back[1], t.showcase.title, editBtn), stand, summary, tools), page);
 
   const setEditing = (on: boolean) => {
     editing = on;
@@ -96,6 +101,32 @@ export async function renderShowcase(root: HTMLElement) {
       if (!setShowcase(slot, item)) toast(t.showcase.notOwned);
     });
 
+  const drawStand = () => {
+    const key = onStand && `${onStand.from}:${onStand.id}|${onStand.variant}`;
+    if (!onStand || !key) standFace = null;
+    else if (standFace?.key !== key) {
+      const el = showcaseImage(onStand, true);
+      enableTilt(el);
+      if (onStand.card) enableFoil(el, onStand.card, onStand.variant);
+      standFace = { key, el };
+    }
+    const item = onStand;
+    const inside = stand.contains(document.activeElement);
+    const at = inside ? [...stand.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement) : -1;
+    stand.replaceChildren(
+      standView({
+        item,
+        backdrop: getState().stand?.backdrop ?? "number",
+        editing,
+        face: standFace?.el ?? null,
+        label: item ? describe(item) : "",
+        onopen: () => item && showItem(item),
+        onchoose: () => openPicker((picked) => void (setStand(picked) || toast(t.showcase.notOwned)), false),
+      }),
+    );
+    if (at >= 0) stand.querySelectorAll("button")[at]?.focus({ preventScroll: true });
+  };
+
   const onslot = (i: number) => {
     const item = items[i];
     if (moving && selected !== null) return move(selected, i);
@@ -108,8 +139,8 @@ export async function renderShowcase(root: HTMLElement) {
   const draw = () => {
     const focused = [...page.children].indexOf(document.activeElement as Element);
     const filled = items.filter((i) => i !== null);
-    // barvu stránce dá karta uprostřed, jinak první karta ze hry
-    setTheme((items[4]?.set ?? filled.find((i) => i.set)?.set)?.id ?? getState().history[0]?.setId);
+    // barvu stránce dá karta na stojanu, pak karta uprostřed, jinak první karta ze hry
+    setTheme((onStand?.set ?? items[4]?.set ?? filled.find((i) => i.set)?.set)?.id ?? getState().history[0]?.setId);
     summary.textContent = editing
       ? moving
         ? t.showcase.moveHint
@@ -119,7 +150,8 @@ export async function renderShowcase(root: HTMLElement) {
         : t.showcase.intro;
     editBtn.textContent = editing ? t.showcase.done : t.showcase.edit;
     editBtn.classList.toggle("btn--primary", editing);
-    editBtn.hidden = filled.length === 0 && !editing;
+    editBtn.hidden = filled.length === 0 && !onStand && !editing;
+    drawStand();
     page.classList.toggle("is-editing", editing);
     page.classList.toggle("is-moving", moving);
     page.replaceChildren(
@@ -222,9 +254,10 @@ export async function renderShowcase(root: HTMLElement) {
   let loading = 0;
   const load = async () => {
     const run = ++loading;
-    const next = await loadShowcase();
+    const [next, single] = await Promise.all([loadShowcase(), loadStand()]);
     if (run !== loading || !root.isConnected) return;
     items = next;
+    onStand = single;
     draw();
   };
   const off = subscribe(() => (root.isConnected ? void load().catch(() => undefined) : off()));
@@ -256,7 +289,7 @@ function showItem(item: ShowcaseItem) {
 const PAGE = 48;
 
 /** Okno s výběrem karty: ze hry (nejvzácnější první), nebo ze skutečných. */
-function openPicker(onpick: (item: ShowcaseItem) => void) {
+function openPicker(onpick: (item: ShowcaseItem) => void, page = true) {
   let from: ShowcaseSource = document.body.dataset.mode === "real" ? "real" : "game";
   let query = "";
   let shown = PAGE;
@@ -288,7 +321,7 @@ function openPicker(onpick: (item: ShowcaseItem) => void) {
     more.hidden = true;
     grid.replaceChildren(...Array.from({ length: 6 }, () => h("span", { class: "slot", "aria-hidden": "true" })));
     try {
-      const next = await showcaseChoices(from);
+      const next = await showcaseChoices(from, page);
       if (mine !== run) return;
       const rank = (i: ShowcaseItem) => (i.card ? rarityInfo(i.card.rarity).rank : 0);
       list = next.sort((a, b) => rank(b) - rank(a));

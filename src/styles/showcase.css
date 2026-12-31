@@ -1,5 +1,117 @@
 /* --- Vitrína (views/showcase.ts) ------------------------------------------------------ */
 
+/* Stojan: karta stojí na poličce se jmenovkou, za ní pozadí podle výběru. Na telefonu od kraje ke kraji. */
+.stand {
+  container-type: inline-size;
+  margin: 12px calc(var(--gutter) * -1) 22px;
+  color: var(--ink);
+}
+
+.stand__scene {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding-top: 26px;
+  background: var(--raise);
+  overflow: hidden;
+}
+
+.stand__back {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+/* číslo jako plakát: přes celou šířku, karta stojí před ním */
+.stand__back .num {
+  color: color-mix(in srgb, var(--ink) 16%, var(--raise));
+  font-size: 70cqw;
+}
+
+.stand__back .num--1 { font-size: 104cqw; }
+.stand__back .num--2 { font-size: 78cqw; }
+.stand__back .num--4 { font-size: 52cqw; }
+.stand__back .num--5 { font-size: 43cqw; }
+.stand__back .num--6 { font-size: 32cqw; }
+.stand__back .num--7 { font-size: 26cqw; }
+
+.stand__pic {
+  position: absolute;
+  left: 50%;
+  max-width: none;
+  translate: -50% 0;
+  opacity: 0.34;
+}
+
+/* tak velká, aby byla vidět jen ilustrace z horní půlky karty, ne text pod ní */
+.stand__pic--art {
+  top: -23cqw;
+  width: 162cqw;
+}
+
+.stand__pic--pack {
+  top: 50%;
+  width: 104cqw;
+  translate: -50% -50%;
+}
+
+.stand__card {
+  position: relative;
+  width: min(54cqw, 260px);
+  margin-bottom: -10px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-card);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.stand__card:focus-visible {
+  outline-offset: 4px;
+}
+
+/* polička přesahuje spodek karty jen o chlup, aby karta stála v drážce */
+.stand__plate {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 68px;
+  padding: 10px var(--gutter);
+  background: var(--hole);
+}
+
+.stand__plate :is(h2, p) {
+  margin: 0;
+}
+
+.stand__number {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.2rem;
+}
+
+.stand__number .num {
+  font-size: 2.5rem;
+}
+
+.stand__tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px var(--gutter) 0;
+}
+
+.stand__tools .segment {
+  grid-column: 1 / -1;
+}
+
 .vitrine__summary {
   margin: 0 0 14px;
   font-size: 0.9375rem;
@@ -104,6 +216,23 @@
     grid-template-columns: 340px minmax(0, 1fr);
     align-items: start;
     gap: 64px;
+  }
+
+  .stand {
+    --gutter: 14px;
+    margin-inline: 0;
+  }
+
+  .stand__scene {
+    border-radius: var(--r-ctl) var(--r-ctl) 0 0;
+  }
+
+  .stand__plate {
+    border-radius: 0 0 var(--r-ctl) var(--r-ctl);
+  }
+
+  .stand__tools {
+    padding-inline: 0;
   }
 
   .vitrine__page {
